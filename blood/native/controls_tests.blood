@@ -273,3 +273,19 @@ test "the clock follows the device" {
     let leap = Clock.at(1_709_208_000_000, 180)
     assert leap.month == 2 && leap.day == 29 && leap.hour == 15 && leap.weekday is .Thursday
 }
+
+priv fn draw_sides(_: Form, mut v: View<FormMsg>) {
+    v.list("own", 3, 50.0, Style { padding: 1.0, padding_x: 2.0, padding_left: 20.0, padding_right: 30.0 }) { v, i => v.text("t", "$i", Style {}) }
+    v.list("one", 3, 50.0, Style { padding_x: 2.0, padding_right: 30.0 }) { v, i => v.text("t", "$i", Style {}) }
+    v.list("across", 3, 50.0, Style { padding: 1.0, padding_x: 2.0 }) { v, i => v.text("t", "$i", Style {}) }
+    v.list("all", 3, 50.0, Style { padding: 1.0 }) { v, i => v.text("t", "$i", Style {}) }
+    v.list("none", 3, 50.0, Style {}) { v, i => v.text("t", "$i", Style {}) }
+}
+
+test "the rows of a list follow the padding of each side" {
+    let t = Test.open<Form, FormMsg>(Form {}, draw_sides, on_form)
+    for (list, left, right) in [("own", "20.0", "30.0"), ("one", "2.0", "30.0"), ("across", "2.0", "2.0"), ("all", "1.0", "1.0"), ("none", "0.0", "0.0")] {
+        assert t.prop("$list/0", "left") == left
+        assert t.prop("$list/0", "right") == right
+    }
+}

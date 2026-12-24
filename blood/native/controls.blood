@@ -339,14 +339,15 @@ pub fn View.list<Msg>(mut v: View<Msg>, key: str, count: u64, row: f32, s: Style
     defer v.close()
     let top = if s.padding_top != UNSET { s.padding_top } else if s.padding_y != UNSET { s.padding_y } else if s.padding != UNSET { s.padding } else { 0.0 }
     let bottom = if s.padding_bottom != UNSET { s.padding_bottom } else if s.padding_y != UNSET { s.padding_y } else if s.padding != UNSET { s.padding } else { 0.0 }
-    let side = if s.padding_x != UNSET { s.padding_x } else if s.padding != UNSET { s.padding } else { 0.0 }
+    let left = if s.padding_left != UNSET { s.padding_left } else if s.padding_x != UNSET { s.padding_x } else if s.padding != UNSET { s.padding } else { 0.0 }
+    let right = if s.padding_right != UNSET { s.padding_right } else if s.padding_x != UNSET { s.padding_x } else if s.padding != UNSET { s.padding } else { 0.0 }
     let _ = v.open_content(Style { height: count.to_f32() * row + top + bottom }, false)
     let inside = v.tree.nodes.len() - 1
     v.tree.nodes[inside].style.height = count.to_f32() * row + top + bottom
     defer v.close()
     let (first, last) = v.window(id, count, row)
     for at in first..last {
-        let cell = v.begin("${at}", V_VIEW, Style { position: .Absolute, left: side, right: side, height: row, top: top + at.to_f32() * row })
+        let cell = v.begin("${at}", V_VIEW, Style { position: .Absolute, left, right, height: row, top: top + at.to_f32() * row })
         if !v.skips() { body(mut v, at) }
         v.close()
         let _ = cell
