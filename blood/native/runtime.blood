@@ -814,6 +814,7 @@ priv fn Runtime.begin_task<S: std.Storable, Msg: std.Clone + std.Storable>(mut r
 }
 
 priv fn Runtime.before_commit<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    if r.env.reduce_motion { return }
     for i in 0..r.pending.len() {
         if r.pending[i] is .Animate { ms, bouncy } {
             r.out.word(OP_ANIMATE)

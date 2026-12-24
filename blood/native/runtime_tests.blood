@@ -64,3 +64,31 @@ test "timers live while they are declared" {
     t.wait(5000.0)
     assert t.text("card/count") == "30"
 }
+
+@derive(Eq)
+enum SlideMsg { Slide, Bounce }
+
+priv fn draw_slide(s: Count, mut v: View<SlideMsg>) {
+    v.button("slide", "Slide", .Slide, Style {})
+    v.button("bounce", "Bounce", .Bounce, Style {})
+    v.text("count", "${s.n}", Style { height: 20.0 + s.n.to_f32() * 10.0 })
+}
+
+priv fn on_slide(mut s: Count, move msg: SlideMsg, mut cmds: Cmds<SlideMsg>) {
+    s.n += 1
+    match msg {
+        .Slide => cmds.animate()
+        .Bounce => cmds.animate_bouncy()
+    }
+}
+
+test "a change is not animated when the phone asks for less motion" {
+    for reduce_motion in [false, true] {
+        let t = Test.open_in<Count, SlideMsg>(Count {}, Env { reduce_motion }, draw_slide, on_slide)
+        t.tap("slide")
+        assert t.prop("count", "height") == "30.0"
+        t.tap("bounce")
+        assert t.prop("count", "height") == "40.0"
+        assert t.screen.animations == if reduce_motion { 0 } else { 2 }
+    }
+}

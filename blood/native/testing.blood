@@ -26,6 +26,7 @@ pub struct Mirror {
     commands: Vec<str> = []
     frames: u32 = 0
     commits: u32 = 0
+    animations: u32 = 0
     ops: u32 = 0
     measures: Vec<u32> = []
     back: bool = false
@@ -145,6 +146,7 @@ pub fn Mirror.run(mut m: Mirror, w: Vec<u32>) {
             m.frames += 1
         } else if op == OP_ANIMATE {
             o.at += 2
+            m.animations += 1
         } else if op == OP_CALL {
             let token = o.next(w)
             let module = o.str(w)

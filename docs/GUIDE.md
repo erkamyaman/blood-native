@@ -295,7 +295,7 @@ v.col("panel", native.Style { opacity: open, move_y: (1.0 - open) * 40.0 }) { v 
 
 There are `native.SMOOTH`, `native.SNAPPY` and `native.BOUNCY`, or give your own `native.Motion { stiffness: 300.0, damping: 20.0 }`. `v.spring_from` starts somewhere else the first time. With "Reduce motion" on, springs jump to the end.
 
-`cmds.animate()` asks the system to animate the next change of layout, such as a row that goes away. A screen that opens or closes in the same step keeps its own animation.
+`cmds.animate()` asks the system to animate the next change of layout, such as a row that goes away. A screen that opens or closes in the same step keeps its own animation. `cmds.animate_bouncy()` does the same with a bounce. With "Reduce motion" on, both show the change at once.
 
 ## Saving
 
