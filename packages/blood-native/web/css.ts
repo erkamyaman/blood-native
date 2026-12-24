@@ -1,15 +1,32 @@
 type Props = Record<string, any>
 
 const PLAIN = new Set([
-  'width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight', 'gap', 'rowGap', 'columnGap',
-  'padding', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
-  'margin', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
+  'width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight',
   'top', 'right', 'bottom', 'left', 'zIndex', 'opacity', 'aspectRatio', 'flexGrow', 'flexShrink', 'flexBasis',
-  'borderRadius', 'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius',
-  'borderWidth', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
   'fontSize', 'letterSpacing', 'lineHeight', 'fontWeight', 'fontStyle', 'textDecorationLine', 'textAlign',
   'flexDirection', 'flexWrap', 'alignItems', 'alignSelf', 'justifyContent', 'position', 'display', 'overflow',
 ])
+
+const SIDES: Record<string, string[]> = {
+  rowGap: ['rowGap', 'gap'],
+  columnGap: ['columnGap', 'gap'],
+  paddingTop: ['paddingTop', 'paddingVertical', 'padding'],
+  paddingRight: ['paddingRight', 'paddingHorizontal', 'padding'],
+  paddingBottom: ['paddingBottom', 'paddingVertical', 'padding'],
+  paddingLeft: ['paddingLeft', 'paddingHorizontal', 'padding'],
+  marginTop: ['marginTop', 'marginVertical', 'margin'],
+  marginRight: ['marginRight', 'marginHorizontal', 'margin'],
+  marginBottom: ['marginBottom', 'marginVertical', 'margin'],
+  marginLeft: ['marginLeft', 'marginHorizontal', 'margin'],
+  borderTopLeftRadius: ['borderTopLeftRadius', 'borderRadius'],
+  borderTopRightRadius: ['borderTopRightRadius', 'borderRadius'],
+  borderBottomRightRadius: ['borderBottomRightRadius', 'borderRadius'],
+  borderBottomLeftRadius: ['borderBottomLeftRadius', 'borderRadius'],
+  borderTopWidth: ['borderTopWidth', 'borderWidth'],
+  borderRightWidth: ['borderRightWidth', 'borderWidth'],
+  borderBottomWidth: ['borderBottomWidth', 'borderWidth'],
+  borderLeftWidth: ['borderLeftWidth', 'borderWidth'],
+}
 
 const BARE = new Set(['zIndex', 'opacity', 'aspectRatio', 'flexGrow', 'flexShrink', 'fontWeight'])
 
@@ -30,6 +47,10 @@ const size = (value: number | string): string => (typeof value === 'number' ? `$
 
 export function css(props: Props, text: boolean): Props {
   const out: Props = {}
+  for (const [side, names] of Object.entries(SIDES)) {
+    const name = names.find((name) => props[name] !== null && props[name] !== undefined)
+    if (name) out[side] = size(props[name])
+  }
   for (const [key, value] of Object.entries(props)) {
     if (value === null || value === undefined) continue
     if (PLAIN.has(key)) {
@@ -41,22 +62,6 @@ export function css(props: Props, text: boolean): Props {
         out.flexGrow = String(value)
         out.flexShrink = '1'
         out.flexBasis = '0%'
-        break
-      case 'paddingHorizontal':
-        out.paddingLeft ??= size(value)
-        out.paddingRight ??= size(value)
-        break
-      case 'paddingVertical':
-        out.paddingTop ??= size(value)
-        out.paddingBottom ??= size(value)
-        break
-      case 'marginHorizontal':
-        out.marginLeft ??= size(value)
-        out.marginRight ??= size(value)
-        break
-      case 'marginVertical':
-        out.marginTop ??= size(value)
-        out.marginBottom ??= size(value)
         break
       case 'color':
       case 'backgroundColor':
