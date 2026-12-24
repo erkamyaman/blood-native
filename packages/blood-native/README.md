@@ -17,6 +17,8 @@ cd my-app
 npx expo start
 ```
 
+If you have another version of Blood, it downloads 0.0.20 the first time you build an app.
+
 `doctor` checks your tools and says what is missing. `new` writes the app and installs its packages. Then scan the QR code with Expo Go, or press `i` or `a` for a simulator. The app is `src/main.blood`, and it reloads when you save.
 
 To build your own copy of the app instead of using Expo Go, you also need Xcode or Android Studio: `npx expo run:ios` or `npx expo run:android`.

@@ -27,6 +27,13 @@ Two packages belong to a release, with one version number:
 6. Make an app from npm in an empty folder with `npx create-expo-app@latest my-app --template @blood-native/template`, run its tests, and open it in Expo Go.
 7. Tag the commit and write the release notes: what changed for someone with an app, and what they have to do.
 
+## Moving to a newer Blood
+
+1. `BLOOD_TOOLCHAIN=X.Y.Z npm test` runs everything with that version, whatever is written elsewhere. Read the `UPGRADE.md` of [each Blood release](https://github.com/anomalyco/blood/releases) in between.
+2. Set `TESTED_BLOOD` in `packages/blood-native/tools/toolchain.mjs`. New builds of every app then use it, unless its `package.json` names another one.
+3. Set the version in `README.md` (the badge and "Start") and in `packages/blood-native/README.md`.
+4. Do "Each release" from the start, with a build for both phones.
+
 ## Versions
 
 Below 1.0 a breaking change raises the middle number. Say which Blood version a release was tested with, because Blood itself still changes without notice.

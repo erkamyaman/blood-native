@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { basename } from 'node:path'
 import { paint } from './color.mjs'
-import { bloodVersion, findBlood, findNdk, findWasm2js, findWasmTools } from './toolchain.mjs'
+import { bloodVersion, findBlood, findNdk, findWasm2js, findWasmTools, TESTED_BLOOD } from './toolchain.mjs'
 
 const attempt = (run) => {
   try {
@@ -23,12 +23,19 @@ export function examine(say) {
     ready = false
     say(`${paint('red', 'missing')}  ${name.padEnd(22)} ${detail}`)
   }
+  const note = (name, detail) => say(`${paint('yellow', 'note')}     ${name.padEnd(22)} ${detail}`)
   const later = (name, detail) => say(`${paint('yellow', 'later')}    ${name.padEnd(22)} ${detail}`)
 
   say('To run and hot reload')
   const blood = attempt(findBlood)
   if (blood.error) bad('Blood', blood.error.message)
-  else good('Blood', `${bloodVersion(blood.value)}, ${blood.value}`)
+  else {
+    const version = bloodVersion(blood.value)
+    good('Blood', `${version}, ${blood.value}`)
+    if (!version.startsWith(`blood ${TESTED_BLOOD} `)) {
+      note('Blood version', `tested with ${TESTED_BLOOD}, an app switches to it and downloads it if needed`)
+    }
+  }
   const wasm = attempt(findWasmTools)
   if (wasm.error) bad('WebAssembly clang', wasm.error.message)
   else good('WebAssembly clang', wasm.value.clang)

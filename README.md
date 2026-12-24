@@ -60,7 +60,7 @@ The sheet, the text field, the switches and the alert are the phone's own.<br>
 
 ## Start
 
-You need [Node](https://nodejs.org) 22.13 or newer, [Blood](https://blood-lang.org), and a clang that can write WebAssembly (`brew install llvm lld`, or the NDK from Android Studio).
+You need [Node](https://nodejs.org) 22.13 or newer, [Blood](https://blood-lang.org) 0.0.20, and a clang that can write WebAssembly (`brew install llvm lld`, or the NDK from Android Studio).
 
 ```sh
 npx blood-native doctor
@@ -68,6 +68,8 @@ npx blood-native new my-app
 cd my-app
 npx expo start
 ```
+
+If you have another version of Blood, it downloads 0.0.20 the first time you build an app. [The guide](docs/GUIDE.md#the-version-of-blood) says how to choose another one.
 
 `doctor` checks your tools and says what is missing. `new` writes the app and installs its packages. Then scan the QR code with Expo Go, or press `i` or `a` for a simulator. The app is `src/main.blood`.
 

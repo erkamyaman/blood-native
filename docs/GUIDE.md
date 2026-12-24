@@ -4,7 +4,7 @@ How to write an app with Blood Native. Every example on this page is compiled by
 
 You need only a little Blood to start: structs, enums, `match` and closures. `blood guide` prints the language guide.
 
-[The shape of an app](#the-shape-of-an-app) · [Layout](#layout-and-text) · [Style](#style) · [Presses](#presses) · [Fields](#fields-and-switches) · [Pictures](#pictures) · [Lists](#scrolling-and-lists) · [Screens](#screens) · [Outside world](#the-outside-world) · [Expo modules](#expo-modules) · [Motion](#motion) · [Saving](#saving) · [Tests](#tests) · [Release](#release)
+[The shape of an app](#the-shape-of-an-app) · [Layout](#layout-and-text) · [Style](#style) · [Presses](#presses) · [Fields](#fields-and-switches) · [Pictures](#pictures) · [Lists](#scrolling-and-lists) · [Screens](#screens) · [Outside world](#the-outside-world) · [Expo modules](#expo-modules) · [Motion](#motion) · [Saving](#saving) · [Tests](#tests) · [Release](#release) · [Blood's version](#the-version-of-blood)
 
 <!-- blood
 @derive(Eq, std.Json)
@@ -355,3 +355,13 @@ A release build compiles your Blood code to machine code for the phone and links
 | `auto` | JavaScript copy | Native library, or the JavaScript copy after an update over the air |
 | `native` | Native library until you save a change, then the JavaScript copy | Native library only, and a smaller bundle |
 | `javascript` | JavaScript copy | JavaScript copy |
+
+## The version of Blood
+
+Blood is young and changes often, so every app is built with the version this library was tested with. The line is in `workspace.blood`, which Blood Native writes. Blood switches to that version by itself and downloads it if you don't have it. To use another one, name it in `package.json`:
+
+```json
+{ "blood-native": { "blood": "0.0.20" } }
+```
+
+`npx blood-native doctor` says when the version you installed is not the tested one. With `BLOOD_TOOLCHAIN=local` in front of a command, Blood keeps the version you installed.

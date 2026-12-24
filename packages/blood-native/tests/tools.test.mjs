@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createApp } from '../tools/create.mjs'
+import { TESTED_BLOOD } from '../tools/toolchain.mjs'
 import { assetFiles, openProject, repository, syncProject } from '../tools/project.mjs'
 import { describeTests } from '../tools/test.mjs'
 
@@ -41,6 +42,24 @@ test('a wrong engine name is refused', () => {
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   writeFileSync(join(root, 'package.json'), JSON.stringify({ ...manifest, 'blood-native': { engine: 'wasm' } }))
   assert.throws(() => openProject(root), /auto, native or javascript/)
+})
+
+test('an app says which Blood it needs', () => {
+  const root = folder()
+  cpSync(join(repository, 'template'), root, { recursive: true, filter: (path) => !/\.blood(-native)?$/.test(path) || /src\/.*\.blood$/.test(path) })
+  const toolchain = () => {
+    syncProject(openProject(root))
+    return /toolchain: "([^"]+)"/.exec(readFileSync(join(root, 'workspace.blood'), 'utf8'))?.[1]
+  }
+  const choose = (blood) => {
+    const path = join(root, 'package.json')
+    writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), 'blood-native': { blood } }))
+  }
+  assert.equal(toolchain(), TESTED_BLOOD)
+  choose('0.0.22')
+  assert.equal(toolchain(), '0.0.22')
+  choose('latest')
+  assert.throws(toolchain, /"blood" must be a version such as/)
 })
 
 test('pictures go into the app, its icons do not', () => {

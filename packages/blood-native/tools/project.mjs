@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TESTED_BLOOD } from './toolchain.mjs'
 
 const own = fileURLToPath(new URL('..', import.meta.url))
 
@@ -45,10 +46,13 @@ export function assetFiles(project) {
 
 export function openProject(root) {
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-  const options = { app: 'src', engine: 'auto', ...manifest['blood-native'] }
+  const options = { app: 'src', engine: 'auto', blood: TESTED_BLOOD, ...manifest['blood-native'] }
   if (process.env.BLOOD_ENGINE) options.engine = process.env.BLOOD_ENGINE
   if (!['auto', 'native', 'javascript'].includes(options.engine)) {
     throw new Error(`"engine" must be auto, native or javascript, and is ${JSON.stringify(options.engine)}.`)
+  }
+  if (!/^\d+\.\d+\.\d+$/.test(options.blood)) {
+    throw new Error(`"blood" must be a version such as ${TESTED_BLOOD}, and is ${JSON.stringify(options.blood)}.`)
   }
   const app = join(root, options.app)
   if (!existsSync(join(app, 'package.blood'))) throw new Error(`No package.blood in ${relative(process.cwd(), app) || '.'}.`)
@@ -66,7 +70,7 @@ export function syncProject(project) {
   for (const name of wanted) write(join(to, name), readFileSync(join(from, name), 'utf8'))
   write(
     join(root, 'workspace.blood'),
-    `Workspace { members: ["${options.app}", ".blood-native/native", ".blood-native/host"] }\n`,
+    `Workspace { members: ["${options.app}", ".blood-native/native", ".blood-native/host"], toolchain: "${options.blood}" }\n`,
   )
   const sources = bloodFiles(app).filter((path) => !path.endsWith('_tests.blood')).map((path) => readFileSync(path, 'utf8'))
   const source = sources.join('\n')
