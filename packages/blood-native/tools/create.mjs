@@ -6,6 +6,18 @@ import { inRepository, repository } from './project.mjs'
 
 const own = fileURLToPath(new URL('..', import.meta.url))
 
+const JAVA_WORDS = new Set([
+  'abstract', 'assert', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class', 'const', 'continue', 'default', 'do', 'double',
+  'else', 'enum', 'extends', 'false', 'final', 'finally', 'float', 'for', 'goto', 'if', 'implements', 'import', 'instanceof', 'int',
+  'interface', 'long', 'native', 'new', 'null', 'package', 'private', 'protected', 'public', 'return', 'short', 'static', 'strictfp',
+  'super', 'switch', 'synchronized', 'this', 'throw', 'throws', 'transient', 'true', 'try', 'void', 'volatile', 'while',
+])
+
+function idFrom(slug) {
+  const id = slug.replace(/-/g, '')
+  return /^\d/.test(id) || JAVA_WORDS.has(id) ? `app${id}` : id
+}
+
 function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
 }
@@ -17,7 +29,7 @@ function writeJson(path, value) {
 export function createApp(folder, { install, say }) {
   if (existsSync(folder) && readdirSync(folder).length) throw new Error(`${folder} is not empty.`)
   const slug = basename(folder).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-app'
-  const id = slug.replace(/-/g, '')
+  const id = idFrom(slug)
   cpSync(join(inRepository ? repository : own, 'template'), folder, {
     recursive: true,
     filter: (path) => !/\/(LICENSE|node_modules|\.blood|\.blood-native|\.expo|workspace\.blood|package-lock\.json)$/.test(path),
