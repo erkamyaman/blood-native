@@ -17,19 +17,19 @@ export function bundleRuntime() {
 
 const runtime = () => (inRepository ? bundleRuntime() : readFileSync(packed, 'utf8'))
 
-function page(project, live) {
+function page(project, mode) {
   const title = JSON.parse(readFileSync(join(project.root, 'package.json'), 'utf8')).name ?? 'app'
   return readFileSync(join(own, 'web/page.html'), 'utf8')
-    .replace('%LIVE%', live ? ' data-live' : '')
+    .replace('%MODE%', ` ${mode}`)
     .replace('%TITLE%', title.replace(/[<>&]/g, ''))
 }
 
 export async function exportWeb(project, out) {
-  syncProject(project)
+  const { hash } = syncProject(project)
   mkdirSync(out, { recursive: true })
   copyFileSync(await buildWasm(project), join(out, 'app.wasm'))
   writeFileSync(join(out, 'runtime.js'), runtime())
-  writeFileSync(join(out, 'index.html'), page(project, false))
+  writeFileSync(join(out, 'index.html'), page(project, `data-version="${hash}"`))
   for (const name of assetFiles(project)) cpSync(join(project.root, 'assets', name), join(out, 'assets', name))
 }
 
@@ -66,7 +66,7 @@ export async function serveWeb(project, port, say) {
       response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' })
       response.end(body)
     }
-    if (path === '/') return send('text/html; charset=utf-8', page(project, true))
+    if (path === '/') return send('text/html; charset=utf-8', page(project, 'data-live'))
     if (path === '/runtime.js') return send('text/javascript', runtime())
     if (path === '/app.wasm') {
       await building

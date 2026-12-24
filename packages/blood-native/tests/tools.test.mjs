@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { createApp } from '../tools/create.mjs'
 import { assetFiles, openProject, repository, syncProject } from '../tools/project.mjs'
 import { describeTests } from '../tools/test.mjs'
+import { exportWeb } from '../tools/web.mjs'
 
 const folder = () => mkdtempSync(join(tmpdir(), 'blood-native-'))
 
@@ -49,6 +50,15 @@ test('pictures go into the app, its icons do not', () => {
   writeFileSync(join(root, 'assets/cat.png'), '')
   writeFileSync(join(root, 'assets/cat@2x.png'), '')
   assert.deepEqual(assetFiles(openProject(root)), ['cat.png'])
+})
+
+test('an exported page names the sources it was made from', async () => {
+  const project = openProject(join(repository, 'template'))
+  const out = folder()
+  await exportWeb(project, out)
+  const { hash } = syncProject(project)
+  assert.ok(existsSync(join(out, 'app.wasm')))
+  assert.ok(readFileSync(join(out, 'index.html'), 'utf8').includes(`<html lang="en" data-version="${hash}">`))
 })
 
 test('test results name the test, the line and what was compared', () => {

@@ -5,6 +5,7 @@ import { DomFabric } from './dom'
 
 const root = document.getElementById('app')!
 const read = (name: string): number => Number(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0
+const version = document.documentElement.dataset.version
 const shape = { top: read('--inset-top'), bottom: read('--inset-bottom') }
 
 ;(globalThis as any).nativeFabricUIManager = new DomFabric(root, shape)
@@ -25,7 +26,7 @@ function problem(title: string, message: string): void {
 }
 
 async function start(): Promise<void> {
-  const response = await fetch(`app.wasm?${Date.now()}`)
+  const response = await fetch(`app.wasm?${version ?? Date.now()}`)
   if (!response.ok) return problem('Your Blood code does not compile', await response.text())
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), { env: {} })
   let state: string | null = null
