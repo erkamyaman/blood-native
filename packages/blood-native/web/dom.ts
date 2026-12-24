@@ -29,6 +29,15 @@ const owner = new WeakMap<Element, Node>()
 const BAR = 44
 const LARGE = 52
 
+const KEYBOARDS: Record<string, string> = {
+  'email-address': 'email',
+  'number-pad': 'numeric',
+  'decimal-pad': 'decimal',
+  'phone-pad': 'tel',
+  url: 'url',
+  'web-search': 'search',
+}
+
 export class DomFabric {
   private send: Send = () => {}
   private animation: Props | null = null
@@ -229,7 +238,11 @@ export class DomFabric {
       input.readOnly = props.editable === false
       if (props.maxLength) input.maxLength = props.maxLength
       if (!props.multiline) input.type = props.secureTextEntry ? 'password' : 'text'
-      input.inputMode = props.keyboardType === 'number-pad' ? 'numeric' : props.keyboardType === 'decimal-pad' ? 'decimal' : 'text'
+      input.inputMode = KEYBOARDS[props.keyboardType] ?? 'text'
+      input.enterKeyHint = props.returnKeyType === 'default' ? '' : (props.returnKeyType ?? '')
+      input.autocapitalize = props.autoCapitalize ?? ''
+      input.setAttribute('autocorrect', props.autoCorrect === false ? 'off' : 'on')
+      input.spellcheck = props.autoCorrect !== false
       if (props.placeholderTextColor !== undefined) next['--hint'] = color(props.placeholderTextColor)
       if (props.selectionColor !== undefined) next.caretColor = color(props.selectionColor)
     } else if (family.view === 'Switch') {
