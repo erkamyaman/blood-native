@@ -184,6 +184,22 @@ test "a long list only holds the rows you can see" {
     assert t.text("nav/detail/title") == "Row 5003"
 }
 
+priv fn draw_long(_: Form, mut v: View<FormMsg>) { v.list("rows", 1000, 50.0, Style {}) { v, i => v.text("t", "$i", Style {}) } }
+
+priv fn rows_drawn(t: Test<Form, FormMsg>) -> u64 {
+    let drawn: u64 = 0
+    for i in 0..1000 { if t.has("rows/$i") { drawn += 1 } }
+    drawn
+}
+
+test "a scroll keeps the size of the phone" {
+    let t = Test.open_in<Form, FormMsg>(Form {}, Env { width: 320.0, height: 480.0 }, draw_long, on_form)
+    assert rows_drawn(t) == 17
+    t.scroll_to("rows", 10_000.0)
+    assert t.has("rows/200")
+    assert rows_drawn(t) == 23
+}
+
 test "back works from a swipe, the header and the hardware button" {
     let t = Test.open<Form, FormMsg>(Form { open: 7 }, draw_form, on_form)
     assert t.screen.back

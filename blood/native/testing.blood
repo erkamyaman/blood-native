@@ -339,7 +339,8 @@ pub fn Test.scroll_to<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Tes
 pub fn Test.scroll_in<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, y: f32, long: f32) {
     let slot = t.slot(path)
     assert slot != NONE
-    t.numbers(slot, E_SCROLL, [0.0, y, 393.0, 852.0, long])
+    let env = t.app.env
+    t.numbers(slot, E_SCROLL, [0.0, y, env.width, env.height, long])
 }
 
 pub fn Test.bar_height<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, height: f32) {
