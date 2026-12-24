@@ -8,6 +8,9 @@ pub const F_FIELD: u32 = 4
 pub const F_LIST: u32 = 8
 pub const F_SWITCH: u32 = 16
 pub const F_SCREEN: u32 = 32
+pub const F_LABEL: u32 = 64
+
+pub const F_TOUCHED: u32 = F_PRESS | F_SCROLL | F_FIELD | F_SWITCH
 
 pub struct Attr {
     key: u32

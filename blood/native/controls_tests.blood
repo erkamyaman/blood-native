@@ -142,6 +142,47 @@ test "a screen reader can read text on an iPhone" {
     assert android.prop("title", "accessible") == ""
 }
 
+priv fn draw_labels(s: Form, mut v: View<FormMsg>) {
+    v.col("chart", Style {}) { v =>
+        v.label("Sales went up in May")
+        v.role(.Image)
+        v.text("may", "May", Style {})
+    }
+    v.col("card", Style {}) { v =>
+        v.label("Ada")
+        v.row("line", Style {}) { v => v.button("call", "Call", .Save, Style {}) }
+    }
+    v.col("form", Style {}) { v =>
+        v.label("Your name")
+        v.field("name", s.name, Field {}, Style {}) { move t => .Typed(move t) }
+    }
+    v.col("wifi", Style {}) { v =>
+        v.label("Wifi")
+        v.switch("on", s.wifi, CLEAR) { on => .Wifi(on) }
+    }
+    v.col("page", Style {}) { v =>
+        v.label("People")
+        v.scroll("rows", Style {}) { v => v.text("ada", "Ada", Style {}) }
+    }
+    v.row("tile", Style {}) { v =>
+        v.on_press(.Save)
+        v.label("Save")
+    }
+    v.row("bare", Style {}) { v => v.text("t", "Hello", Style {}) }
+}
+
+test "a screen reader stops at a label, unless it would hide a button" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_labels, on_form)
+        assert t.prop("chart", "accessible") == "true"
+        assert t.prop("chart", "accessibilityLabel") == "Sales went up in May"
+        for path in ["card", "form", "wifi", "page", "bare"] { assert t.prop(path, "accessible") == "" }
+        assert t.prop("card/line/call", "accessible") == "true"
+        assert t.prop("tile", "accessible") == "true"
+        assert t.prop("tile", "accessibilityLabel") == "Save"
+    }
+}
+
 test "the condensed font has a name on both phones" {
     let ios = Test.open<Form, FormMsg>(Form {}, draw_roles, on_form)
     assert ios.prop("title", "fontFamily") == "SystemCondensed"

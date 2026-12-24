@@ -153,6 +153,18 @@ v.row("story", native.Style { padding: 16.0, press_opacity: 0.5 }) { v =>
 
 `press_opacity`, `press_scale` and `press_background` apply while a finger is on the view, and `v.pressed()` tells you the same thing for anything else. `v.role` and `v.label` are what a screen reader says. A view that can be pressed is a button to it, unless you give it another role.
 
+A label is read instead of everything inside the view, which suits a chart or a rating:
+
+```blood
+v.row("rating", native.Style { gap: 4.0 }) { v =>
+    v.label("4 of 5 stars")
+    v.role(.Image)
+    for i in 0..5 { v.space("$i", native.Style { width: 12.0, height: 12.0, radius: 6.0, background: if i < 4 { BLOOD } else { CARD } }) }
+}
+```
+
+If there is a button, a field, a switch or something that scrolls inside, the views inside are read one by one, so nobody loses the button. Then put the label on a smaller view.
+
 ## Fields and switches
 
 ```blood
