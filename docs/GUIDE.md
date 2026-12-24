@@ -263,6 +263,43 @@ Use `std.json.decode` for what comes back:
 priv fn names(body: str) -> Vec<str> { std.json.decode<Vec<str>>(body) catch { _ => [] } }
 ```
 
+To send something, give the request a method, headers and a body. `std.json.encode` makes the body from a value that derives `std.Json`:
+
+```blood
+@derive(std.Json)
+struct Person { name: str }
+
+priv fn draw_add(s: State, mut v: native.View<Msg>) {
+    if s.busy {
+        let body = std.json.encode(Person { name: s.name.clone() })
+        v.fetch("add", native.Request { url: "https://example.com/people", method: "POST", headers: [("Content-Type", "application/json")], body }) { move r => .Loaded(r.ok, r.body.clone()) }
+    }
+}
+
+priv fn on_add(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Loaded(ok, _) => {
+            s.busy = false
+            s.failed = !ok
+        }
+        _ => {}
+    }
+}
+```
+
+`r.status` is the server's number, and `r.ok` is true when it is from 200 to 299. When there was no answer at all, `r.ok` is false, `r.status` is `0` and `r.body` says why.
+
+In a test, you are the server:
+
+```blood
+test "a new person is sent" {
+    let t = native.Test.open<State, Msg>(State { busy: true, name: "Ada" }, draw_add, on_add)
+    assert t.called("http", "fetch").contains("\"method\":\"POST\"")
+    t.reply("http", 201, "{\"id\":7}")
+    assert !t.app.state.busy && !t.app.state.failed
+}
+```
+
 ## Expo modules
 
 Any Expo module can be called by name. Install it as usual (`npx expo install expo-battery`), then give the module's native name, the method and its arguments as a JSON list:
