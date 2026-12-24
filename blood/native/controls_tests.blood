@@ -85,6 +85,18 @@ test "a placeholder follows the text color" {
     assert t.prop("plain", "placeholderTextColor") == "#${WHITE.fade(0.6).argb}"
 }
 
+const KEYBOARDS: [Keyboard; 7] = [.Default, .Email, .Number, .Decimal, .Phone, .Url, .Search]
+
+priv fn draw_keyboards(_: Form, mut v: View<FormMsg>) {
+    for i in 0..KEYBOARDS.len() { v.field("$i", "", Field { keyboard: KEYBOARDS[i] }, Style {}) { move t => .Typed(move t) } }
+}
+
+test "each keyboard has the name React Native knows" {
+    let names = ["default", "email-address", "number-pad", "decimal-pad", "phone-pad", "url", "web-search"]
+    let t = Test.open<Form, FormMsg>(Form {}, draw_keyboards, on_form)
+    for i in 0..names.len() { assert t.prop("$i", "keyboardType") == names[i] }
+}
+
 priv fn draw_bare(s: Form, mut v: View<FormMsg>) {
     v.text("title", "Hello", Style {})
     v.text("own", "Hello", Style { color: rgb(0x112233) })

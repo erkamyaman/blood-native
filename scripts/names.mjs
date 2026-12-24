@@ -44,7 +44,7 @@ const groups = {
     default email-address numeric phone-pad decimal-pad url web-search number-pad ascii-capable done go next search send
     sentences words characters blurAndSubmit submit newline small large button header link image text search_role switch checkbox
     ui-monospace ui-serif ui-rounded monospace serif SystemCondensed sans-serif-condensed box-none box-only push modal formSheet transparentModal fullScreenModal
-    fade slide_from_right slide_from_bottom flip simple_push while-editing dark light username password emailAddress oneTimeCode
+    fade slide_from_right slide_from_bottom flip simple_push while-editing dark light username password oneTimeCode
     fast Normal pageSheet minimal slide_from_left`
     .split(/\s+/).map((name) => [(/^\d/.test(name) ? 'W' : '') + name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/-/g, '_').toUpperCase(), name === 'search_role' ? 'search' : name])),
   C: Object.fromEntries(`focus blur setTextAndSelection scrollTo scrollToEnd setValue setNativeValue setNativeRefreshing setRefreshing flashScrollIndicators`
