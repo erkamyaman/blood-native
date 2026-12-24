@@ -117,7 +117,7 @@ v.row("card", native.Style { gap: 12.0, padding: 16.0, radius: 16.0, background:
 }
 ```
 
-`v.env` holds the platform, the window size, dark mode, the font scale, the keyboard's height and the safe edges (`top`, `right`, `bottom`, `left`). Add `v.env.top` yourself on a page without a navigation bar.
+`v.env` holds the platform, the window size, dark mode, the font scale, the keyboard's height, `reduce_motion` and the safe edges (`top`, `right`, `bottom`, `left`). Add `v.env.top` yourself on a page without a navigation bar.
 
 ## Style
 
@@ -164,7 +164,22 @@ v.switch("news", s.news, BLOOD) { on => .News(on) }
 
 A field shows what is in the state. To limit or change what people type, change it in `on`. The placeholder is a lighter shade of the text color, unless you set `placeholder_color`. `v.on_submit` belongs to the field right above it, and `v.focused("name")` says if the field has the keyboard.
 
+`native.Field` has more:
+
+- `secure` hides what is typed, for a password.
+- `multiline` lets the text have more than one line. The return key then starts a new line and `on_submit` is not sent.
+- `max_length` is the most characters the field takes. `0` means no limit.
+- `editable: false` shows the text, but nobody can change it.
+- `autocorrect: false` turns the phone's corrections off, for a user name or a code.
+- `keep_focus` leaves the keyboard open after the return key, to add one thing after another.
+
+```blood
+v.field("password", s.name, native.Field { placeholder: "Password", secure: true, capitalize: .None, autocorrect: false }, native.Style { height: 52.0 }) { move t => .Name(move t) }
+```
+
 ## Pictures
+
+`v.spinner("wait", BLOOD)` is the phone's own turning wheel. With `native.CLEAR` as the color it keeps the phone's color.
 
 ```blood
 v.image("photo", "https://example.com/photo.jpg", .Cover, native.Style { aspect: 1.5, radius: 12.0 })
@@ -196,6 +211,13 @@ v.strip("days", native.Style { gap: 8.0, padding_x: 20.0 }, native.ScrollOptions
 }
 ```
 
+`ScrollOptions` also has:
+
+- `bounce: false` stops the page at its end on iOS instead of letting it spring back.
+- `fast` makes a flick stop sooner, which suits a strip that snaps.
+- `dismiss_keyboard: false` keeps the keyboard open while the page moves. Otherwise dragging the page can close it.
+- `adjust_insets` lets iOS add the space for the safe edges and the bars.
+
 ## Screens
 
 A screen is open because you draw it. `v.stack` turns that into the platform's own navigation: `UINavigationController` on iOS, fragments and a toolbar on Android.
@@ -222,6 +244,20 @@ v.stack("nav") { v =>
 ```
 
 `on_back` is sent for the back button, the swipe, Android's back gesture and a sheet that is pulled down. Your `on` then changes the state so the screen is not drawn any more. `presentation` is `.Push`, `.Modal`, `.Sheet` or `.FullScreen`.
+
+`left` puts a button on the left of the bar, and `v.on_left` is its message, like `right` and `v.on_right`. `title_color` is the color of the title. `header: false` leaves the bar out.
+
+```blood
+v.stack("steps") { v =>
+    v.screen("first", native.Screen { title: "New person", left: "Cancel", right: "Save", title_color: BLOOD }) { v =>
+        v.on_left(.Cancel)
+        v.on_right(.Save)
+        v.status_bar(.Dark)
+    }
+}
+```
+
+`v.status_bar(.Light)` makes the clock and the battery at the top of the phone white, for a dark page, and `.Dark` makes them black. Without it they follow dark mode.
 
 The bar has the color of the page, or the one you give as `bar`. If the first thing in a screen is a scroll view or a list, the page slides under the bar on iOS, and from iOS 26 the bar is glass. `cmds.scroll_to` with `0.0` goes to the top of the page, just below the bar.
 
@@ -255,7 +291,16 @@ cmds.ask("Remove this person?", "You can't undo this.", [
 ])
 ```
 
+`cmds.send(.Hide)` sends another message, which `on` gets right after this one.
+
 `cmds.log` prints in the terminal where `npx expo start` runs, and in the browser's console.
+
+`v.clock()` is the time on the phone, in its own time zone, with `year`, `month`, `day`, `hour`, `minute`, `second` and `weekday`. It is read when the screen is drawn, so use `v.every` for a clock that runs. `v.clock_at(ms)` does the same for a time you saved. In `on` there are `cmds.clock()`, and `cmds.time()` for the milliseconds to save.
+
+```blood
+let now = v.clock()
+v.text("time", if now.minute < 10 { "${now.hour}:0${now.minute}" } else { "${now.hour}:${now.minute}" }, native.Style { tabular: true })
+```
 
 Use `std.json.decode` for what comes back:
 
