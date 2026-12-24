@@ -35,6 +35,13 @@ test('the hash follows the sources, not the tests', () => {
   assert.notEqual(syncProject(project).hash, first.hash)
 })
 
+test('a test that does not compile shows what the compiler says', () => {
+  const refusal = '[check] rejected dot_call: tapp (app.a tap counts) at src/main.blood:32:5 (expr 12)\n   |\n32 |     t.tapp("more")'
+  const report = { choices: [{ name: 'app.a tap counts', refusal, observation: null }], passed: 0, failed: 0, refused: 1 }
+  const text = describeTests(report).replace(/\x1b\[\d+m/g, '')
+  assert.equal(text, `✗ a tap counts\n    ${refusal.replaceAll('\n', '\n    ')}\n\n0 passed, 1 failed`)
+})
+
 test('a wrong engine name is refused', () => {
   const root = folder()
   cpSync(join(repository, 'template'), root, { recursive: true, filter: (path) => !/\.blood(-native)?$/.test(path) || /src\/.*\.blood$/.test(path) })
