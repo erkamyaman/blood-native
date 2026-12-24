@@ -53,6 +53,30 @@ test "only what changed is sent" {
     assert t.text("card/count") == "2"
 }
 
+test "a second finger does not end the first one's press" {
+    let t = Test.open<Count, CountMsg>(Count { n: 1 }, draw_count, on_count)
+    t.press_with("card/add", 0)
+    t.press_with("card/clear", 1)
+    t.release_with("card/clear", 1)
+    assert t.text("card/count") == "1"
+    assert t.prop("card/add", "opacity") == "0.5"
+    t.release_with("card/add", 0)
+    assert t.text("card/count") == "2"
+    assert t.prop("card/add", "opacity") == ""
+}
+
+test "a press ends with the last finger, whichever the phone names" {
+    let t = Test.open<Count, CountMsg>(Count {}, draw_count, on_count)
+    t.press_with("card/add", 0)
+    t.release_with("card/add", 1)
+    assert t.text("card/count") == "0"
+    t.fingers.clear()
+    t.release_with("card/add", 1)
+    assert t.text("card/count") == "1"
+    t.tap("card/add")
+    assert t.text("card/count") == "2"
+}
+
 test "timers live while they are declared" {
     let t = Test.open<Count, CountMsg>(Count { ticking: true }, draw_count, on_count)
     t.wait(3500.0)

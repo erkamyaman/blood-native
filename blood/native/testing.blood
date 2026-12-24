@@ -170,6 +170,7 @@ pub struct Test<S, Msg> {
     on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()
     screen: Mirror
     typed: u32 = 0
+    fingers: Vec<u32> = []
     pub now: i64 = 1_767_258_000_000
 }
 
@@ -225,17 +226,10 @@ priv fn push_word(mut bytes: Vec<u8>, word: u32) {
     bytes.push((word >> 24).to_u8())
 }
 
-priv fn Test.touch<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, name: u32, slot: u32) {
-    let w = Wire {}
-    w.word(EV_NATIVE)
-    w.word(name)
-    w.word(slot)
-    w.word(4)
-    for _ in 0..4 {
-        w.word(1)
-        w.num(1.0)
-    }
-    t.feed(w)
+priv fn Test.touch<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, name: u32, slot: u32, finger: u32) {
+    t.fingers.retain { f => f != finger }
+    if name == E_TOUCH_START { t.fingers.push(finger) }
+    t.numbers(slot, name, [t.fingers.len().to_f32(), finger.to_f32(), 1.0, 1.0])
 }
 
 priv fn Test.slot<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, path: str) -> u32 {
@@ -245,13 +239,17 @@ priv fn Test.slot<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg
 
 pub fn Test.has<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, path: str) -> bool { t.slot(path) != NONE }
 
-pub fn Test.press<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) {
+pub fn Test.press<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.press_with(path, 0) }
+
+pub fn Test.press_with<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, finger: u32) {
     let slot = t.slot(path)
     assert slot != NONE
-    t.touch(E_TOUCH_START, slot)
+    t.touch(E_TOUCH_START, slot, finger)
 }
 
-pub fn Test.release<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.touch(E_TOUCH_END, t.slot(path)) }
+pub fn Test.release<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.release_with(path, 0) }
+
+pub fn Test.release_with<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, finger: u32) { t.touch(E_TOUCH_END, t.slot(path), finger) }
 
 pub fn Test.tap<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) {
     t.press(path)

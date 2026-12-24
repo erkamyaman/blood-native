@@ -326,6 +326,7 @@ test "adding a person" {
 | Call | What it does |
 | --- | --- |
 | `tap`, `press`, `release` | Touch the view at a path |
+| `press_with`, `release_with` | The same with one of several fingers, by number |
 | `type_text`, `submit`, `flip`, `focus`, `blur` | Use a field or a switch |
 | `back`, `swipe_back`, `pull`, `scroll_to` | Move around |
 | `wait(ms)`, `settle()` | Let timers and springs run |

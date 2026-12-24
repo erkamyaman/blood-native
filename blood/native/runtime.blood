@@ -18,6 +18,7 @@ priv const SETTLE: f32 = 60.0
 
 pub struct Press {
     id: Id = Id {}
+    finger: f32 = 0.0
     live: bool = false
     inside: bool = false
     fired: bool = false
@@ -342,7 +343,7 @@ priv fn Runtime.touch_start<S: std.Storable, Msg: std.Clone + std.Storable>(mut 
         up = r.view.tree.nodes[up.to_u64()].parent
     }
     let id = r.view.tree.nodes[i].id
-    r.press = Press { id, live: true, inside: true }
+    r.press = Press { id, finger: e.n[1], live: true, inside: true }
     r.out.word(OP_MEASURE)
     r.out.word(r.view.tree.nodes[i].slot)
     if r.view.tree.nodes[i].long_press != NONE { r.press.long = r.set_timer(LONG_PRESS) }
@@ -350,7 +351,7 @@ priv fn Runtime.touch_start<S: std.Storable, Msg: std.Clone + std.Storable>(mut 
 }
 
 priv fn Runtime.touch_move<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native) {
-    if !r.press.live || !r.press.known { return }
+    if !r.press.live || !r.press.known || e.n[1] != r.press.finger { return }
     let x = e.n[2]
     let y = e.n[3]
     let p = r.press.left - SLOP <= x && x <= r.press.right + SLOP && r.press.top - SLOP <= y && y <= r.press.bottom + SLOP
@@ -363,6 +364,8 @@ priv fn Runtime.touch_move<S: std.Storable, Msg: std.Clone + std.Storable>(mut r
 
 priv fn Runtime.touch_end<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native, on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()) {
     if !r.press.live { return }
+    let others_down = e.n[0] > 0.0
+    if e.n[1] != r.press.finger && others_down { return }
     let fire = r.press.inside && !r.press.fired
     let quick = r.press.show != 0
     let id = r.press.id
