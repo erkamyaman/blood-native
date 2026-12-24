@@ -54,8 +54,8 @@ const commands = {
 
   async web() {
     const { values } = options()
+    const port = portFrom(values.port)
     const { serveWeb } = await import('../tools/web.mjs')
-    const port = Number(values.port)
     await serveWeb(openProject(resolve(values.project)), port, (line) => say(`${paint('red', 'blood')} ${line}`))
     say(`${paint('red', 'blood')} open http://localhost:${port}`)
   },
@@ -90,6 +90,12 @@ function options() {
     allowPositionals: true,
     options: { project: { type: 'string', default: '.' }, port: { type: 'string', default: '4800' } },
   })
+}
+
+function portFrom(text) {
+  const port = Number(text)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`--port must be a number from 1 to 65535, and is "${text}".`)
+  return port
 }
 
 try {

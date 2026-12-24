@@ -51,14 +51,6 @@ export async function serveWeb(project, port, say) {
     }
     for (const listener of listeners) listener.write('data: changed\n\n')
   }
-  building = build()
-
-  let timer
-  watch(project.app, { recursive: true }, (_, name) => {
-    if (!name?.endsWith('.blood')) return
-    clearTimeout(timer)
-    timer = setTimeout(() => (building = building.then(build)), 40)
-  })
 
   const server = createServer(async (request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname
@@ -88,6 +80,23 @@ export async function serveWeb(project, port, say) {
     }
     send('text/plain', 'Not found', 404)
   })
-  await new Promise((done, fail) => server.once('error', fail).listen(port, '127.0.0.1', done))
+  await listen(server, port)
+  building = build()
+
+  let timer
+  watch(project.app, { recursive: true }, (_, name) => {
+    if (!name?.endsWith('.blood')) return
+    clearTimeout(timer)
+    timer = setTimeout(() => (building = building.then(build)), 40)
+  })
   return server
+}
+
+function listen(server, port) {
+  return new Promise((done, fail) => {
+    server.once('error', (error) => {
+      fail(error.code === 'EADDRINUSE' ? new Error(`Port ${port} is in use. Try --port ${port + 1}.`) : error)
+    })
+    server.listen(port, '127.0.0.1', done)
+  })
 }

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -64,4 +67,28 @@ test('test results name the test, the line and what was compared', () => {
   }
   const text = describeTests(report).replace(/\x1b\[\d+m/g, '')
   assert.equal(text, '✓ zero at first\n✗ a tap counts\n    src/main_tests.blood:6\n    "1" != "2"\n\n1 passed, 1 failed')
+})
+
+const web = (port) => {
+  const command = join(repository, 'packages/blood-native/bin/blood-native.mjs')
+  return spawnSync(process.execPath, [command, 'web', '--project', join(repository, 'template'), '--port', port], { encoding: 'utf8', timeout: 10000 })
+}
+
+test('web ends when its port is in use', async () => {
+  const other = createServer().listen(0, '127.0.0.1')
+  await once(other, 'listening')
+  const { port } = other.address()
+  const { status, stdout, stderr } = web(String(port))
+  other.close()
+  assert.equal(status, 1)
+  assert.equal(stdout, '')
+  assert.equal(stderr, `Port ${port} is in use. Try --port ${port + 1}.\n`)
+})
+
+test('web refuses a port that is not a port', () => {
+  for (const port of ['abc', '0', '65536', '48.5']) {
+    const { status, stderr } = web(port)
+    assert.equal(status, 1)
+    assert.equal(stderr, `--port must be a number from 1 to 65535, and is "${port}".\n`)
+  }
 })
