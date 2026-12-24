@@ -95,7 +95,7 @@ test "more, then less" {
 
 `draw` runs again after every message. It never touches the screen. It makes a list of views, Blood Native compares that list with the last one, and only what changed goes to the phone.
 
-**Keys.** The first argument of a view is its key. It must differ from the keys of its neighbours. The keys from the top down make the view's path, like `page/more`. A view that keeps its path keeps its native view, so its scroll position and keyboard focus survive the next draw. Tests and commands find views by path too.
+**Keys.** The first argument of a view is its key. It must differ from the keys of its neighbours. The keys from the top down make the view's path, like `page/more`. A view that keeps its path keeps its native view, so its scroll position and keyboard focus survive the next draw. Tests and commands find views by path too. A test fails when two neighbours have the same key, and says which two.
 
 **Names.** Blood Native looks for `State`, `Msg`, `on` and `draw` in the package `src/package.blood` names. An app that can't start from `State {}` adds `pub fn init() -> State`.
 

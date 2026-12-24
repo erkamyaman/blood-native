@@ -41,6 +41,46 @@ test "a tap changes state and the screen" {
     assert t.text("card/count") == "1"
 }
 
+priv fn same_key_in(draw: fn(Count, mut View<CountMsg>) -> ()) -> str {
+    let t = Test<Count, CountMsg> { app: Runtime.new<Count, CountMsg>(Count {}), draw, on: on_count, screen: Mirror {} }
+    let w = Wire {}
+    w.word(EV_START)
+    Env {}.write(mut w)
+    t.step(w)
+    t.same_key()
+}
+
+priv fn draw_same_buttons(_: Count, mut v: View<CountMsg>) {
+    v.button("row", "First", .Add, Style {})
+    v.button("row", "Second", .Clear, Style {})
+}
+
+priv fn draw_same_boxes(_: Count, mut v: View<CountMsg>) {
+    v.col("list", Style {}) { v =>
+        v.space("dot", Style {})
+        v.col("dot", Style {}) { v => v.label("Red") }
+    }
+}
+
+priv fn draw_same_timers(_: Count, mut v: View<CountMsg>) {
+    v.after("tick", 100.0, .Add)
+    v.after("tick", 200.0, .Clear)
+}
+
+priv fn draw_own_keys(_: Count, mut v: View<CountMsg>) {
+    v.col("a", Style {}) { v => v.text("t", "One", Style {}) }
+    v.col("b", Style {}) { v => v.text("t", "Two", Style {}) }
+    v.after("a", 100.0, .Add)
+    v.every("a", 100.0, .Add)
+}
+
+test "two views or timers with the same key are found" {
+    assert same_key_in(draw_same_buttons) == "View 'First' and View 'Second' have the same key"
+    assert same_key_in(draw_same_boxes) == "View and View 'Red' have the same key"
+    assert same_key_in(draw_same_timers) == "after 100.0 ms and after 200.0 ms have the same key"
+    assert same_key_in(draw_own_keys) == ""
+}
+
 test "only what changed is sent" {
     let t = Test.open<Count, CountMsg>(Count { n: 1 }, draw_count, on_count)
     let before = t.screen.ops

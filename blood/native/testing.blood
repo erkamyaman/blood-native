@@ -210,12 +210,50 @@ pub fn Env.write(e: Env, mut w: Wire) {
 }
 
 pub fn Test.feed<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, input: Wire) {
+    t.step(input)
+    let same = t.same_key()
+    if same.len() > 0 { let _ = dbg(same.clone()) }
+    assert same == ""
+}
+
+pub fn Test.step<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, input: Wire) {
     let bytes: Vec<u8> = []
     let header: Vec<u32> = [(t.now & 0xFFFF_FFFF).to_u32(), (t.now >> 32).to_u32(), 0]
     for word in header { push_word(mut bytes, word) }
     for word in input.words { push_word(mut bytes, word) }
     t.app.step(bytes.view_of(), t.draw, t.on)
     t.screen.run(t.app.out.words)
+}
+
+pub fn Test.same_key<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>) -> str {
+    let views = Set.new<u64>()
+    for i in 0..t.app.view.tree.nodes.len() {
+        let id = t.app.view.tree.nodes[i].id
+        if !views.insert(id.bits) { return "${t.about(t.app.view.tree.find(id).to_u64())} and ${t.about(i)} have the same key" }
+    }
+    for i in 0..t.app.view.tasks.len() {
+        for j in 0..i {
+            if t.app.view.tasks[i].id == t.app.view.tasks[j].id && t.app.view.tasks[i].kind == t.app.view.tasks[j].kind {
+                return "${t.app.view.tasks[j].about()} and ${t.app.view.tasks[i].about()} have the same key"
+            }
+        }
+    }
+    ""
+}
+
+priv fn Test.about<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, node: u64) -> str {
+    let shot = t.screen.table[t.app.view.tree.nodes[node].slot.to_u64()]
+    let text = ""
+    t.screen.read(shot, mut text)
+    for name in ["accessibilityLabel", "placeholder"] {
+        for p in t.screen.shots[shot].props { if text.len() == 0 && p.0 == name { text = p.1.clone() } }
+    }
+    let view = t.screen.shots[shot].view.clone()
+    if text.len() == 0 { view } else { "$view '$text'" }
+}
+
+priv fn Task.about(t: Task) -> str {
+    if t.kind == TASK_CALL { "${t.module}.${t.method} ${t.args}" } else if t.kind == TASK_EVERY { "every ${t.ms} ms" } else { "after ${t.ms} ms" }
 }
 
 priv fn push_word(mut bytes: Vec<u8>, word: u32) {
