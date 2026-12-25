@@ -1,10 +1,10 @@
 import { copyFileSync, cpSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BloodError, buildWasm } from './compile.mjs'
-import { assetFiles, inRepository, syncProject } from './project.mjs'
+import { appIdentity, assetFiles, inRepository, syncProject } from './project.mjs'
 
 const own = fileURLToPath(new URL('..', import.meta.url))
 const packed = join(own, 'web/runtime.js')
@@ -18,10 +18,12 @@ export function bundleRuntime() {
 const runtime = () => (inRepository ? bundleRuntime() : readFileSync(packed, 'utf8'))
 
 function page(project, mode) {
-  const title = JSON.parse(readFileSync(join(project.root, 'package.json'), 'utf8')).name ?? 'app'
+  const { name, icon } = appIdentity(project)
+  const link = icon ? `<link rel="icon" href="${encodeURI(icon).replace(/"/g, '%22')}">` : ''
   return readFileSync(join(own, 'web/page.html'), 'utf8')
     .replace('%MODE%', ` ${mode}`)
-    .replace('%TITLE%', title.replace(/[<>&]/g, ''))
+    .replace('%TITLE%', name.replace(/[<>&]/g, ''))
+    .replace('%ICON%', link)
 }
 
 export async function exportWeb(project, out) {
@@ -31,6 +33,11 @@ export async function exportWeb(project, out) {
   writeFileSync(join(out, 'runtime.js'), runtime())
   writeFileSync(join(out, 'index.html'), page(project, `data-version="${hash}"`))
   for (const name of assetFiles(project)) cpSync(join(project.root, 'assets', name), join(out, 'assets', name))
+  const { icon } = appIdentity(project)
+  if (icon) {
+    mkdirSync(join(out, dirname(icon)), { recursive: true })
+    copyFileSync(join(project.root, icon), join(out, icon))
+  }
 }
 
 export async function serveWeb(project, port, say) {
@@ -63,6 +70,11 @@ export async function serveWeb(project, port, say) {
     if (path === '/app.wasm') {
       await building
       return problem ? send('text/plain; charset=utf-8', problem, 500) : send('application/wasm', readFileSync(join(project.work, 'app.wasm')))
+    }
+    const { icon } = appIdentity(project)
+    if (icon && decodeURIComponent(path) === `/${icon}`) {
+      const kind = icon.split('.').pop().toLowerCase().replace('jpg', 'jpeg')
+      return send(`image/${kind}`, readFileSync(join(project.root, icon)))
     }
     if (path.startsWith('/assets/')) {
       const name = decodeURIComponent(path.slice(8))

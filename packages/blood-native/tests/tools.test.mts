@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createApp } from '../tools/create.mjs'
 import { TESTED_BLOOD } from '../tools/toolchain.mjs'
-import { assetFiles, openProject, repository, syncProject } from '../tools/project.mjs'
+import { appIdentity, assetFiles, openProject, repository, syncProject } from '../tools/project.mjs'
 import { describeTests } from '../tools/test.mjs'
 import { exportWeb } from '../tools/web.mjs'
 
@@ -140,13 +140,32 @@ test('pictures go into the app, its icons do not', () => {
   assert.deepEqual(assetFiles(openProject(root)), ['cat.png'])
 })
 
+test('the browser tab gets the name and icon from app.json', () => {
+  const root = folder()
+  cpSync(join(repository, 'template'), root, { recursive: true, filter: (path) => !/\.blood(-native)?$/.test(path) || /src\/.*\.blood$/.test(path) })
+  const config = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8'))
+  config.expo.name = 'My App'
+  writeFileSync(join(root, 'app.json'), JSON.stringify(config))
+  assert.deepEqual(appIdentity(openProject(root)), { name: 'My App', icon: 'assets/icon.png' })
+  config.expo.icon = './assets/missing.png'
+  writeFileSync(join(root, 'app.json'), JSON.stringify(config))
+  assert.deepEqual(appIdentity(openProject(root)), { name: 'My App', icon: null })
+  rmSync(join(root, 'app.json'))
+  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+  assert.deepEqual(appIdentity(openProject(root)), { name: manifest.name, icon: null })
+})
+
 test('an exported page names the sources it was made from', async () => {
   const project = openProject(join(repository, 'template'))
   const out = folder()
   await exportWeb(project, out)
   const { hash } = syncProject(project)
   assert.ok(existsSync(join(out, 'app.wasm')))
-  assert.ok(readFileSync(join(out, 'index.html'), 'utf8').includes(`<html lang="en" data-version="${hash}">`))
+  const html = readFileSync(join(out, 'index.html'), 'utf8')
+  assert.ok(html.includes(`<html lang="en" data-version="${hash}">`))
+  assert.ok(html.includes('<title>my-app</title>'))
+  assert.ok(html.includes('<link rel="icon" href="assets/icon.png">'))
+  assert.deepEqual(readFileSync(join(out, 'assets/icon.png')), readFileSync(join(repository, 'template/assets/icon.png')))
 })
 
 test('test results name the test, the line and what was compared', () => {

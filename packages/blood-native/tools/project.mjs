@@ -44,6 +44,17 @@ export function assetFiles(project) {
     .sort()
 }
 
+export function appIdentity(project) {
+  const manifest = JSON.parse(readFileSync(join(project.root, 'package.json'), 'utf8'))
+  const config = join(project.root, 'app.json')
+  const expo = existsSync(config) ? JSON.parse(readFileSync(config, 'utf8')).expo : null
+  const name = typeof expo?.name === 'string' && expo.name ? expo.name : (manifest.name ?? 'app')
+  const icon = typeof expo?.icon === 'string' ? expo.icon.replace(/^\.\//, '').split('\\').join('/') : null
+  const usable =
+    icon && !icon.startsWith('/') && !icon.split('/').includes('..') && PICTURES.test(icon) && existsSync(join(project.root, icon))
+  return { name, icon: usable ? icon : null }
+}
+
 export function openProject(root) {
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   const options = { app: 'src', engine: 'auto', blood: TESTED_BLOOD, ...manifest['blood-native'] }
