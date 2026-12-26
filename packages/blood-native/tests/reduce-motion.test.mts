@@ -15,9 +15,13 @@ function reduceMotion(phone: InstanceType<typeof Phone>) {
 
 function open(t: TestContext) {
   const reads: { resolve: (on: boolean) => void; reject: (error: Error) => void }[] = []
+  const before = fake.reduceMotion
   fake.reduceMotion = () => new Promise((resolve, reject) => void reads.push({ resolve, reject }))
   const phone = new Phone(new Services())
-  t.after(() => phone.unwatch())
+  t.after(() => {
+    phone.unwatch()
+    fake.reduceMotion = before
+  })
   const told: boolean[] = []
   const watch = () => phone.watch(() => void told.push(reduceMotion(phone)))
   return { phone, reads, told, watch }
@@ -28,15 +32,17 @@ const change = (on: boolean) => {
 }
 const settle = () => new Promise((done) => setImmediate(done))
 
-test('a change of Reduce Motion stays when the first read ends after it', async (t) => {
-  const { phone, reads, told, watch } = open(t)
-  watch()
-  change(true)
-  reads[0].resolve(false)
-  await settle()
-  assert.deepEqual(told, [true])
-  assert.equal(reduceMotion(phone), true)
-})
+for (const on of [true, false]) {
+  test(`a change of Reduce Motion to ${on} stays when the first read ends after it`, async (t) => {
+    const { phone, reads, told, watch } = open(t)
+    watch()
+    change(on)
+    reads[0].resolve(!on)
+    await settle()
+    assert.deepEqual(told, [on])
+    assert.equal(reduceMotion(phone), on)
+  })
+}
 
 test('a read of Reduce Motion that ends after unwatch tells the app nothing', async (t) => {
   const { phone, reads, told, watch } = open(t)
