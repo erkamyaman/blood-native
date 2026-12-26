@@ -1,0 +1,32 @@
+namespace app
+
+@derive(Eq)
+pub enum BatteryLevelResult { Ok(f64), Missing, Failed(str), Invalid }
+
+pub fn battery_level<Msg>(mut v: native.View<Msg>, key: str, send: |move BatteryLevelResult| -> Msg) {
+    v.call(key, "ExpoBattery", "getBatteryLevelAsync", "[]") { move reply =>
+        if !reply.ok {
+            if reply.status == 404 { return send(.Missing) }
+            return send(.Failed(reply.body.clone()))
+        }
+        let value = std.json.decode<f64>(reply.body) catch { _ => return send(.Invalid) }
+        send(.Ok(move value))
+    }
+}
+
+@derive(Eq)
+pub enum BatteryChangesResult { Ok(BatteryReading), Missing, Failed(str), Invalid }
+
+pub fn battery_changes<Msg>(mut v: native.View<Msg>, key: str, send: |move BatteryChangesResult| -> Msg) {
+    v.listen(key, "ExpoBattery", "Expo.batteryLevelDidChange", "[]") { move reply =>
+        if !reply.ok {
+            if reply.status == 404 { return send(.Missing) }
+            return send(.Failed(reply.body.clone()))
+        }
+        let value = std.json.decode<BatteryReading>(reply.body) catch { _ => return send(.Invalid) }
+        send(.Ok(move value))
+    }
+}
+
+@derive(Eq, std.Json)
+pub struct BatteryReading { pub batteryLevel: f64 }

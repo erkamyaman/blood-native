@@ -11,7 +11,7 @@ npx blood-native add battery --dry-run
 npx blood-native add battery
 ```
 
-The first command prints the plan without writing files. The second runs the app’s local Expo CLI to install `expo-battery` if needed. It creates `battery.blood` in the app’s source folder with `battery_level`, `battery_changes` and `BatteryReading`. It leaves your screen alone. See the [sample draw function](modules/main.blood) for how to use them.
+The first command prints the plan without writing files. The second runs the app’s local Expo CLI to install `expo-battery` if needed. It creates `battery.blood` in the app’s source folder with `battery_level`, `battery_changes` and `BatteryReading`. It leaves your screen alone. See the [example screen](../examples/power/src/main.blood) for how to use them.
 
 Run it again to check what’s already there. If you edited the file, the command stops before installing anything. If Expo fails it may have changed your dependency files. Check the diff before retrying. Rebuild a custom development client if it lacks the native module.
 
@@ -21,24 +21,23 @@ Thanks to [Venule’s library installer](https://github.com/samar-58/venule/blob
 
 ## Try the battery example
 
-Start in a checkout with dependencies installed. Use a fresh folder for the generated app. These commands replace its sample screen.
+[`examples/power`](../examples/power) is a runnable battery example built from the generated bindings. From a checkout with dependencies installed, run its simulated tests:
 
 ```sh
-cli=packages/blood-native/bin/blood-native.mjs
-node "$cli" new ../power
-mv ../power/src/main_tests.blood ../power/starter-tests.txt
-cp docs/modules/main.blood ../power/src/main.blood
-node "$cli" add battery --project ../power
-node "$cli" test --project ../power
+node packages/blood-native/bin/blood-native.mjs test --project examples/power
 ```
 
-The [sample screen](modules/main.blood) tests the initial reading, a newer event arriving before an old answer, an unavailable module, a failed read and a malformed result. Tests use a fake screen and simulated replies. To try it on a phone, run these commands in the new app.
+The example tests the initial reading, a change event arriving before an older answer, an unavailable module, a failed read and a malformed result. Tests use a fake screen and simulated replies. Its [screen](../examples/power/src/main.blood) and [generated bindings](../examples/power/src/battery.blood) live in the example.
+
+To try it on a phone, install the workspace dependencies once and start the example from its own folder:
 
 ```sh
+npm install
+cd examples/power
 npx expo start
 ```
 
-A device that reports a negative battery level shows **Unknown**. If a module isn't included in Expo Go, make a development build with the module installed.
+Open the project in Expo Go, or use a development build with `expo-battery` installed. A device that reports a negative battery level shows **Unknown**. If a module isn't included in Expo Go, make a development build with the module installed.
 
 ## Write a contract
 

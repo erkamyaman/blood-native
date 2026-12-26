@@ -1,0 +1,6 @@
+node_modules
+.expo
+.blood
+.blood-native
+/ios
+/android
