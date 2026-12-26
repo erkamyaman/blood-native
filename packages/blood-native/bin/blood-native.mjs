@@ -14,6 +14,8 @@ const HELP = `Write iOS and Android apps in Blood.
   blood-native replay <trace>   replay a local UI trace (--minimize, --out file or --mcp)
     --explore <count>           try up to 64 orders and shrink a failing one
     --seed <n> --prefix <n>     repeat a search and keep initial steps in order
+  blood-native add battery      install expo-battery and write typed bindings
+  --dry-run                     for add: show the changes without making them
   blood-native module <json>    print a typed Blood module from a contract
   blood-native doctor           check what this computer needs
   blood-native sync             write the Blood workspace, for your editor
@@ -48,6 +50,19 @@ const commands = {
     const folder = resolve(positionals[0])
     createApp(folder, { install: values.install, say })
     say(`\nMade ${basename(folder)}. Next:\n\n  cd ${quoted(positionals[0])}${values.install ? '' : '\n  npm install'}\n  npx expo start\n`)
+  },
+
+  async add() {
+    const { values, positionals } = parseArgs({
+      args: rest,
+      allowPositionals: true,
+      options: { project: { type: 'string', default: '.' }, 'dry-run': { type: 'boolean', default: false } },
+    })
+    if (positionals.length !== 1 || positionals[0] !== 'battery') {
+      throw new Error('Usage: blood-native add battery [--dry-run] [--project <folder>]')
+    }
+    const { addBattery } = await import('../tools/add.mjs')
+    addBattery(resolve(values.project), values['dry-run'], say)
   },
 
   async module() {
