@@ -270,6 +270,12 @@ priv fn View.attr<Msg>(mut v: View<Msg>, node: u32, key: u32, kind: u32, bits: u
 }
 
 priv fn View.link<Msg>(mut v: View<Msg>, node: u32, move a: Attr) {
+    let set = v.tree.attr(node, a.key)
+    if set != NONE {
+        let next = v.tree.attrs[set.to_u64()].next
+        v.tree.attrs[set.to_u64()] = Attr { next, ..a }
+        return
+    }
     let at = v.tree.attrs.len().to_u32()
     v.tree.attrs.push(move a)
     let n = node.to_u64()
