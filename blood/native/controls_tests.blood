@@ -188,7 +188,7 @@ test "a screen reader hears tabs, radio buttons and progress bars" {
     for platform in [Platform.Ios, Platform.Android] {
         let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_choices, on_form)
         for on in [false, true, false] {
-            t.flip("wifi", on)
+            if t.app.state.wifi != on { t.flip("wifi", on) }
             assert t.prop("tab", "accessibilityRole") == if on { "button" } else { "tab" }
             assert t.prop("radio", "accessibilityRole") == if on { "button" } else { "radio" }
             assert t.prop("progress", "accessibilityRole") == if on { "" } else { "progressbar" }
