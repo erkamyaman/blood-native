@@ -66,6 +66,18 @@ test('a new watch hears its own read of Reduce Motion, not the one before', asyn
   assert.deepEqual(told, [true])
 })
 
+test('a second watch takes the place of the first', async (t) => {
+  const { phone, reads, told, watch } = open(t)
+  const first: boolean[] = []
+  phone.watch(() => void first.push(reduceMotion(phone)))
+  watch()
+  reads[0].resolve(true)
+  await settle()
+  change(true)
+  assert.deepEqual(first, [])
+  assert.deepEqual(told, [true])
+})
+
 test('changes of Reduce Motion still arrive when the first read fails', async (t) => {
   const { reads, told, watch } = open(t)
   watch()

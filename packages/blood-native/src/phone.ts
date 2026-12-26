@@ -100,6 +100,7 @@ export class Phone implements Device {
   }
 
   watch(changed: () => void): void {
+    this.unwatch()
     const ios = Platform.OS === 'ios'
     this.subscriptions = [
       Dimensions.addEventListener('change', changed),
