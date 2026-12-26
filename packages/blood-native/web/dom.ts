@@ -363,6 +363,14 @@ export class DomFabric {
       if (refresh || uri !== previous?.[0]?.uri || tinted !== (shown?.tintColor !== undefined) || srcset !== previousSet) {
         say(element, 'srcset', srcset)
         say(element, 'src', tinted ? undefined : uri)
+        // Removing src for an empty URL leaves the browser with no error event.
+        if (!tinted && uri === '' && !srcset) {
+          queueMicrotask(() => {
+            const current = family.shown?.props
+            if (this.root.contains(element) && current?.tintColor === undefined &&
+              this.pictureSource(current?.source)?.[0]?.uri === '') this.send(family.handle, 'topError', {})
+          })
+        }
       }
       next.objectFit = fit === 'center' ? 'scale-down' : fit === 'stretch' ? 'fill' : fit
       if (tinted && source) {

@@ -84,7 +84,7 @@ test('module --check detects stale and missing output without writing', (t) => {
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const contract = join(root, 'battery.json')
   const output = join(root, 'battery bindings.blood')
-  copyFileSync(join(sample, 'battery.json'), contract)
+  copyFileSync(join(repository, 'packages/blood-native/tools/recipes/battery.json'), contract)
   const run = (...args: string[]) => spawnSync(process.execPath, [command, 'module', contract, ...args], {
     cwd: root,
     encoding: 'utf8',

@@ -14,6 +14,7 @@ const page = (t: TestContext) => {
     removeAttribute(name: string) { this.attrs.delete(name) },
   })
   const root = {
+    contains(child: ReturnType<typeof element>) { return this.children.includes(child) },
     addEventListener() {},
     children: [] as ReturnType<typeof element>[],
     get firstElementChild() { return this.children[0] },
@@ -83,4 +84,25 @@ test('a picture says if it loaded or failed', (t) => {
   image.onload()
   image.onerror()
   assert.deepEqual(sent, [[handle, 'topLoad'], [handle, 'topError']])
+})
+
+test('an empty picture URL fails once', async (t) => {
+  const { dom } = page(t)
+  const errors: unknown[] = []
+  dom.registerEventHandler((handle, type) => { if (type === 'topError') errors.push(handle) })
+  const image = dom.createNode(2, 'Image', 1, { source: [{ uri: '' }] }, 7)
+  dom.completeRoot(1, [image])
+  await Promise.resolve()
+  assert.deepEqual(errors, [7])
+})
+
+test('a replaced empty URL does not report a stale error', async (t) => {
+  const errors: unknown[] = []
+  const { dom: next } = page(t)
+  next.registerEventHandler((handle, type) => { if (type === 'topError') errors.push(handle) })
+  const another = next.createNode(3, 'Image', 1, { source: [{ uri: '' }] }, 8)
+  next.completeRoot(1, [another])
+  next.completeRoot(1, [next.cloneNodeWithNewProps(another, { source: [{ uri: 'ok.jpg' }] })])
+  await Promise.resolve()
+  assert.deepEqual(errors, [])
 })

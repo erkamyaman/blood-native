@@ -364,3 +364,14 @@ test('doctor does not treat unrelated or unreadable manifests as installed packa
     assert.match(text, new RegExp(`^missing\\s+${name}\\s+.*npx expo install ${name}`, 'm'))
   }
 })
+
+test('doctor accepts the declared npm alias of a native-only package', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': 'npm:@example/camera@1.0.0' })
+  const path = join(app, 'node_modules', 'expo-camera')
+  mkdirSync(path, { recursive: true })
+  writeFileSync(join(path, 'package.json'), JSON.stringify({ name: '@example/camera', 'react-native': 'index.native.js' }))
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  assert.match(text, /^note\s+expo-camera\s+.*manifest found/m)
+})
