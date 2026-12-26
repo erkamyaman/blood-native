@@ -643,6 +643,8 @@ services.add('heart', {
 
 The browser preview runs `index.js` too, but it can't load packages. Get those with `require` inside a function, as `examples/tour/index.js` does, and the rest of your modules works there.
 
+Generate typed bindings with `blood-native module battery.json > src/battery.blood`. In CI, run `blood-native module battery.json --check src/battery.blood` to fail if the file is missing or differs from the generated bindings. The check leaves the file alone.
+
 ## Native views
 
 A view of another library, such as a map or a video, can be drawn by name too. Install the library as usual, then give the view a key, its native name, its props as a JSON object and a style with a size:

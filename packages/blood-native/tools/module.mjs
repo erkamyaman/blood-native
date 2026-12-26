@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { closeSync, constants, fstatSync, openSync, readFileSync, statSync } from 'node:fs'
+import { parseArgs } from 'node:util'
 
 const scalar = new Set(['bool', 'i32', 'u32', 'f64', 'str'])
 const reserved = new Set('fn let mut move enum struct const pub priv test namespace error if else while for in break continue match return catch fails provide impl type true false as is'.split(' '))
@@ -74,6 +75,44 @@ export function generateModule(spec) {
 }
 
 export function printModule(args) {
-  if (args.length !== 1) throw new Error('Usage: blood-native module <contract.json>')
-  process.stdout.write(generateModule(JSON.parse(readFileSync(args[0], 'utf8'))))
+  const { values, positionals } = parseArgs({
+    args: args.length === 1 ? ['--', ...args] : args,
+    allowPositionals: true,
+    options: { check: { type: 'string' } },
+  })
+  if (positionals.length !== 1) throw new Error('Usage: blood-native module <contract.json> [--check <file.blood>]')
+  if (values.check === '') throw new Error('--check requires a non-empty output path')
+  const [contract] = positionals
+  const generated = generateModule(JSON.parse(readFileSync(contract, 'utf8')))
+  if (values.check === undefined) {
+    process.stdout.write(generated)
+    return
+  }
+
+  const output = values.check
+  const source = statSync(contract, { bigint: true })
+  let current
+  let fd
+  try {
+    fd = openSync(output, constants.O_RDONLY | constants.O_NONBLOCK)
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  if (fd !== undefined) {
+    try {
+      const target = fstatSync(fd, { bigint: true })
+      if (!target.isFile()) throw new Error(`${output} is not a regular file`)
+      if (source.dev === target.dev && source.ino === target.ino) {
+        throw new Error('--check requires an output file separate from the contract')
+      }
+      current = readFileSync(fd)
+    } finally {
+      closeSync(fd)
+    }
+  }
+  if (current?.equals(Buffer.from(generated))) return
+
+  const quote = (path) => "'" + path.replaceAll("'", "'\\''") + "'"
+  const status = current ? 'stale.' : 'missing. Create any missing parent directories first.'
+  throw new Error(`${output} is ${status} Regenerate with:\n  blood-native module -- ${quote(contract)} > ${quote(output)}`)
 }

@@ -17,6 +17,7 @@ const HELP = `Write iOS and Android apps in Blood.
   blood-native add battery      install expo-battery and write typed bindings
   --dry-run                     for add: show the changes without making them
   blood-native module <json>    print a typed Blood module from a contract
+    --check <file>              fail if the generated file is missing or stale
   blood-native doctor           check what this computer needs
   blood-native sync             write the Blood workspace, for your editor
 
