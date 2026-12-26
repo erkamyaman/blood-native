@@ -201,3 +201,72 @@ console.log('openjdk 21.0.1 2025-10-21')`)
   assert.ok(existsSync(state))
   assert.match(clean(lines.join('\n')), /^later\s+JDK\s+needed for `npx expo run:android`/m)
 })
+
+const appManifest = (app: string, dependencies: Record<string, string>) => {
+  mkdirSync(app, { recursive: true })
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'fixture-app', dependencies }))
+}
+
+const installed = (root: string, name: string, exportsOnly = false) => {
+  const path = join(root, 'node_modules', name)
+  mkdirSync(path, { recursive: true })
+  writeFileSync(join(path, 'package.json'), JSON.stringify({ name, main: 'index.js', ...(exportsOnly ? { exports: './index.js' } : {}) }))
+  writeFileSync(join(path, 'index.js'), 'throw new Error("Doctor must not execute package code")')
+}
+
+const doctorFor = (app: string) => {
+  const root = folder()
+  const tools = fakeTools(root)
+  const empty = join(root, 'empty')
+  mkdirSync(empty)
+  const restore = setEnv({ ...tools, JAVA_HOME: undefined, PATH: empty })
+  const lines: string[] = []
+  try {
+    const ready = examine((line: string) => void lines.push(line), app)
+    return { ready, text: clean(lines.join('\n')) }
+  } finally {
+    restore()
+  }
+}
+
+test('doctor identifies installed declared native packages without claiming a phone build', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': '1.0.0', 'expo-video': '1.0.0', 'react-native-webview': '1.0.0' })
+  for (const name of ['expo-camera', 'expo-video', 'react-native-webview']) installed(app, name, name === 'expo-video')
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  for (const name of ['expo-camera', 'expo-video', 'react-native-webview']) {
+    assert.match(text, new RegExp(`^ok\\s+${name}\\s+JavaScript package found`, 'm'))
+  }
+  assert.match(text, /native build.*phone/i)
+})
+
+test('doctor reports missing declared native packages, not undeclared ones, without installing', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': '1.0.0' })
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, false)
+  assert.match(text, /^missing\s+expo-camera\s+.*npx expo install expo-camera/m)
+  assert.doesNotMatch(text, /expo-video|react-native-webview/)
+  assert.equal(existsSync(join(app, 'node_modules')), false)
+})
+
+test('doctor resolves workspace-hoisted native packages from the app directory', () => {
+  const workspace = folder()
+  const app = join(workspace, 'apps', 'tour')
+  appManifest(app, { 'react-native-webview': '1.0.0' })
+  installed(workspace, 'react-native-webview', true)
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  assert.match(text, /^ok\s+react-native-webview\s+JavaScript package found/m)
+  assert.doesNotMatch(text, /expo-camera|expo-video/)
+  assert.equal(existsSync(join(app, 'node_modules')), false)
+})
+
+test('doctor skips native packages when the app did not declare any', () => {
+  const app = folder()
+  appManifest(app, {})
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  assert.doesNotMatch(text, /expo-camera|expo-video|react-native-webview/)
+})
