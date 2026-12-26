@@ -409,6 +409,10 @@ pub fn Test.view_event<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Te
 
 pub fn Test.submit<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.event(path, E_SUBMIT_EDITING) }
 
+pub fn Test.picture_loaded<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.event(path, E_LOAD) }
+
+pub fn Test.picture_failed<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.event(path, E_ERROR) }
+
 pub fn Test.focus<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.event(path, E_FOCUS) }
 
 pub fn Test.blur<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str) { t.event(path, E_BLUR) }

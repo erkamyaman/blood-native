@@ -55,6 +55,7 @@ pub enum Msg {
     Link(str)
     Leave
     Return
+    NoPhoto
 }
 
 const BLOOD: native.Color = native.rgb(0xC4122F)
@@ -305,6 +306,19 @@ v.image("map", "asset:map.png", .Contain, native.Style { height: 120.0 })
 ```
 
 `asset:map.png` is the file `assets/map.png`. Add `map@2x.png` and `map@3x.png` next to it for sharper screens. When using `npm run web`, adding or changing a picture in `assets/` updates the preview without compiling the app or restarting its state.
+
+If a picture can't be loaded, `v.on_failed` sends a message, so the app can show something else:
+
+```blood
+if s.failed {
+    v.text("no-photo", "No photo", native.Style {})
+} else {
+    v.image("portrait", "https://example.com/ada.jpg", .Cover, native.Style { aspect: 1.0 })
+    v.on_failed(.NoPhoto)
+}
+```
+
+`v.on_loaded` sends one when the picture is there. Both belong to the picture right above them. The browser preview doesn't send them for `v.icon`.
 
 `v.icon` shows a picture in one color: everything in it that isn't transparent gets that color. One file is then enough for an icon that is grey, red when it is chosen and white in dark mode. The picture fits like `.Contain`. In the browser, remote icons need a server that allows cross-origin requests because the browser uses the image as a CSS mask. Use a bundled asset if you cannot configure the server.
 
@@ -643,6 +657,8 @@ services.add('heart', {
 
 The browser preview runs `index.js` too, but it can't load packages. Get those with `require` inside a function, as `examples/tour/index.js` does, and the rest of your modules works there.
 
+Generate typed bindings with `blood-native module battery.json > src/battery.blood`. In CI, run `blood-native module battery.json --check src/battery.blood` to fail if the file is missing or differs from the generated bindings. The check leaves the file alone.
+
 ## Native views
 
 A view of another library, such as a map or a video, can be drawn by name too. Install the library as usual, then give the view a key, its native name, its props as a JSON object and a style with a size:
@@ -766,6 +782,7 @@ test "adding a person" {
 | `type_text`, `submit`, `flip`, `focus`, `blur` | Use a field or a switch |
 | `back`, `swipe_back`, `pull`, `scroll_to` | Move around |
 | `open_tab` | Tap a tab in the bar, such as `"tabs/news"` |
+| `picture_loaded`, `picture_failed` | Let the picture at a path load, or fail |
 | `row_height(path, height)` | Say how tall a row of a feed is, as the phone's layout would |
 | `wait(ms)`, `settle()`, `frame()` | Let timers and springs run, or one frame of them |
 | `reply(module, status, body)` | Answer a call, a request or a question (`"http"`, `"storage"`, `"alert"`) |
@@ -834,4 +851,4 @@ Blood is young and changes often, so every app is built with the version this li
 { "blood-native": { "blood": "0.0.20" } }
 ```
 
-`npx blood-native doctor` says when the version you installed is not the tested one. It also says whether it found a JDK for `npx expo run:android`. With `BLOOD_TOOLCHAIN=local` in front of a command, Blood keeps the version you installed.
+`npx blood-native doctor` says when the version you installed is not the tested one. It also says whether it found a JDK for `npx expo run:android`. In an app that declares camera, video or WebView packages, it checks that Node can find them and prints the Expo install command if one is missing. If it only finds the package manifest, it says that Node could not resolve the entry, which may be specific to Metro or an incomplete install. A locally installed package still needs a native build check on a phone. With `BLOOD_TOOLCHAIN=local` in front of a command, Blood keeps the version you installed.

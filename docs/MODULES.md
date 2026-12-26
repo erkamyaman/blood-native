@@ -2,24 +2,39 @@
 
 Turn the methods and events your app uses into Blood functions. The compiler checks argument order, message constructors and result handling. The host keeps its existing [module contract](GUIDE.md#expo-modules). No extra JavaScript runs in the app.
 
+## Add battery support
+
+From an app with its dependencies installed, run these commands with a CLI built from this checkout.
+
+```sh
+npx blood-native add battery --dry-run
+npx blood-native add battery
+```
+
+The first command prints the plan without writing files. The second runs the app’s local Expo CLI to install `expo-battery` if needed. It creates `battery.blood` in the app’s source folder with `battery_level`, `battery_changes` and `BatteryReading`. It leaves your screen alone. See the [sample draw function](modules/main.blood) for how to use them.
+
+Run it again to check what’s already there. If you edited the file, the command stops before installing anything. If Expo fails it may have changed your dependency files. Check the diff before retrying. Rebuild a custom development client if it lacks the native module.
+
+Battery is the first built-in package. For other modules, [write a contract](#write-a-contract).
+
+Thanks to [Venule’s library installer](https://github.com/samar-58/venule/blob/d8afc055c9406637b480e7125943c72d31ba0b18/tools/cli/src/libraries.ts#L393) for the idea of protecting local edits and [Bone Native’s feature selection](https://github.com/tuancookiez-hub/bone-native/blob/5835911f503a6eb320366f8878659f6c2e7d33bf/tools/features.py) for the optional dependency model.
+
 ## Try the battery example
 
 Start in a checkout with dependencies installed. Use a fresh folder for the generated app. These commands replace its sample screen.
 
 ```sh
 cli=packages/blood-native/bin/blood-native.mjs
-node "$cli" new ../power --no-install
+node "$cli" new ../power
 mv ../power/src/main_tests.blood ../power/starter-tests.txt
 cp docs/modules/main.blood ../power/src/main.blood
-node "$cli" module docs/modules/battery.json > ../power/src/battery.blood
+node "$cli" add battery --project ../power
 node "$cli" test --project ../power
 ```
 
 The [sample screen](modules/main.blood) tests the initial reading, a newer event arriving before an old answer, an unavailable module, a failed read and a malformed result. Tests use a fake screen and simulated replies. To try it on a phone, run these commands in the new app.
 
 ```sh
-npm install
-npx expo install expo-battery
 npx expo start
 ```
 
@@ -27,7 +42,7 @@ A device that reports a negative battery level shows **Unknown**. If a module is
 
 ## Write a contract
 
-[The sample](modules/battery.json) uses the native module name from [ExpoBattery](https://github.com/expo/expo/blob/main/packages/expo-battery/src/ExpoBattery.ts) and the event name from [Expo’s battery library](https://github.com/expo/expo/blob/main/packages/expo-battery/src/Battery.ts). Check these names against your installed version. The command reads JSON locally. It does not inspect installed packages or add native permissions.
+[The sample](../packages/blood-native/tools/recipes/battery.json) uses the native module name from [ExpoBattery](https://github.com/expo/expo/blob/main/packages/expo-battery/src/ExpoBattery.ts) and the event name from [Expo’s battery library](https://github.com/expo/expo/blob/main/packages/expo-battery/src/Battery.ts). Check these names against your installed version. The `module` command reads JSON locally. It does not inspect installed packages or add native permissions.
 
 Each binding has a Blood name in `as`, one native `method` or `event`, an optional array of positional `args` types and a `returns` type. Use `namespace` at the top level if your app uses a namespace other than `app`. Choose names unique across your app.
 
@@ -41,7 +56,7 @@ Each binding has a Blood name in `as`, one native `method` or `event`, an option
 }
 ```
 
-Run `npx blood-native module battery.json > src/battery.blood` after changing the contract. Give the output its own file. Shell redirection truncates an existing file even if generation fails.
+For a custom contract, run `npx blood-native module battery.json > src/custom.blood` in an app without the built-in battery bindings. Declare named response types such as `BatteryReading` in your app. Only `add battery` supplies that record for you. Give the output its own file. Shell redirection truncates an existing file even if generation fails.
 
 Declare the record in your app. Blood derives the JSON codec at compile time. Match field names to the native payload.
 

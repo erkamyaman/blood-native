@@ -695,3 +695,80 @@ test "a field shows a cross that empties it on iOS, and Android gets none" {
         assert t.app.state.name == ""
     }
 }
+
+@derive(Eq)
+enum PhotoMsg { Shown, NoPhoto, Plain }
+
+struct Photo {
+    shown: u32 = 0
+    failed: bool = false
+    plain: bool = false
+}
+
+priv fn draw_photo(s: Photo, mut v: View<PhotoMsg>) {
+    if s.failed {
+        v.text("none", "No photo", Style {})
+    } else {
+        v.image("photo", "https://example.com/photo.jpg", .Cover, Style {})
+        if !s.plain {
+            v.on_loaded(.Shown)
+            v.on_failed(.NoPhoto)
+        }
+    }
+    v.image("other", "https://example.com/other.jpg", .Cover, Style {})
+    v.button("plain", "Plain", .Plain, Style {})
+}
+
+priv fn on_photo(mut s: Photo, move msg: PhotoMsg, mut _: Cmds<PhotoMsg>) {
+    match msg {
+        .Shown => { s.shown += 1 }
+        .NoPhoto => { s.failed = true }
+        .Plain => { s.plain = true }
+    }
+}
+
+test "an app hears if a picture loaded or failed" {
+    for platform in [Platform.Ios, Platform.Android, Platform.Web] {
+        let t = Test.open_in<Photo, PhotoMsg>(Photo {}, Env { platform }, draw_photo, on_photo)
+        assert t.prop("photo", "shouldNotifyLoadEvents") == if platform is .Android { "true" } else { "" }
+        t.picture_loaded("photo")
+        assert t.app.state.shown == 1
+        assert !t.app.state.failed
+        t.picture_failed("photo")
+        assert t.app.state.shown == 1
+        assert !t.has("photo")
+        assert t.text("none") == "No photo"
+    }
+}
+
+priv fn draw_failing(_: Photo, mut v: View<PhotoMsg>) {
+    v.image("photo", "https://example.com/photo.jpg", .Cover, Style {})
+    v.on_failed(.NoPhoto)
+}
+
+test "an app can listen only for a picture that failed" {
+    let t = Test.open_in<Photo, PhotoMsg>(Photo {}, Env { platform: .Android }, draw_failing, on_photo)
+    assert t.prop("photo", "shouldNotifyLoadEvents") == "true"
+    t.picture_loaded("photo")
+    assert !t.app.state.failed
+    t.picture_failed("photo")
+    assert t.app.state.failed
+}
+
+test "a picture that nobody listens to sends nothing" {
+    for platform in [Platform.Ios, Platform.Android, Platform.Web] {
+        let t = Test.open_in<Photo, PhotoMsg>(Photo {}, Env { platform }, draw_photo, on_photo)
+        assert t.prop("other", "shouldNotifyLoadEvents") == ""
+        t.picture_loaded("other")
+        t.picture_failed("other")
+        t.tap("plain")
+        assert t.prop("photo", "shouldNotifyLoadEvents") == ""
+        t.picture_loaded("photo")
+        t.picture_failed("photo")
+        assert t.app.state.shown == 0
+        assert !t.app.state.failed
+        let silent = Test.open_in<Photo, PhotoMsg>(Photo { plain: true }, Env { platform }, draw_photo, on_photo)
+        assert silent.app.listening & N_PICTURE == 0
+        assert t.app.listening & N_PICTURE != 0
+    }
+}

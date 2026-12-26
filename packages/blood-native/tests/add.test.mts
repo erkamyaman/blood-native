@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { repository } from '../tools/project.mjs'
+
+function app(t: TestContext, fail = false, preload: string[] = []) {
+  const root = mkdtempSync(join(tmpdir(), 'power app '))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const bin = join(root, 'node_modules/expo/bin')
+  mkdirSync(bin, { recursive: true })
+  mkdirSync(join(root, 'screens'))
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ 'blood-native': { app: 'screens' } }))
+  writeFileSync(join(root, 'screens/package.blood'), 'Package { name: "power" }')
+  writeFileSync(join(bin, '../package.json'), '{}')
+  writeFileSync(join(bin, 'cli'), `
+    const fs = require('node:fs')
+    fs.appendFileSync('calls', process.argv.slice(2).join(' '))
+    if (fs.existsSync('screens/battery.blood')) fs.unlinkSync('screens/battery.blood')
+    if (process.env.FAIL_INSTALL) process.exit(1)
+    fs.mkdirSync('node_modules/expo-battery', { recursive: true })
+    fs.writeFileSync('node_modules/expo-battery/index.js', '')
+    fs.writeFileSync('node_modules/expo-battery/package.json', '{}')
+    const app = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+    app.dependencies = { 'expo-battery': '*' }
+    fs.writeFileSync('package.json', JSON.stringify(app))
+  `)
+  const add = (name = 'battery', ...args: string[]) => spawnSync(process.execPath,
+    [...preload, join(repository, 'packages/blood-native/bin/blood-native.mjs'), 'add', name, '--project', root, ...args],
+    { encoding: 'utf8', env: { ...process.env, FAIL_INSTALL: fail ? '1' : '' } })
+  return { add, file: join(root, 'screens/battery.blood'), calls: join(root, 'calls') }
+}
+
+test('dry run and unknown packages leave the app alone', (t) => {
+  const { add, file, calls } = app(t)
+  const plan = add('battery', '--dry-run')
+  assert.equal(plan.status, 0, plan.stderr)
+  assert.match(plan.stdout, /expo install expo-battery/)
+  assert.match(plan.stdout, /battery.blood/)
+  const unknown = add('other')
+  assert.equal(unknown.status, 1)
+  assert.match(unknown.stderr, /Usage:/)
+  assert.ok(!existsSync(file) && !existsSync(calls))
+})
+
+test('add uses the local Expo CLI once and respects the app namespace', (t) => {
+  const { add, file, calls } = app(t)
+  const first = add()
+  assert.equal(first.status, 0, first.stderr)
+  assert.match(readFileSync(file, 'utf8'), /^namespace power/)
+  const again = add()
+  assert.equal(again.status, 0, again.stderr)
+  assert.match(again.stdout, /Keep .*battery.blood/)
+  assert.equal(readFileSync(calls, 'utf8'), 'install expo-battery')
+})
+
+test('local edits stop the install', (t) => {
+  const { add, file, calls } = app(t)
+  writeFileSync(file, 'keep this')
+  assert.equal(add().status, 1)
+  assert.equal(readFileSync(file, 'utf8'), 'keep this')
+  assert.ok(!existsSync(calls))
+})
+
+test('an Expo failure leaves no binding', (t) => {
+  const { add, file, calls } = app(t, true)
+  assert.equal(add().status, 1)
+  assert.ok(existsSync(calls) && !existsSync(file))
+})
+
+test('a binding removed during installation is restored', (t) => {
+  const { add, file } = app(t)
+  assert.equal(add().status, 0)
+  const expected = readFileSync(file, 'utf8')
+  rmSync(join(file, '../../node_modules/expo-battery'), { recursive: true })
+  const again = add()
+  assert.equal(again.status, 0, again.stderr)
+  assert.equal(readFileSync(file, 'utf8'), expected)
+})
+
+test('a drive without hard links can still install a binding', (t) => {
+  const shim = `
+    import fs from 'node:fs'
+    import { syncBuiltinESMExports } from 'node:module'
+    fs.linkSync = () => { throw Object.assign(new Error('no hard links'), { code: 'ENOTSUP' }) }
+    syncBuiltinESMExports()
+  `
+  const { add, file } = app(t, false, ['--import', 'data:text/javascript,' + encodeURIComponent(shim)])
+  const result = add()
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(readFileSync(file, 'utf8'), /^namespace power/)
+})
+
+test('a broken reinstall restores the existing binding and a manifest alone is insufficient', (t) => {
+  const { add, file } = app(t)
+  assert.equal(add().status, 0)
+  const expected = readFileSync(file, 'utf8')
+  rmSync(join(file, '../../node_modules/expo-battery/index.js'))
+  const cli = join(file, '../../node_modules/expo/bin/cli')
+  writeFileSync(cli, "require('node:fs').unlinkSync('screens/battery.blood'); process.exit(1)")
+  assert.equal(add().status, 1)
+  assert.equal(readFileSync(file, 'utf8'), expected)
+})
+
+test('a repaired install can supply a new entry point', (t) => {
+  const { add, file } = app(t)
+  const root = join(file, '../..')
+  const pkg = join(root, 'node_modules/expo-battery')
+  mkdirSync(pkg)
+  writeFileSync(join(root, 'package.json'), JSON.stringify({
+    'blood-native': { app: 'screens' }, dependencies: { 'expo-battery': '*' },
+  }))
+  writeFileSync(join(root, 'node_modules/expo/bin/cli'), `
+    const fs = require('node:fs')
+    fs.writeFileSync('node_modules/expo-battery/package.json', JSON.stringify({ main: 'battery.js' }))
+    fs.writeFileSync('node_modules/expo-battery/battery.js', '')
+  `)
+  const result = add()
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(existsSync(file))
+})

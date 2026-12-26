@@ -13,6 +13,7 @@ interface Family {
   shown: Node | null
   style: Props
   count: number
+  imageRequest?: object
 }
 
 interface Node {
@@ -285,6 +286,8 @@ export class DomFabric {
         const image = make('img', 'image') as HTMLImageElement
         image.alt = ''
         image.draggable = false
+        image.onload = () => this.send(family.handle, 'topLoad', {})
+        image.onerror = () => this.send(family.handle, 'topError', {})
         return image
       }
       case 'ActivityIndicatorView':
@@ -359,8 +362,17 @@ export class DomFabric {
       const srcset = fit === 'center' || tinted ? '' : sharper(source)
       const previousSet = shown?.resizeMode === 'center' || shown?.tintColor !== undefined ? '' : sharper(previous)
       if (refresh || uri !== previous?.[0]?.uri || tinted !== (shown?.tintColor !== undefined) || srcset !== previousSet) {
+        const request = family.imageRequest = {}
         say(element, 'srcset', srcset)
         say(element, 'src', tinted ? undefined : uri)
+        // Removing src for an empty URL leaves the browser with no error event.
+        if (!tinted && uri === '' && !srcset) {
+          queueMicrotask(() => {
+            const current = family.shown?.props
+            if (family.imageRequest === request && this.root.contains(element) && current?.tintColor === undefined &&
+              this.pictureSource(current?.source)?.[0]?.uri === '') this.send(family.handle, 'topError', {})
+          })
+        }
       }
       next.objectFit = fit === 'center' ? 'scale-down' : fit === 'stretch' ? 'fill' : fit
       if (tinted && source) {

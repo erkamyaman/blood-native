@@ -40,7 +40,7 @@ const groups: Record<string, Record<string, string>> = {
     bbWidth bbHeight minX minY vbWidth vbHeight align meetOrSlice d cx cy r x y rx ry x1 y1 x2 y2
     fill fillOpacity fillRule stroke strokeOpacity strokeWidth strokeLinecap strokeLinejoin strokeMiterlimit propList
     navStateRequest rejectStaleNavStateUpdates tabBarTintColor screenKey isTitleUndefined badgeValue iconType iconResourceName iconImageSource
-    iconImageRenderingMode imageIconResource specialEffects standardAppearance scrollEdgeAppearance nativeContainerBackgroundColor colorScheme tabBarRespectsIMEInsets maintainVisibleContentPosition fullScreenSwipeEnabled`
+    iconImageRenderingMode imageIconResource specialEffects standardAppearance scrollEdgeAppearance nativeContainerBackgroundColor colorScheme tabBarRespectsIMEInsets maintainVisibleContentPosition fullScreenSwipeEnabled shouldNotifyLoadEvents`
     .split(/\s+/).map((name) => [name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase(), name])),
   E: Object.fromEntries(`topTouchStart topTouchMove topTouchEnd topTouchCancel topScroll topScrollBeginDrag topScrollEndDrag topMomentumScrollEnd
     topChange topFocus topBlur topSubmitEditing topEndEditing topKeyPress topSelectionChange topContentSizeChange topLayout topRefresh

@@ -1,8 +1,5 @@
 namespace app
 
-@derive(Eq, std.Json)
-pub struct BatteryReading { pub batteryLevel: f64 }
-
 pub struct State { label: str = "Reading battery", changed: bool = false }
 
 @derive(Eq)
