@@ -457,7 +457,7 @@ pub fn View.test_id<Msg>(mut v: View<Msg>, id: str) {
 }
 
 @derive(Copy, Eq)
-pub enum Role { Button, Link, Header, Image, Switch, Checkbox }
+pub enum Role { Button, Link, Header, Image, Switch, Checkbox, Tab, Radio, Progress }
 
 pub fn View.role<Msg>(mut v: View<Msg>, role: Role) {
     let i = v.parent()
@@ -468,6 +468,9 @@ pub fn View.role<Msg>(mut v: View<Msg>, role: Role) {
         .Image => S_IMAGE
         .Switch => S_SWITCH
         .Checkbox => S_CHECKBOX
+        .Tab => S_TAB
+        .Radio => S_RADIO
+        .Progress => S_PROGRESSBAR
     }
     let at = v.role_at(i.to_u64())
     if at == NONE { v.set_name(i, K_ACCESSIBILITY_ROLE, name) } else { v.tree.attrs[at.to_u64()].bits = name }

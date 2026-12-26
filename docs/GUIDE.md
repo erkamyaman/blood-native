@@ -212,7 +212,7 @@ v.row("close", native.Style { width: 20.0, height: 20.0, press_area: 12.0 }) { v
 
 Only count on the extra room inside the parent view. Where two views could take the finger, the one drawn later gets it.
 
-`press_opacity`, `press_scale` and `press_background` apply while a finger is on the view, and `v.pressed()` tells you the same thing for anything else. `v.role` and `v.label` are what a screen reader says. A view that can be pressed is a button to it, unless you give it another role.
+`press_opacity`, `press_scale` and `press_background` apply while a finger is on the view, and `v.pressed()` tells you the same thing for anything else. `v.role` and `v.label` are what a screen reader says. A view that can be pressed is a button to it, unless you give it another role. The roles are `.Button`, `.Link`, `.Header`, `.Image`, `.Switch`, `.Checkbox`, `.Tab`, `.Radio` and `.Progress`.
 
 A label is read instead of everything inside the view, which suits a chart or a rating:
 
