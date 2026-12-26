@@ -168,6 +168,34 @@ test "a screen reader hears if a checkbox is checked" {
     }
 }
 
+priv fn draw_choices(s: Form, mut v: View<FormMsg>) {
+    v.row("tab", Style {}) { v =>
+        v.on_press(.Save)
+        if !s.wifi { v.role(.Tab) }
+    }
+    v.row("radio", Style {}) { v =>
+        if !s.wifi { v.role(.Radio) }
+        v.on_press(.Save)
+    }
+    v.col("progress", Style {}) { v =>
+        v.label("Half done")
+        if !s.wifi { v.role(.Progress) }
+    }
+    v.switch("wifi", s.wifi, CLEAR) { on => .Wifi(on) }
+}
+
+test "a screen reader hears tabs, radio buttons and progress bars" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_choices, on_form)
+        for on in [false, true, false] {
+            if t.app.state.wifi != on { t.flip("wifi", on) }
+            assert t.prop("tab", "accessibilityRole") == if on { "button" } else { "tab" }
+            assert t.prop("radio", "accessibilityRole") == if on { "button" } else { "radio" }
+            assert t.prop("progress", "accessibilityRole") == if on { "" } else { "progressbar" }
+        }
+    }
+}
+
 test "a screen reader can read text on an iPhone" {
     let ios = Test.open<Form, FormMsg>(Form {}, draw_bare, on_form)
     for path in ["title", "rich", "save/label"] { assert ios.prop(path, "accessible") == "true" }

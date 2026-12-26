@@ -56,7 +56,7 @@ const groups: Record<string, Record<string, string>> = {
     ui-monospace ui-serif ui-rounded monospace serif SystemCondensed sans-serif-condensed box-none box-only push modal formSheet transparentModal fullScreenModal
     fade slide_from_right slide_from_bottom flip simple_push while-editing dark light username password oneTimeCode
     fast Normal pageSheet minimal slide_from_left
-    sfSymbol template inherit newPassword email_content email password-new sms-otp`
+    sfSymbol template inherit newPassword email_content email password-new sms-otp tab radio progressbar`
     .split(/\s+/).map((name) => [(/^\d/.test(name) ? 'W' : '') + name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/-/g, '_').toUpperCase(), ROLES[name] ?? name])),
   C: Object.fromEntries(`focus blur setTextAndSelection scrollTo scrollToEnd setValue setNativeValue setNativeRefreshing setRefreshing flashScrollIndicators`
     .split(/\s+/).map((name) => [name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase(), name])),
