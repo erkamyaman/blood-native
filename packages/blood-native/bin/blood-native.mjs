@@ -15,6 +15,7 @@ const HELP = `Write iOS and Android apps in Blood.
     --explore <count>           try up to 64 orders and shrink a failing one
     --seed <n> --prefix <n>     repeat a search and keep initial steps in order
   blood-native module <json>    print a typed Blood module from a contract
+    --check <file>              fail if the generated file is missing or stale
   blood-native doctor           check what this computer needs
   blood-native sync             write the Blood workspace, for your editor
 

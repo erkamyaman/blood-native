@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
 
 const scalar = new Set(['bool', 'i32', 'u32', 'f64', 'str'])
 const reserved = new Set('fn let mut move enum struct const pub priv test namespace error if else while for in break continue match return catch fails provide impl type true false as is'.split(' '))
@@ -74,6 +75,28 @@ export function generateModule(spec) {
 }
 
 export function printModule(args) {
-  if (args.length !== 1) throw new Error('Usage: blood-native module <contract.json>')
-  process.stdout.write(generateModule(JSON.parse(readFileSync(args[0], 'utf8'))))
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { check: { type: 'string' } },
+  })
+  if (positionals.length !== 1) throw new Error('Usage: blood-native module <contract.json> [--check <file.blood>]')
+  const [contract] = positionals
+  const generated = generateModule(JSON.parse(readFileSync(contract, 'utf8')))
+  if (values.check === undefined) {
+    process.stdout.write(generated)
+    return
+  }
+
+  const output = values.check
+  let current
+  try {
+    current = readFileSync(output)
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  if (current?.equals(Buffer.from(generated))) return
+
+  const quote = (path) => "'" + path.replaceAll("'", "'\\''") + "'"
+  throw new Error(`${output} is ${current ? 'stale' : 'missing'}. Regenerate with:\n  blood-native module ${quote(contract)} > ${quote(output)}`)
 }
