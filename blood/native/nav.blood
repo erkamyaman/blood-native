@@ -234,8 +234,9 @@ pub fn Runtime.sheet_keyboard<S: std.Storable, Msg: std.Clone + std.Storable>(mu
     if prev == 0.0 && next > 0.0 {
         for i in 0..r.sheets.len() {
             if r.sheets[i].before_keyboard < 0 {
+                let reopen = r.sheets[i].restore
                 r.sheets[i].restore = false
-                r.sheets[i].before_keyboard = if r.sheets[i].armed >= 0 { r.sheets[i].armed } else { r.sheets[i].detent }
+                r.sheets[i].before_keyboard = if reopen { 0 } else if r.sheets[i].armed >= 0 { r.sheets[i].armed } else { r.sheets[i].detent }
                 r.sheets[i].armed = -1
                 r.sheets[i].dropped = false
             }

@@ -318,5 +318,9 @@ test "a keyboard reopen before the next render cancels the pending sheet collaps
     assert t.app.sheets[0].restore
     t.app.sheet_keyboard(0.0, 300.0)
     assert !t.app.sheets[0].restore
-    assert t.app.sheets[0].before_keyboard == 1
+    assert t.app.sheets[0].before_keyboard == 0
+    assert t.screen.commands.len() == 0
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 1
+    assert t.screen.commands[0] == "${t.slot("nav/top")} selectDetent [0]"
 }
