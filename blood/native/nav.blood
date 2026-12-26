@@ -42,6 +42,8 @@ pub fn View.screen<Msg>(mut v: View<Msg>, key: str, s: Screen, body: |mut View<M
     let fill = if s.background.argb != 0 || sheet && glass { s.background } else if sheet && v.env.dark { rgb(0x1C1C1E) } else { v.paper() }
     let i = v.begin(key, V_SCREEN, Style { background: if android && sheet { CLEAR } else { fill }, ..FILL })
     v.tree.nodes[i.to_u64()].flags |= F_SCREEN
+    v.needs |= N_SCREEN
+    if android && sheet && s.half { v.tree.nodes[i.to_u64()].flags |= F_HALF_SHEET }
     v.screen_props(i)
     v.set_name(i, K_STACK_PRESENTATION, match s.presentation {
         .Push => S_PUSH
@@ -166,3 +168,111 @@ pub fn View.on_back<Msg>(mut v: View<Msg>, move msg: Msg) {
 pub fn View.on_right<Msg>(mut v: View<Msg>, move msg: Msg) { v.parts.right = v.keep(move msg) }
 
 pub fn View.on_left<Msg>(mut v: View<Msg>, move msg: Msg) { v.parts.left = v.keep(move msg) }
+
+@derive(Copy)
+pub struct Sheet {
+    id: Id
+    slot: u32
+    detent: i64 = 0
+    armed: i64 = -1
+    before_keyboard: i64 = -1
+    dropped: bool = false
+    restore: bool = false
+}
+
+priv fn Runtime.sheet_at<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, id: Id) -> u64 {
+    for i in 0..r.sheets.len() {
+        if r.sheets[i].id == id { return i }
+    }
+    r.sheets.len()
+}
+
+priv fn Runtime.enclosing_sheet<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>, from: u32) -> u64 {
+    let at = from
+    while at != NONE {
+        if r.view.tree.nodes[at.to_u64()].flags & F_HALF_SHEET != 0 {
+            return r.sheet_at(r.view.tree.nodes[at.to_u64()].id)
+        }
+        at = r.view.tree.nodes[at.to_u64()].parent
+    }
+    r.sheets.len()
+}
+
+pub fn Runtime.arm_sheet<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, from: u32) {
+    if r.env.keyboard > 0.0 { return }
+    let i = r.enclosing_sheet(from)
+    if i < r.sheets.len() && r.sheets[i].before_keyboard < 0 { r.sheets[i].armed = r.sheets[i].detent }
+}
+
+pub fn Runtime.disarm_sheet<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, from: u32) {
+    if r.env.keyboard > 0.0 { return }
+    let i = r.enclosing_sheet(from)
+    if i < r.sheets.len() && r.sheets[i].before_keyboard < 0 { r.sheets[i].armed = -1 }
+}
+
+pub fn Runtime.sheet_detent<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native) {
+    if e.n[0] == UNSET || e.n[1] != 1.0 { return }
+    let at = r.view.tree.find_slot(e.slot)
+    if at == NONE || r.view.tree.nodes[at.to_u64()].flags & F_HALF_SHEET == 0 { return }
+    let i = r.sheet_at(r.view.tree.nodes[at.to_u64()].id)
+    if i == r.sheets.len() { return }
+    let index = e.n[0].to_i64()
+    if index < 0 {
+        r.sheets[i].detent = index
+        r.sheets[i].armed = -1
+        r.sheets[i].before_keyboard = -1
+        r.sheets[i].dropped = false
+        r.sheets[i].restore = false
+        return
+    }
+    if r.sheets[i].before_keyboard == 0 && r.sheets[i].detent > 0 && index == 0 { r.sheets[i].dropped = true }
+    if index > 0 { r.sheets[i].dropped = false }
+    r.sheets[i].detent = index
+}
+
+pub fn Runtime.sheet_keyboard<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, prev: f32, next: f32) {
+    if prev == 0.0 && next > 0.0 {
+        for i in 0..r.sheets.len() {
+            if r.sheets[i].before_keyboard < 0 {
+                r.sheets[i].before_keyboard = if r.sheets[i].armed >= 0 { r.sheets[i].armed } else { r.sheets[i].detent }
+                r.sheets[i].armed = -1
+                r.sheets[i].dropped = false
+            }
+        }
+    } else if prev > 0.0 && next == 0.0 {
+        for i in 0..r.sheets.len() {
+            let want = r.sheets[i].before_keyboard
+            let dropped = r.sheets[i].dropped
+            r.sheets[i].before_keyboard = -1
+            r.sheets[i].armed = -1
+            r.sheets[i].dropped = false
+            if want == 0 && !dropped && r.sheets[i].detent >= 0 { r.sheets[i].restore = true }
+        }
+    }
+}
+
+pub fn Runtime.sync_sheets<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    let old = std.mem.take(mut r.sheets)
+    for i in 0..r.view.tree.nodes.len() {
+        if r.view.tree.nodes[i].flags & F_HALF_SHEET == 0 { continue }
+        let id = r.view.tree.nodes[i].id
+        let slot = r.view.tree.nodes[i].slot
+        let found = false
+        for j in 0..old.len() {
+            if old[j].id == id && old[j].slot == slot {
+                r.sheets.push(old[j])
+                found = true
+                break
+            }
+        }
+        if !found { r.sheets.push(Sheet { id, slot }) }
+    }
+    if r.select_detent == NONE { return }
+    for i in 0..r.sheets.len() {
+        if r.sheets[i].restore {
+            r.sheets[i].restore = false
+            r.sheets[i].detent = 0
+            r.command(r.sheets[i].id, r.select_detent, "[0]")
+        }
+    }
+}

@@ -30,6 +30,7 @@ pub struct Mirror {
     animations: u32 = 0
     ops: u32 = 0
     measures: Vec<u32> = []
+    listened: Vec<str> = []
     back: bool = false
 }
 
@@ -132,8 +133,9 @@ pub fn Mirror.run(mut m: Mirror, w: Vec<u32>) {
         } else if op == OP_DROP {
             m.table[o.next(w).to_u64()] = 0xFFFF_FFFF
         } else if op == OP_LISTEN {
-            let _ = o.next(w)
-            let _ = o.str(w)
+            let name = o.next(w)
+            let fields = o.str(w)
+            m.listened.push("${m.names[name.to_u64()]} $fields")
         } else if op == OP_COMMAND {
             let slot = o.next(w)
             let name = m.names[o.next(w).to_u64()].clone()
@@ -533,6 +535,21 @@ pub fn Test.bar_height<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Te
     let slot = t.slot(path)
     assert slot != NONE
     t.numbers(slot, E_HEADER_HEIGHT_CHANGE, [height])
+}
+
+pub fn Test.keyboard<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, height: f32) {
+    let env = Env { keyboard: height, ..t.app.env }
+    let w = Wire {}
+    w.word(EV_ENV)
+    env.write(mut w)
+    t.feed(w)
+}
+
+pub fn Test.sheet_detent<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, path: str, index: i64, stable: bool) {
+    let slot = t.slot(path)
+    assert slot != NONE
+    if t.app.detent_event == NONE { return }
+    t.numbers(slot, t.app.detent_event, [index.to_f32(), if stable { 1.0 } else { 0.0 }])
 }
 
 fn Test.numbers<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, slot: u32, name: u32, values: Vec<f32>) {
