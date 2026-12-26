@@ -35,11 +35,16 @@ test('generated calls and subscriptions run on the Blood test host', (t) => {
   writeFileSync(join(root, 'package.json'), '{}')
   copyFileSync(join(repository, 'template/src/package.blood'), join(src, 'package.blood'))
   copyFileSync(join(sample, 'main.blood'), join(src, 'main.blood'))
-  const contract = join(sample, 'battery.json')
+  const contract = join(repository, 'packages/blood-native/tools/recipes/battery.json')
   const cli = spawnSync(process.execPath, [command, 'module', contract], { cwd: root, encoding: 'utf8' })
   assert.equal(cli.status, 0, cli.stderr)
   assert.equal(cli.stdout, generateModule(JSON.parse(readFileSync(contract, 'utf8'))))
-  writeFileSync(join(src, 'battery.blood'), cli.stdout)
+  mkdirSync(join(root, 'node_modules/expo-battery'), { recursive: true })
+  writeFileSync(join(root, 'node_modules/expo-battery/package.json'), '{}')
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { 'expo-battery': '*' } }))
+  const added = spawnSync(process.execPath, [command, 'add', 'battery'], { cwd: root, encoding: 'utf8' })
+  assert.equal(added.status, 0, added.stderr)
+  assert.ok(readFileSync(join(src, 'battery.blood'), 'utf8').startsWith(cli.stdout))
   writeFileSync(join(src, 'echo.blood'), generateModule({
     module: 'Echo',
     bindings: [{ method: 'run', as: 'echo', args: ['str', 'i32', 'bool'], returns: 'str' }],

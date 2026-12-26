@@ -138,7 +138,7 @@ test "a tap counts" {
 [Run the replay playground](docs/REPLAY.md) to reproduce a stale reply, step back through the interaction and turn seven taps into a five-step failing Blood test. You can also inspect a saved trace from an MCP client.
 
 - [Inspect renders and recover state after an edit](docs/DEVTOOLS.md)
-- [Generate typed bindings for Expo modules](docs/MODULES.md)
+- [Add battery support and generate typed Expo bindings](docs/MODULES.md)
 - [Tune variable-height feeds and interrupt springs](docs/LISTS_AND_MOTION.md)
 
 ## Hot reload
@@ -313,6 +313,8 @@ Don't build something that has to be safe on this yet: [what to know first, and 
 ## License
 
 [MIT](LICENSE)
+
+Thanks to [samar-58](https://github.com/samar-58) for [Venule](https://github.com/samar-58/venule), which inspired the `add` command, and [tuancookiez-hub](https://github.com/tuancookiez-hub) for [Bone Native](https://github.com/tuancookiez-hub/bone-native), which showed how to keep native features optional.
 
 Blood Native is an independent project. It is not affiliated with, made or endorsed by Anomaly, who make Blood, or by Expo, Meta or the authors of ng-native.
 
