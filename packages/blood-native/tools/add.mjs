@@ -27,10 +27,13 @@ export function addBattery(folder, dryRun, say) {
 
   const manifest = join(root, 'package.json')
   const local = createRequire(manifest)
-  const installed = () => {
+  const installed = (fresh = false) => {
     if (!JSON.parse(readFileSync(manifest, 'utf8')).dependencies?.['expo-battery']) return false
     try {
-      local.resolve('expo-battery')
+      if (fresh) {
+        // Node caches missing manifests. Resolve again outside the installer process.
+        execFileSync(process.execPath, ['-e', "require.resolve('expo-battery')"], { cwd: root, stdio: 'ignore' })
+      } else local.resolve('expo-battery')
       return true
     } catch {
       return false
@@ -62,7 +65,7 @@ export function addBattery(folder, dryRun, say) {
     const expo = dirname(local.resolve('expo/package.json'))
     try {
       execFileSync(process.execPath, [join(expo, 'bin/cli'), 'install', 'expo-battery'], { cwd: root, stdio: 'inherit' })
-      if (!installed()) throw new Error('Expo did not install expo-battery. Check the installation and try again.')
+      if (!installed(true)) throw new Error('Expo did not install expo-battery. Check the installation and try again.')
     } catch (error) {
       if (existing) publish()
       throw error

@@ -103,3 +103,21 @@ test('a broken reinstall restores the existing binding and a manifest alone is i
   assert.equal(add().status, 1)
   assert.equal(readFileSync(file, 'utf8'), expected)
 })
+
+test('a repaired install can supply a new entry point', (t) => {
+  const { add, file } = app(t)
+  const root = join(file, '../..')
+  const pkg = join(root, 'node_modules/expo-battery')
+  mkdirSync(pkg)
+  writeFileSync(join(root, 'package.json'), JSON.stringify({
+    'blood-native': { app: 'screens' }, dependencies: { 'expo-battery': '*' },
+  }))
+  writeFileSync(join(root, 'node_modules/expo/bin/cli'), `
+    const fs = require('node:fs')
+    fs.writeFileSync('node_modules/expo-battery/package.json', JSON.stringify({ main: 'battery.js' }))
+    fs.writeFileSync('node_modules/expo-battery/battery.js', '')
+  `)
+  const result = add()
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(existsSync(file))
+})

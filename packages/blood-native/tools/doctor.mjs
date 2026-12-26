@@ -25,7 +25,7 @@ const hasPackageManifest = (fromDependency, name, manifest) => {
   for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
     const spec = manifest[field]?.[name]
     const alias = typeof spec === 'string' && /^npm:((?:@[^/]+\/)?[^@/]+)(?:@.*)?$/.exec(spec)
-    if (alias) expected.add(alias[1])
+    if (typeof spec === 'string') expected.add(alias ? alias[1] : name)
   }
   if (!expected.size) expected.add(name)
   const direct = attempt(() => fromDependency.resolve(`${name}/package.json`)).value

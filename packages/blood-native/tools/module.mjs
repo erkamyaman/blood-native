@@ -112,7 +112,7 @@ export function printModule(args) {
   }
   if (current?.equals(Buffer.from(generated))) return
 
-  const quote = (path) => "'" + path.replaceAll("'", "'\\''") + "'"
+  const quote = (path) => "'" + path.replaceAll("'", process.platform === 'win32' ? "''" : "'\\''") + "'"
   const status = current ? 'stale.' : 'missing. Create any missing parent directories first.'
   throw new Error(`${output} is ${status} Regenerate with:\n  blood-native module -- ${quote(contract)} > ${quote(output)}`)
 }
