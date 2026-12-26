@@ -7,6 +7,7 @@ pub const N_REFRESH: u32 = 8
 pub const N_SCREEN: u32 = 16
 pub const N_LAYOUT: u32 = 32
 pub const N_TABS: u32 = 64
+pub const N_PICTURE: u32 = 128
 
 pub const P_NONE: u32 = 0
 pub const P_TEXT: u32 = 1
@@ -270,6 +271,12 @@ priv fn View.attr<Msg>(mut v: View<Msg>, node: u32, key: u32, kind: u32, bits: u
 }
 
 priv fn View.link<Msg>(mut v: View<Msg>, node: u32, move a: Attr) {
+    let set = v.tree.attr(node, a.key)
+    if set != NONE {
+        let next = v.tree.attrs[set.to_u64()].next
+        v.tree.attrs[set.to_u64()] = Attr { next, ..a }
+        return
+    }
     let at = v.tree.attrs.len().to_u32()
     v.tree.attrs.push(move a)
     let n = node.to_u64()
@@ -414,6 +421,7 @@ priv fn Style.type_part(s: Style) -> Style {
         italic: s.italic
         line: s.line
         tabular: s.tabular
+        selectable: s.selectable
         text_align: s.text_align
     }
 }
@@ -429,6 +437,7 @@ priv fn Style.box_part(s: Style, align: Align, justify: Justify) -> Style {
         italic: false
         line: .None
         tabular: false
+        selectable: false
         text_align: .Auto
         align
         justify
@@ -442,6 +451,11 @@ pub fn View.label<Msg>(mut v: View<Msg>, text: str) {
     v.set_str(i, K_ACCESSIBILITY_LABEL, text)
 }
 
+pub fn View.hint<Msg>(mut v: View<Msg>, text: str) {
+    let i = v.parent()
+    v.set_str(i, K_ACCESSIBILITY_HINT, text)
+}
+
 pub fn View.test_id<Msg>(mut v: View<Msg>, id: str) {
     let open = v.parent()
     let i = if v.fills_scroll(open.to_u64()) { v.tree.nodes[open.to_u64()].parent } else { open }
@@ -449,7 +463,7 @@ pub fn View.test_id<Msg>(mut v: View<Msg>, id: str) {
 }
 
 @derive(Copy, Eq)
-pub enum Role { Button, Link, Header, Image, Switch, Checkbox }
+pub enum Role { Button, Link, Header, Image, Switch, Checkbox, Tab, Radio, Progress }
 
 pub fn View.role<Msg>(mut v: View<Msg>, role: Role) {
     let i = v.parent()
@@ -460,9 +474,16 @@ pub fn View.role<Msg>(mut v: View<Msg>, role: Role) {
         .Image => S_IMAGE
         .Switch => S_SWITCH
         .Checkbox => S_CHECKBOX
+        .Tab => S_TAB
+        .Radio => S_RADIO
+        .Progress => S_PROGRESSBAR
     }
     let at = v.role_at(i.to_u64())
     if at == NONE { v.set_name(i, K_ACCESSIBILITY_ROLE, name) } else { v.tree.attrs[at.to_u64()].bits = name }
+}
+
+pub fn View.checked<Msg>(mut v: View<Msg>, on: bool) {
+    v.set_json(v.parent(), K_ACCESSIBILITY_STATE, if on { "{\"checked\":true}" } else { "{\"checked\":false}" })
 }
 
 pub fn View.record_interactions<Msg>(mut v: View<Msg>) {

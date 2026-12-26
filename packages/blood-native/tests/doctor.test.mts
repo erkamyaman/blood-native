@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import childProcess from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -8,10 +10,20 @@ import { findJdk, jdkVersion } from '../tools/toolchain.mjs'
 
 const folder = () => mkdtempSync(join(tmpdir(), 'blood-native-doctor-'))
 
+const JAVA = process.platform === 'win32' ? 'java.exe' : 'java'
+
+const scripts = new Set<string>()
+
+const { spawnSync, execFileSync } = childProcess
+const withNode = (run: Function) => (command: string, args: string[], options: object) =>
+  scripts.has(command) ? run(process.execPath, [command, ...args], options) : run(command, args, options)
+Object.assign(childProcess, { spawnSync: withNode(spawnSync), execFileSync: withNode(execFileSync) })
+syncBuiltinESMExports()
+
 const script = (path: string, body: string) => {
+  scripts.add(path)
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, `#!/bin/sh\n${body}\n`)
-  chmodSync(path, 0o755)
+  writeFileSync(path, body)
 }
 
 const clean = (text: string) => text.replace(/\x1b\[\d+m/g, '')
@@ -32,20 +44,20 @@ const setEnv = (values: Record<string, string | undefined>) => {
 }
 
 const java = (root: string, folderName: string, version: string) => {
-  const path = join(root, folderName, 'bin/java')
-  script(path, `if [ "$1" = "--version" ]; then\n  echo "${version}"\n  exit 0\nfi\necho "usage" >&2\nexit 1`)
+  const path = join(root, folderName, 'bin', JAVA)
+  script(path, `if (process.argv[2] === '--version') console.log('${version}')\nelse process.exit(1)`)
   return path
 }
 
 const fakeTools = (root: string) => {
   const blood = join(root, 'blood')
-  script(blood, 'echo "blood 0.0.23 test"')
+  script(blood, 'console.log("blood 0.0.23 test")')
   const clang = join(root, 'clang')
-  script(clang, 'echo "wasm32"')
+  script(clang, 'console.log("wasm32")')
   const linker = join(root, 'wasm-ld')
-  script(linker, 'exit 0')
+  script(linker, '')
   const wasm2js = join(root, 'wasm2js')
-  script(wasm2js, 'exit 0')
+  script(wasm2js, '')
   return { BLOOD: blood, BLOOD_CC: clang, BLOOD_WASM_LD: linker, BLOOD_WASM2JS: wasm2js }
 }
 
@@ -53,7 +65,7 @@ test('findJdk prefers JAVA_HOME over java on PATH', () => {
   const root = folder()
   const home = java(root, 'jdk', 'openjdk 21.0.1 2025-10-21')
   const path = join(root, 'bin')
-  script(join(path, 'java'), 'echo "openjdk 17.0.1"')
+  script(join(path, JAVA), 'console.log("openjdk 17.0.1")')
   const restore = setEnv({ JAVA_HOME: join(root, 'jdk'), PATH: path })
   try {
     assert.equal(findJdk(), home)
@@ -65,8 +77,8 @@ test('findJdk prefers JAVA_HOME over java on PATH', () => {
 test('findJdk falls back to java on PATH', () => {
   const root = folder()
   const path = join(root, 'bin')
-  const bin = join(path, 'java')
-  script(bin, 'echo "openjdk 17.0.1"')
+  const bin = join(path, JAVA)
+  script(bin, 'console.log("openjdk 17.0.1")')
   const restore = setEnv({ JAVA_HOME: undefined, PATH: path })
   try {
     assert.equal(findJdk(), bin)
@@ -79,10 +91,10 @@ test('findJdk skips a non-runnable java earlier on PATH', () => {
   const root = folder()
   const first = join(root, 'first')
   mkdirSync(first)
-  writeFileSync(join(first, 'java'), 'not executable')
+  writeFileSync(join(first, JAVA), 'not executable')
   const second = join(root, 'second')
-  const bin = join(second, 'java')
-  script(bin, 'echo "openjdk 17.0.1"')
+  const bin = join(second, JAVA)
+  script(bin, 'console.log("openjdk 17.0.1")')
   const restore = setEnv({ JAVA_HOME: undefined, PATH: `${first}${delimiter}${second}` })
   try {
     assert.equal(findJdk(), bin)
@@ -94,12 +106,9 @@ test('findJdk skips a non-runnable java earlier on PATH', () => {
 test('findJdk reads a legacy java version from stderr', () => {
   const root = folder()
   const path = join(root, 'bin')
-  const bin = join(path, 'java')
-  script(bin, `if [ "$1" = "-version" ]; then
-  echo 'openjdk version "1.8.0_402"' >&2
-  exit 0
-fi
-exit 1`)
+  const bin = join(path, JAVA)
+  script(bin, `if (process.argv[2] === '-version') console.error('openjdk version "1.8.0_402"')
+else process.exit(1)`)
   const restore = setEnv({ JAVA_HOME: undefined, PATH: path })
   try {
     assert.equal(findJdk(), bin)
@@ -111,7 +120,7 @@ exit 1`)
 test('findJdk skips a java stub that does not run', () => {
   const root = folder()
   const path = join(root, 'bin')
-  script(join(path, 'java'), 'echo "Unable to locate a Java Runtime." >&2\nexit 1')
+  script(join(path, JAVA), 'console.error("Unable to locate a Java Runtime.")\nprocess.exitCode = 1')
   const restore = setEnv({ JAVA_HOME: join(root, 'missing'), PATH: path })
   try {
     assert.equal(findJdk(), null)
@@ -148,21 +157,18 @@ test('doctor reports a JDK and does not fail without one', () => {
 test('jdkVersion skips diagnostic lines before the version', () => {
   const root = folder()
   const path = join(root, 'bin')
-  const bin = join(path, 'java')
-  script(bin, `if [ "$1" = "--version" ]; then
-  echo "Picked up JAVA_TOOL_OPTIONS: -Xmx1g"
-  echo "Listening for transport dt_socket at address: 1234"
-  echo "openjdk 21.0.1 2025-10-21"
-  exit 0
-fi
-exit 1`)
+  const bin = join(path, JAVA)
+  script(bin, `if (process.argv[2] !== '--version') process.exit(1)
+console.log('Picked up JAVA_TOOL_OPTIONS: -Xmx1g')
+console.log('Listening for transport dt_socket at address: 1234')
+console.log('openjdk 21.0.1 2025-10-21')`)
   assert.equal(jdkVersion(bin), 'openjdk 21.0.1 2025-10-21')
 })
 
 test('findJdk skips a java probe that hangs', () => {
   const root = folder()
   const path = join(root, 'bin')
-  script(join(path, 'java'), 'exec /bin/sleep 15')
+  script(join(path, JAVA), 'setTimeout(() => {}, 15000)')
   const restore = setEnv({ JAVA_HOME: undefined, PATH: path })
   const started = Date.now()
   try {
@@ -177,14 +183,12 @@ test('doctor treats a java probe failure as missing', () => {
   const root = folder()
   const tools = fakeTools(root)
   const home = join(root, 'jdk')
-  const path = join(home, 'bin/java')
+  const path = join(home, 'bin', JAVA)
   const state = join(root, 'probed')
-  script(path, `if [ "$1" = "--version" ] && [ ! -f "${state}" ]; then
-  : > "${state}"
-  echo "openjdk 21.0.1 2025-10-21"
-  exit 0
-fi
-exit 1`)
+  script(path, `const { existsSync, writeFileSync } = require('node:fs')
+if (process.argv[2] !== '--version' || existsSync(${JSON.stringify(state)})) process.exit(1)
+writeFileSync(${JSON.stringify(state)}, '')
+console.log('openjdk 21.0.1 2025-10-21')`)
   const empty = join(root, 'empty')
   mkdirSync(empty)
   const restore = setEnv({ ...tools, JAVA_HOME: home, PATH: empty })
@@ -194,5 +198,180 @@ exit 1`)
   } finally {
     restore()
   }
+  assert.ok(existsSync(state))
   assert.match(clean(lines.join('\n')), /^later\s+JDK\s+needed for `npx expo run:android`/m)
+})
+
+const appManifest = (app: string, dependencies: Record<string, string>) => {
+  mkdirSync(app, { recursive: true })
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'fixture-app', dependencies }))
+}
+
+const installed = (root: string, name: string, exportsOnly = false) => {
+  const path = join(root, 'node_modules', name)
+  mkdirSync(path, { recursive: true })
+  writeFileSync(join(path, 'package.json'), JSON.stringify({ name, main: 'index.js', ...(exportsOnly ? { exports: './index.js' } : {}) }))
+  writeFileSync(join(path, 'index.js'), 'throw new Error("Doctor must not execute package code")')
+}
+
+const doctorFor = (app: string) => {
+  const root = folder()
+  const tools = fakeTools(root)
+  const empty = join(root, 'empty')
+  mkdirSync(empty)
+  const restore = setEnv({ ...tools, JAVA_HOME: undefined, PATH: empty })
+  const lines: string[] = []
+  try {
+    const ready = examine((line: string) => void lines.push(line), app)
+    return { ready, text: clean(lines.join('\n')) }
+  } finally {
+    restore()
+  }
+}
+
+test('doctor identifies installed declared native packages without claiming a phone build', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': '1.0.0', 'expo-video': '1.0.0', 'react-native-webview': '1.0.0' })
+  for (const name of ['expo-camera', 'expo-video', 'react-native-webview']) installed(app, name, name === 'expo-video')
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  for (const name of ['expo-camera', 'expo-video', 'react-native-webview']) {
+    assert.match(text, new RegExp(`^ok\\s+${name}\\s+JavaScript package found`, 'm'))
+  }
+  assert.match(text, /native build.*phone/i)
+})
+
+test('doctor reports missing declared native packages, not undeclared ones, without installing', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': '1.0.0' })
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, false)
+  assert.match(text, /^missing\s+expo-camera\s+.*npx expo install expo-camera/m)
+  assert.doesNotMatch(text, /expo-video|react-native-webview/)
+  assert.equal(existsSync(join(app, 'node_modules')), false)
+})
+
+test('doctor resolves workspace-hoisted native packages from the app directory', () => {
+  const workspace = folder()
+  const app = join(workspace, 'apps', 'tour')
+  appManifest(app, { 'react-native-webview': '1.0.0' })
+  installed(workspace, 'react-native-webview', true)
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  assert.match(text, /^ok\s+react-native-webview\s+JavaScript package found/m)
+  assert.doesNotMatch(text, /expo-camera|expo-video/)
+  assert.equal(existsSync(join(app, 'node_modules')), false)
+})
+
+test('doctor skips native packages when the app did not declare any', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': '1.0.0' })
+  assert.equal(doctorFor(app).ready, false)
+  appManifest(app, {})
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  assert.doesNotMatch(text, /expo-camera|expo-video|react-native-webview/)
+})
+
+test('doctor does not mistake an app self-reference for an installed dependency', () => {
+  const workspace = folder()
+  const app = join(workspace, 'apps', 'camera')
+  mkdirSync(app, { recursive: true })
+  writeFileSync(join(app, 'package.json'), JSON.stringify({
+    name: 'expo-camera', exports: './index.js', dependencies: { 'expo-camera': '1.0.0' },
+  }))
+  writeFileSync(join(app, 'index.js'), 'throw new Error("Doctor must not execute app code")')
+  const missing = doctorFor(app)
+  assert.equal(missing.ready, false)
+  assert.match(missing.text, /^missing\s+expo-camera\s+.*npx expo install expo-camera/m)
+  installed(workspace, 'expo-camera')
+  const present = doctorFor(app)
+  assert.equal(present.ready, true)
+  assert.match(present.text, /^ok\s+expo-camera\s+JavaScript package found/m)
+  assert.equal(existsSync(join(app, 'node_modules')), false)
+})
+
+test('doctor distinguishes a manifest-only install from a resolved JavaScript entry', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': '1.0.0' })
+  const path = join(app, 'node_modules', 'expo-camera')
+  mkdirSync(path, { recursive: true })
+  writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'expo-camera', main: 'index.js' }))
+  const incomplete = doctorFor(app)
+  assert.equal(incomplete.ready, true)
+  assert.match(incomplete.text, /^note\s+expo-camera\s+.*manifest found.*entry not resolved.*npx expo install expo-camera/m)
+  assert.doesNotMatch(incomplete.text, /^ok\s+expo-camera/m)
+  writeFileSync(join(path, 'index.js'), 'throw new Error("Doctor must not execute package code")')
+  const present = doctorFor(app)
+  assert.equal(present.ready, true)
+  assert.match(present.text, /^ok\s+expo-camera\s+JavaScript package found/m)
+})
+
+test('doctor does not call manifest-resolved import-only and native-only packages missing', () => {
+  const app = folder()
+  appManifest(app, { 'expo-video': '1.0.0', 'react-native-webview': '1.0.0' })
+  for (const [name, manifest, entry] of [
+    ['expo-video', { type: 'module', exports: { '.': { import: './entry.js' }, './package.json': './package.json' } }, 'entry.js'],
+    ['react-native-webview', { 'react-native': 'entry.native.js' }, 'entry.native.js'],
+  ] as const) {
+    const path = join(app, 'node_modules', name)
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'package.json'), JSON.stringify({ name, ...manifest }))
+    writeFileSync(join(path, entry), 'throw new Error("Doctor must not execute package code")')
+  }
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  for (const name of ['expo-video', 'react-native-webview']) {
+    assert.match(text, new RegExp(`^note\\s+${name}\\s+.*manifest found.*entry not resolved`, 'm'))
+    assert.doesNotMatch(text, new RegExp(`^missing\\s+${name}`, 'm'))
+  }
+})
+
+test('doctor finds hoisted packages whose exports hide their manifest from Node', () => {
+  const workspace = folder()
+  const app = join(workspace, 'apps', 'tour')
+  appManifest(app, { 'expo-video': '1.0.0', 'react-native-webview': '1.0.0' })
+  for (const [name, condition] of [['expo-video', 'import'], ['react-native-webview', 'react-native']]) {
+    const path = join(workspace, 'node_modules', name)
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'package.json'), JSON.stringify({
+      name, type: 'module', exports: { '.': { [condition]: './entry.js' } },
+    }))
+    writeFileSync(join(path, 'entry.js'), 'throw new Error("Doctor must not execute package code")')
+  }
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  for (const name of ['expo-video', 'react-native-webview']) {
+    assert.match(text, new RegExp(`^note\\s+${name}\\s+.*manifest found.*entry not resolved`, 'm'))
+  }
+  assert.equal(existsSync(join(app, 'node_modules')), false)
+})
+
+test('doctor does not treat unrelated or unreadable manifests as installed packages', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': '1.0.0', 'expo-video': '1.0.0', 'react-native-webview': '1.0.0' })
+  for (const [name, manifest] of [
+    ['expo-camera', JSON.stringify({ name: 'not-expo-camera', exports: { '.': { import: './entry.js' } } })],
+    ['expo-video', '{ malformed json'],
+  ]) {
+    const path = join(app, 'node_modules', name)
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'package.json'), manifest)
+  }
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, false)
+  for (const name of ['expo-camera', 'expo-video', 'react-native-webview']) {
+    assert.match(text, new RegExp(`^missing\\s+${name}\\s+.*npx expo install ${name}`, 'm'))
+  }
+})
+
+test('doctor accepts the declared npm alias of a native-only package', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': 'npm:@example/camera@1.0.0' })
+  const path = join(app, 'node_modules', 'expo-camera')
+  mkdirSync(path, { recursive: true })
+  writeFileSync(join(path, 'package.json'), JSON.stringify({ name: '@example/camera', 'react-native': 'index.native.js' }))
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  assert.match(text, /^note\s+expo-camera\s+.*manifest found/m)
 })

@@ -8,16 +8,17 @@ interface Fake {
   bar?: string
   state: string
   link: string | null
-  listeners: { change: Listener[]; appearance: Listener[]; keyboard: Record<string, Listener[]>; back: Listener[]; state: Listener[]; url: Listener[] }
+  listeners: { change: Listener[]; appearance: Listener[]; keyboard: Record<string, Listener[]>; accessibility: Record<string, Listener[]>; back: Listener[]; state: Listener[]; url: Listener[] }
   runnables: Record<string, Listener>
   opened: string[]
   alerts: any[][]
   views: string[]
   announced: string[]
+  reduceMotion: () => Promise<boolean>
 }
 
-const listeners: Fake['listeners'] = { change: [], appearance: [], keyboard: {}, back: [], state: [], url: [] }
-export const fake: Fake = { os: 'ios', dark: false, width: 393, height: 852, state: 'active', link: null, listeners, runnables: {}, opened: [], alerts: [], views: [], announced: [] }
+const listeners: Fake['listeners'] = { change: [], appearance: [], keyboard: {}, accessibility: {}, back: [], state: [], url: [] }
+export const fake: Fake = { os: 'ios', dark: false, width: 393, height: 852, state: 'active', link: null, listeners, runnables: {}, opened: [], alerts: [], views: [], announced: [], reduceMotion: async () => false }
 const subscribe = (list: Listener[], listener: Listener) => {
   list.push(listener)
   return { remove: () => void list.splice(list.indexOf(listener), 1) }
@@ -41,9 +42,9 @@ export const Appearance = {
 }
 export const Keyboard = { addListener: (name: string, listener: Listener) => subscribe((listeners.keyboard[name] ??= []), listener) }
 export const AccessibilityInfo = {
-  addEventListener: () => ({ remove() {} }),
-  isReduceMotionEnabled: async () => false,
   announceForAccessibility: (words: string) => void fake.announced.push(words),
+  addEventListener: (name: string, listener: Listener) => subscribe((listeners.accessibility[name] ??= []), listener),
+  isReduceMotionEnabled: () => fake.reduceMotion(),
 }
 export const BackHandler = { addEventListener: (_: string, listener: Listener) => subscribe(listeners.back, listener) }
 export const AppRegistry = { registerRunnable: (name: string, run: Listener) => void (fake.runnables[name] = run) }

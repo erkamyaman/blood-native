@@ -37,6 +37,7 @@ pub struct Node {
     press: u32 = NONE
     long_press: u32 = NONE
     signal: u32 = NONE
+    failed: u32 = NONE
     flags: u32 = 0
     row: u32 = NONE
 }

@@ -1,0 +1,93 @@
+namespace app
+
+pub struct State {
+    label: str = "Reading battery"
+    detail: str = "Waiting for the first reading"
+    changed: bool = false
+}
+
+@derive(Eq)
+pub enum Msg { Power(BatteryLevelResult), Changed(BatteryChangesResult) }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Changed(result) => {
+            if result is .Ok(reading) {
+                s.changed = true
+                s.label = format_level(reading.batteryLevel)
+                s.detail = "Updated by a battery change"
+            }
+        }
+        .Power(result) => {
+            if s.changed { return }
+            match move result {
+                .Ok(level) => {
+                    s.label = format_level(level)
+                    s.detail = "Initial reading"
+                }
+                .Missing => {
+                    s.label = "Battery module unavailable"
+                    s.detail = "This build does not include the battery module"
+                }
+                .Failed(reason) => {
+                    s.label = "Battery read failed"
+                    s.detail = move reason
+                }
+                .Invalid => {
+                    s.label = "Invalid reading"
+                    s.detail = "The battery level was not a number"
+                }
+            }
+        }
+    }
+}
+
+priv fn format_level(level: f64) -> str {
+    if level < 0.0 || level > 1.0 { "Unknown" } else { "${(level * 100.0 + 0.5).to_u32()}%" }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    battery_level(mut v, "power") { move result => .Power(move result) }
+    battery_changes(mut v, "changes") { move result => .Changed(move result) }
+    v.col("screen", native.Style { flex: 1.0, align: .Center, justify: .Center, gap: 12.0, padding: 32.0 }) { v =>
+        v.text("title", "Battery", native.Style { font_size: 24.0, weight: .Semibold })
+        v.text("label", s.label, native.Style { font_size: 44.0, weight: .Bold, tabular: true, text_align: .Center })
+        v.text("detail", s.detail, native.Style { font_size: 16.0, color: native.rgb(0x666666), text_align: .Center })
+    }
+}
+
+test "a simulated battery reports its readings" {
+    assert format_level(0.29) == "29%"
+    assert format_level(-0.1) == "Unknown"
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    assert t.called("ExpoBattery", "getBatteryLevelAsync") == "[]"
+    t.reply("ExpoBattery", 200, "0.75")
+    assert t.text("screen/label") == "75%"
+    assert t.text("screen/detail") == "Initial reading"
+    t.emit("ExpoBattery", "Expo.batteryLevelDidChange", "{\"batteryLevel\":0.5}")
+    assert t.text("screen/label") == "50%"
+    assert t.text("screen/detail") == "Updated by a battery change"
+}
+
+test "a change event arriving before the first reading wins" {
+    let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform: .Android }, draw, on)
+    t.emit("ExpoBattery", "Expo.batteryLevelDidChange", "{\"batteryLevel\":0.5}")
+    t.reply("ExpoBattery", 200, "0.75")
+    assert t.text("screen/label") == "50%"
+    assert t.text("screen/detail") == "Updated by a battery change"
+}
+
+test "the unavailable and bad readings have their own states" {
+    let missing = native.Test.open<State, Msg>(State {}, draw, on)
+    missing.reply("ExpoBattery", 404, "missing")
+    assert missing.text("screen/label") == "Battery module unavailable"
+    assert missing.text("screen/detail") == "This build does not include the battery module"
+    let failed = native.Test.open<State, Msg>(State {}, draw, on)
+    failed.reply("ExpoBattery", 500, "read failed")
+    assert failed.text("screen/label") == "Battery read failed"
+    assert failed.text("screen/detail") == "read failed"
+    let invalid = native.Test.open<State, Msg>(State {}, draw, on)
+    invalid.reply("ExpoBattery", 200, "null")
+    assert invalid.text("screen/label") == "Invalid reading"
+    assert invalid.text("screen/detail") == "The battery level was not a number"
+}

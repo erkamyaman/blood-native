@@ -127,6 +127,7 @@ test('a module of the app named like one of ours does not silence it', (t) => {
 test('a screen reader is told every text, also the same one again', (t) => {
   t.after(() => { fake.announced = [] })
   const services = new Services()
+  services.add('accessibility', { other: () => 1 })
   const words = 'Ada "the Countess" was removed'
   const answer = () => assert.fail('nobody waits for an answer')
   services.call('accessibility', 'announce', JSON.stringify([words]), answer)

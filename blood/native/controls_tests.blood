@@ -147,6 +147,55 @@ test "a screen reader hears that a view can be pressed" {
     assert told == 5
 }
 
+priv fn draw_checkbox(s: Form, mut v: View<FormMsg>) {
+    v.row("news", Style {}) { v =>
+        v.on_press(.Wifi(!s.wifi))
+        v.role(.Checkbox)
+        if s.open == 0 { v.checked(s.wifi) }
+    }
+    v.button("plain", "Plain", .Open(1), Style {})
+}
+
+test "a screen reader hears if a checkbox is checked" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_checkbox, on_form)
+        assert t.prop("news", "accessibilityRole") == "checkbox"
+        assert t.prop("news", "accessibilityState") == "{\"checked\":false}"
+        t.tap("news")
+        assert t.prop("news", "accessibilityState") == "{\"checked\":true}"
+        t.tap("plain")
+        assert t.prop("news", "accessibilityState") == ""
+    }
+}
+
+priv fn draw_choices(s: Form, mut v: View<FormMsg>) {
+    v.row("tab", Style {}) { v =>
+        v.on_press(.Save)
+        if !s.wifi { v.role(.Tab) }
+    }
+    v.row("radio", Style {}) { v =>
+        if !s.wifi { v.role(.Radio) }
+        v.on_press(.Save)
+    }
+    v.col("progress", Style {}) { v =>
+        v.label("Half done")
+        if !s.wifi { v.role(.Progress) }
+    }
+    v.switch("wifi", s.wifi, CLEAR) { on => .Wifi(on) }
+}
+
+test "a screen reader hears tabs, radio buttons and progress bars" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_choices, on_form)
+        for on in [false, true, false] {
+            if t.app.state.wifi != on { t.flip("wifi", on) }
+            assert t.prop("tab", "accessibilityRole") == if on { "button" } else { "tab" }
+            assert t.prop("radio", "accessibilityRole") == if on { "button" } else { "radio" }
+            assert t.prop("progress", "accessibilityRole") == if on { "" } else { "progressbar" }
+        }
+    }
+}
+
 test "a screen reader can read text on an iPhone" {
     let ios = Test.open<Form, FormMsg>(Form {}, draw_bare, on_form)
     for path in ["title", "rich", "save/label"] { assert ios.prop(path, "accessible") == "true" }
@@ -197,6 +246,74 @@ test "a screen reader stops at a label, unless it would hide a button" {
         assert t.prop("tile", "accessible") == "true"
         assert t.prop("tile", "accessibilityLabel") == "Save"
     }
+}
+
+priv fn draw_hints(s: Form, mut v: View<FormMsg>) {
+    v.row("person", Style {}) { v =>
+        v.on_press(.Wifi(!s.wifi))
+        v.label("Ada")
+        if !s.wifi { v.hint("Opens the page of this person") }
+    }
+    v.scroll("story", Style {}) { v =>
+        v.label("Story")
+        v.hint("Scrolls to the end")
+        v.text("start", "Once upon a time", Style {})
+    }
+    v.col("quiet", Style {}) { v => v.hint("Does nothing yet") }
+}
+
+test "a hint says what a press does until it is taken away" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_hints, on_form)
+        assert t.prop("person", "accessibilityLabel") == "Ada"
+        assert t.prop("person", "accessibilityHint") == "Opens the page of this person"
+        assert t.prop("story/~content", "accessibilityLabel") == "Story"
+        assert t.prop("story/~content", "accessibilityHint") == "Scrolls to the end"
+        assert t.prop("quiet", "accessibilityHint") == "Does nothing yet"
+        assert t.prop("quiet", "accessible") == ""
+        t.tap("person")
+        assert t.prop("person", "accessibilityLabel") == "Ada"
+        assert t.prop("person", "accessibilityHint") == ""
+    }
+}
+
+priv fn draw_twice(s: Form, mut v: View<FormMsg>) {
+    v.col("draft", Style {}) { v =>
+        v.on_press(.Wifi(!s.wifi))
+        v.label("Draft")
+        v.hint("Opens the draft")
+        v.test_id("draft")
+        v.checked(false)
+        if s.wifi {
+            v.label("Draft, not saved")
+            v.hint("Asks to save first")
+            v.test_id("draft-dirty")
+            v.checked(true)
+        }
+    }
+}
+
+test "a value set twice goes back to the first when the second is gone" {
+    let t = Test.open<Form, FormMsg>(Form {}, draw_twice, on_form)
+    assert t.prop("draft", "accessibilityLabel") == "Draft"
+    t.tap("draft")
+    assert t.prop("draft", "accessibilityLabel") == "Draft, not saved"
+    assert t.prop("draft", "accessibilityHint") == "Asks to save first"
+    assert t.prop("draft", "testID") == "draft-dirty"
+    assert t.prop("draft", "accessibilityState") == "{\"checked\":true}"
+    t.tap("draft")
+    assert t.prop("draft", "accessibilityLabel") == "Draft"
+    assert t.prop("draft", "accessibilityHint") == "Opens the draft"
+    assert t.prop("draft", "testID") == "draft"
+    assert t.prop("draft", "accessibilityState") == "{\"checked\":false}"
+}
+
+test "a value set twice is not sent again when nothing changed" {
+    let t = Test.open<Form, FormMsg>(Form { wifi: true, stubborn: true }, draw_twice, on_form)
+    let commits = t.screen.commits
+    t.tap("draft")
+    assert t.screen.commits == commits
+    assert t.prop("draft", "accessibilityLabel") == "Draft, not saved"
 }
 
 priv fn draw_test_ids(s: Form, mut v: View<FormMsg>) {
@@ -333,6 +450,76 @@ test "a short jump is one command and draws the rows on the way" {
     assert t.screen.commands.len() == 1
     assert t.screen.commands[0].ends_with("scrollTo [0.0,1000.0,true]")
     for i in 0..36 { assert t.has("rows/$i") }
+}
+
+@derive(Eq)
+enum Move { Slide, Jump, Append }
+
+priv fn draw_offsets(s: Long, mut v: View<Move>) {
+    v.strip("cards", Style {}, ScrollOptions {}) { v => v.text("card", "Card", Style { width: 1200.0 }) }
+    v.scroll("page", Style {}) { v => v.text("story", "Story", Style { height: 2400.0 }) }
+    v.list("rows", s.count, 50.0, Style {}) { v, i => v.text("t", "$i", Style {}) }
+    v.list("other", s.count, 50.0, Style {}) { v, i => v.text("t", "$i", Style {}) }
+    v.button("slide", "Slide", .Slide, Style {})
+    v.button("jump", "Jump", .Jump, Style {})
+    v.button("append", "Append", .Append, Style {})
+}
+
+priv fn on_offsets(mut s: Long, move msg: Move, mut cmds: Cmds<Move>) {
+    match move msg {
+        .Slide => cmds.slide_to("cards", 240.0)
+        .Append => {
+            s.count += 20
+            cmds.jump_to("rows", 9800.0)
+            cmds.jump_to("other", 9900.0)
+        }
+        .Jump => {
+            cmds.jump_to("cards", 80.0)
+            cmds.jump_to("page", 320.0)
+            cmds.jump_to("rows", 250_000.0)
+        }
+    }
+}
+
+test "a strip slides sideways and each view jumps on its own axis" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<Long, Move>(Long {}, Env { platform }, draw_offsets, on_offsets)
+        let cards = t.slot("cards")
+        let page = t.slot("page")
+        let rows = t.slot("rows")
+        t.tap("slide")
+        assert t.screen.commands[0] == "$cards scrollTo [240.0,0.0,true]"
+        t.tap("jump")
+        assert t.screen.commands.len() == 4
+        assert t.screen.commands[1] == "$cards scrollTo [80.0,0.0,false]"
+        assert t.screen.commands[2] == "$page scrollTo [0.0,320.0,false]"
+        assert t.screen.commands[3] == "$rows scrollTo [0.0,250000.0,false]"
+        assert t.has("rows/5000")
+    }
+}
+
+test "an instant jump waits for appended rows on Android" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<Long, Move>(Long { count: 200 }, Env { platform }, draw_offsets, on_offsets)
+        t.tap("append")
+        assert t.screen.commands.len() == if platform is .Android { 0 } else { 2 }
+        t.settle()
+        assert t.screen.commands.len() == 2
+        assert t.screen.commands[0].ends_with("scrollTo [0.0,9800.0,false]")
+        assert t.screen.commands[1].ends_with("scrollTo [0.0,9900.0,false]")
+    }
+}
+
+test "a drag cancels only the dragged list's pending jump" {
+    let t = Test.open_in<Long, Move>(Long { count: 200 }, Env { platform: .Android }, draw_offsets, on_offsets)
+    let other = t.slot("other")
+    t.scroll_to("rows", 9100.0)
+    t.tap("append")
+    assert t.screen.commands.is_empty()
+    t.numbers(t.slot("rows"), E_SCROLL_BEGIN_DRAG, [])
+    t.settle()
+    assert t.screen.commands.len() == 1
+    assert t.screen.commands[0] == "$other scrollTo [0.0,9900.0,false]"
 }
 
 test "a jump that is left halfway draws the rows on the screen" {
@@ -544,4 +731,129 @@ test "a screen reader is told each time, also the same text again" {
         }
     }
     assert told == 2
+}
+
+priv const PURPOSES: [(Purpose, str, str); 6] = [
+    (.None, "", "")
+    (.Username, "username", "username")
+    (.Password, "password", "password")
+    (.NewPassword, "newPassword", "password-new")
+    (.Email, "emailAddress", "email")
+    (.OneTimeCode, "oneTimeCode", "sms-otp")
+]
+
+priv fn draw_purposes(s: Form, mut v: View<FormMsg>) {
+    for i in 0..PURPOSES.len() {
+        v.field("$i", s.name, Field { purpose: if s.wifi { .None } else { PURPOSES[i].0 } }, Style {}) { move t => .Typed(move t) }
+    }
+    v.switch("plain", s.wifi, CLEAR) { on => .Wifi(on) }
+}
+
+test "each phone gets its own word for what a field is for" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_purposes, on_form)
+        for plain in [false, true, false] {
+            if t.app.state.wifi != plain { t.flip("plain", plain) }
+            for i in 0..PURPOSES.len() {
+                let (_, ios, android) = PURPOSES[i]
+                assert t.prop("$i", "textContentType") == if plain || platform is .Android { "" } else { ios }
+                assert t.prop("$i", "autoComplete") == if plain || platform is .Ios { "" } else { android }
+            }
+        }
+    }
+}
+
+priv fn draw_clear_button(s: Form, mut v: View<FormMsg>) {
+    v.field("search", s.name, Field { placeholder: "Search", keyboard: .Search, clear_button: !s.wifi }, Style {}) { move t => .Typed(move t) }
+    v.switch("plain", s.wifi, CLEAR) { on => .Wifi(on) }
+}
+
+test "a field shows a cross that empties it on iOS, and Android gets none" {
+    for (platform, cross) in [(Platform.Ios, "while-editing"), (Platform.Android, "")] {
+        let t = Test.open_in<Form, FormMsg>(Form { name: "ink" }, Env { platform }, draw_clear_button, on_form)
+        assert t.prop("search", "clearButtonMode") == cross
+        t.flip("plain", true)
+        assert t.prop("search", "clearButtonMode") == ""
+        t.flip("plain", false)
+        assert t.prop("search", "clearButtonMode") == cross
+        t.type_text("search", "")
+        assert t.app.state.name == ""
+    }
+}
+
+@derive(Eq)
+enum PhotoMsg { Shown, NoPhoto, Plain }
+
+struct Photo {
+    shown: u32 = 0
+    failed: bool = false
+    plain: bool = false
+}
+
+priv fn draw_photo(s: Photo, mut v: View<PhotoMsg>) {
+    if s.failed {
+        v.text("none", "No photo", Style {})
+    } else {
+        v.image("photo", "https://example.com/photo.jpg", .Cover, Style {})
+        if !s.plain {
+            v.on_loaded(.Shown)
+            v.on_failed(.NoPhoto)
+        }
+    }
+    v.image("other", "https://example.com/other.jpg", .Cover, Style {})
+    v.button("plain", "Plain", .Plain, Style {})
+}
+
+priv fn on_photo(mut s: Photo, move msg: PhotoMsg, mut _: Cmds<PhotoMsg>) {
+    match msg {
+        .Shown => { s.shown += 1 }
+        .NoPhoto => { s.failed = true }
+        .Plain => { s.plain = true }
+    }
+}
+
+test "an app hears if a picture loaded or failed" {
+    for platform in [Platform.Ios, Platform.Android, Platform.Web] {
+        let t = Test.open_in<Photo, PhotoMsg>(Photo {}, Env { platform }, draw_photo, on_photo)
+        assert t.prop("photo", "shouldNotifyLoadEvents") == if platform is .Android { "true" } else { "" }
+        t.picture_loaded("photo")
+        assert t.app.state.shown == 1
+        assert !t.app.state.failed
+        t.picture_failed("photo")
+        assert t.app.state.shown == 1
+        assert !t.has("photo")
+        assert t.text("none") == "No photo"
+    }
+}
+
+priv fn draw_failing(_: Photo, mut v: View<PhotoMsg>) {
+    v.image("photo", "https://example.com/photo.jpg", .Cover, Style {})
+    v.on_failed(.NoPhoto)
+}
+
+test "an app can listen only for a picture that failed" {
+    let t = Test.open_in<Photo, PhotoMsg>(Photo {}, Env { platform: .Android }, draw_failing, on_photo)
+    assert t.prop("photo", "shouldNotifyLoadEvents") == "true"
+    t.picture_loaded("photo")
+    assert !t.app.state.failed
+    t.picture_failed("photo")
+    assert t.app.state.failed
+}
+
+test "a picture that nobody listens to sends nothing" {
+    for platform in [Platform.Ios, Platform.Android, Platform.Web] {
+        let t = Test.open_in<Photo, PhotoMsg>(Photo {}, Env { platform }, draw_photo, on_photo)
+        assert t.prop("other", "shouldNotifyLoadEvents") == ""
+        t.picture_loaded("other")
+        t.picture_failed("other")
+        t.tap("plain")
+        assert t.prop("photo", "shouldNotifyLoadEvents") == ""
+        t.picture_loaded("photo")
+        t.picture_failed("photo")
+        assert t.app.state.shown == 0
+        assert !t.app.state.failed
+        let silent = Test.open_in<Photo, PhotoMsg>(Photo { plain: true }, Env { platform }, draw_photo, on_photo)
+        assert silent.app.listening & N_PICTURE == 0
+        assert t.app.listening & N_PICTURE != 0
+    }
 }

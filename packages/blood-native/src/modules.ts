@@ -26,7 +26,7 @@ export class Modules {
     try {
       const args = json ? JSON.parse(json) : []
       const own = this.own.get(module)
-      const fast = own ? undefined : this.place.builtIn(module, method)
+      const fast = own && !(module === 'accessibility' && method === 'announce') ? undefined : this.place.builtIn(module, method)
       if (fast) return fast(args, answer)
       const target = own ?? this.place.find(module)
       const run = target?.[method]

@@ -2,7 +2,13 @@
 
 Run `blood-native web` and open [the timeline](http://localhost:4800/?inspect) on the default port. For another port, add `?inspect` to the preview URL. The panel sits beside the phone or below it on narrow screens. It only opens in a live preview.
 
-Each bar splits one step into engine and host time. The longest step sets the scale. A very fast step can round to zero. Select a step to freeze the display and inspect its operations. Pause holds the display while the app keeps recording. Resume returns to the most recent 120 steps. Clear starts a new recording. Reloading resets the live history.
+Each bar splits one step into engine and host time. The longest step sets the scale. A very fast step can round to zero. Above the bars, the panel shows step times in milliseconds: the sample count, median and p95 for engine and host.
+
+```text
+Step times (ms) · 3 samples — Engine median 2.40, p95 4.10 · Host median 0.60, p95 1.20
+```
+
+Select a step to freeze the display and inspect its operations. Pause holds the display while the app keeps recording. Resume returns to the most recent 120 steps. Clear starts a new recording. Reloading resets the live history.
 
 ## Use the console
 

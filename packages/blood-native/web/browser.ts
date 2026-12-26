@@ -1,9 +1,10 @@
 import type { Answer, Device, FoundView, Insets, Measured, Stop, Subscription } from '../src/device'
 import { Modules, text, type Method, type Module } from '../src/modules'
 import type { Writer } from '../src/wire'
+import { loadSaved } from '../src/storage'
 import { BOX } from './dom'
+import { pictureSources } from './pictures'
 
-const SCALES = [2, 3, 4]
 const ANNOUNCED_MS = 10_000
 
 let question = 0
@@ -16,8 +17,12 @@ const builtIn: Record<string, Method> = {
       .catch((error) => answer(false, 0, text(error)))
     return () => abort.abort()
   },
+  'storage.load': loadSaved((name) => localStorage.getItem(`blood-native:${name}`)),
   'storage.set'([name, value]) {
     localStorage.setItem(`blood-native:${name}`, value)
+  },
+  'storage.remove'([name]) {
+    localStorage.removeItem(`blood-native:${name}`)
   },
   'storage.get'([name], answer) {
     const value = localStorage.getItem(`blood-native:${name}`)
@@ -29,7 +34,8 @@ const builtIn: Record<string, Method> = {
   'accessibility.announce'([words]) {
     const line = document.createElement('p')
     line.textContent = words
-    document.getElementById('announced')!.append(line)
+    const region = Array.from(document.querySelectorAll('dialog[open] .bn-live')).pop() ?? document.getElementById('announced')!
+    region.append(line)
     setTimeout(() => line.remove(), ANNOUNCED_MS)
   },
   'statusbar.style'([style]) {
@@ -90,6 +96,10 @@ const builtIn: Record<string, Method> = {
       button.onclick = () => pick(index)
       box.append(button)
     })
+    const live = document.createElement('div')
+    live.className = 'bn-live'
+    live.setAttribute('aria-live', 'polite')
+    box.append(live)
     box.addEventListener('cancel', leave)
     addEventListener('keydown', key, true)
     document.getElementById('app')!.append(box)
@@ -177,10 +187,7 @@ export class Browser implements Device {
   }
 
   asset(name: string): unknown {
-    const end = name.lastIndexOf('.')
-    const sharper = SCALES.map((scale) => ({ scale, file: `${name.slice(0, end)}@${scale}x${name.slice(end)}` }))
-    const found = sharper.filter(({ file }) => this.pictures.includes(file))
-    return [{ scale: 1, file: name }, ...found].map(({ scale, file }) => ({ uri: `assets/${file}`, scale }))
+    return pictureSources(name, this.pictures)
   }
 
   view(name: string): FoundView {

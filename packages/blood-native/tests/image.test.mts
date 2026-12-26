@@ -14,6 +14,7 @@ const page = (t: TestContext) => {
     removeAttribute(name: string) { this.attrs.delete(name) },
   })
   const root = {
+    contains(child: ReturnType<typeof element>) { return this.children.includes(child) },
     addEventListener() {},
     children: [] as ReturnType<typeof element>[],
     get firstElementChild() { return this.children[0] },
@@ -70,4 +71,43 @@ test('icon URIs stay inside the CSS string', (t) => {
   const source = [{ uri: 'assets/a"b\\c\nd.png' }]
   dom.completeRoot(1, [dom.createNode(2, 'Image', 1, { source, tintColor: 0xffc4122f }, {})])
   assert.equal(root.children[0].style.maskImage, 'image-set(url("assets/a\\"b\\\\c\\a d.png") 1x)')
+})
+
+test('a picture says if it loaded or failed', (t) => {
+  const { root, dom } = page(t)
+  const handle = {}
+  dom.completeRoot(1, [dom.createNode(2, 'Image', 1, { source: [{ uri: 'photo.jpg' }] }, handle)])
+  const sent: unknown[][] = []
+  dom.registerEventHandler((handle, type) => sent.push([handle, type]))
+  sent.length = 0
+  const image = root.children[0] as unknown as { onload(): void; onerror(): void }
+  image.onload()
+  image.onerror()
+  assert.deepEqual(sent, [[handle, 'topLoad'], [handle, 'topError']])
+})
+
+test('an empty picture URL fails once', async (t) => {
+  const { dom } = page(t)
+  const errors: unknown[] = []
+  dom.registerEventHandler((handle, type) => { if (type === 'topError') errors.push(handle) })
+  const image = dom.createNode(2, 'Image', 1, { source: [{ uri: '' }] }, 7)
+  dom.completeRoot(1, [image])
+  await Promise.resolve()
+  assert.deepEqual(errors, [7])
+})
+
+test('a replaced empty URL does not report a stale error', async (t) => {
+  const errors: unknown[] = []
+  const { dom: next } = page(t)
+  next.registerEventHandler((handle, type) => { if (type === 'topError') errors.push(handle) })
+  const another = next.createNode(3, 'Image', 1, { source: [{ uri: '' }] }, 8)
+  next.completeRoot(1, [another])
+  next.completeRoot(1, [next.cloneNodeWithNewProps(another, { source: [{ uri: 'ok.jpg' }] })])
+  await Promise.resolve()
+  assert.deepEqual(errors, [])
+  next.completeRoot(1, [another])
+  next.completeRoot(1, [next.cloneNodeWithNewProps(another, { source: [{ uri: 'again.jpg' }] })])
+  next.completeRoot(1, [another])
+  await Promise.resolve()
+  assert.deepEqual(errors, [8])
 })

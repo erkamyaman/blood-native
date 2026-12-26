@@ -319,3 +319,57 @@ test "camera requires consent, flips and releases on back" {
         assert t.has("$path/settings")
     }
 }
+
+priv fn camera_page(platform: native.Platform) -> native.Test<State, Msg> {
+    let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform }, draw, on)
+    t.reply("fonts", 200, "")
+    t.tap("nav/home/cover/start")
+    t.tap("nav/home/page/14")
+    t
+}
+
+test "a denial that can be asked again offers a retry, a blocked one opens Settings" {
+    let path = "nav/page/page"
+    for platform in [native.Platform.Ios, .Android] {
+        let t = camera_page(platform)
+        t.reply("ExpoCamera", 200, "{\"granted\":false,\"canAskAgain\":true}")
+        assert !t.has("$path/settings")
+        assert t.called("ExpoCamera", "requestCameraPermissionsAsync") == ""
+        t.tap("$path/retry")
+        assert t.called("ExpoCamera", "requestCameraPermissionsAsync") == "[]"
+        t.reply("ExpoCamera", 200, "{\"granted\":false,\"canAskAgain\":false}")
+        assert !t.has("$path/retry")
+        assert t.has("$path/settings")
+        t.leave()
+        t.come_back()
+        assert t.called("ExpoCamera", "requestCameraPermissionsAsync") == ""
+        t.reply("ExpoCamera", 200, "{\"granted\":true,\"canAskAgain\":true}")
+        assert t.prop("$path/preview", "facing") == "back"
+    }
+}
+
+test "a missing camera module says so and asks for nothing" {
+    let path = "nav/page/page"
+    let t = camera_page(.Ios)
+    t.reply("ExpoCamera", 500, "")
+    assert t.text("$path/note") == "Camera unavailable. Check camera access or try again on a phone."
+    assert t.has("$path/retry")
+    t.tap("$path/retry")
+    t.reply("ExpoCamera", 404, "")
+    assert t.text("$path/note") == "This app was built without expo-camera. Add it and build the app again."
+    assert !t.has("$path/retry")
+    assert !t.has("$path/settings")
+    assert t.called("ExpoCamera", "requestCameraPermissionsAsync") == ""
+    assert t.called("ExpoCamera", "getCameraPermissionsAsync") == ""
+}
+
+test "a camera preview the app was built without says so" {
+    let path = "nav/page/page"
+    let t = camera_page(.Ios)
+    t.reply("ExpoCamera", 200, "{\"granted\":true}")
+    t.view_event("$path/preview", "onMissing", "{}")
+    assert !t.has("$path/preview")
+    assert t.text("$path/note") == "This app was built without expo-camera. Add it and build the app again."
+    assert !t.has("$path/retry")
+    assert !t.has("$path/settings")
+}

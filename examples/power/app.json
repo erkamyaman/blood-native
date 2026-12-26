@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Power",
+    "slug": "power",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "scheme": "power",
+    "ios": {
+      "bundleIdentifier": "dev.erkamyaman.bloodnative.power",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "dev.erkamyaman.bloodnative.power",
+      "adaptiveIcon": {
+        "backgroundColor": "#C4122F",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "blood-native"
+    ],
+    "icon": "./assets/icon.png"
+  }
+}

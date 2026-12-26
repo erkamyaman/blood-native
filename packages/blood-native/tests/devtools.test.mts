@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { openExample } from './open.mts'
 import { repository } from '../tools/project.mjs'
@@ -49,7 +49,7 @@ test('the phone records bounded step counts without contents and restarts after 
   const source = join(repository, 'examples/counter')
   cpSync(join(source, 'src'), join(root, 'src'), { recursive: true })
   cpSync(join(source, 'package.json'), join(root, 'package.json'))
-  const app = await openExample(relative(repository, root))
+  const app = await openExample(root)
   assert.equal(app.stats()?.reload, 'initial')
   assert.deepEqual(history(), [])
   for (const invalid of [-1, NaN, 1.5, 1025]) assert.throws(() => profile(invalid), RangeError)
