@@ -17,6 +17,7 @@ export class Phone implements Device {
   private insets = firstInsets()
   private keyboard = 0
   private calm = false
+  private calmVersion = 0
   private frame: { width: number; height: number } | null = null
   private subscriptions: Subscription[] = []
   private readonly missing = new Set<string>()
@@ -112,18 +113,21 @@ export class Phone implements Device {
         changed()
       }),
       AccessibilityInfo.addEventListener('reduceMotionChanged', (calm: boolean) => {
+        this.calmVersion++
         this.calm = calm
         changed()
       }),
     ]
+    const version = this.calmVersion
     AccessibilityInfo.isReduceMotionEnabled().then((calm: boolean) => {
-      if (calm === this.calm) return
+      if (version !== this.calmVersion || calm === this.calm) return
       this.calm = calm
       changed()
-    })
+    }, () => {})
   }
 
   unwatch(): void {
+    this.calmVersion++
     for (const subscription of this.subscriptions) subscription.remove()
     this.subscriptions = []
   }
