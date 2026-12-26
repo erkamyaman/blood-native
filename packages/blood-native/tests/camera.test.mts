@@ -39,9 +39,23 @@ const leaveAndReturn = async () => {
   await wait(5)
 }
 
+const back = async () => {
+  fake.listeners.back.at(-1)!()
+  await wait(20)
+}
+
 test('only the latest permission check updates the camera page', async () => {
   await app.tap('CAMERA')
   await (await next('request'))(blocked)
+  assert.ok(app.says('Open Settings'))
+
+  await leaveAndReturn()
+  const stale = await next('get')
+  await leaveAndReturn()
+  const current = await next('get')
+  await stale({ granted: true, canAskAgain: true })
+  assert.ok(!app.says('Flip camera'))
+  await current(blocked)
   assert.ok(app.says('Open Settings'))
 
   await leaveAndReturn()
@@ -54,20 +68,18 @@ test('only the latest permission check updates the camera page', async () => {
   assert.ok(app.says('Flip camera'))
   assert.ok(!app.says('Open Settings'))
   assert.equal(waiting.length, 0)
+
+  await back()
+  assert.ok(!app.says('Flip camera'))
 })
 
 test('a reply that arrives after leaving the camera page is dropped', async () => {
-  const back = async () => {
-    fake.listeners.back.at(-1)!()
-    await wait(20)
-  }
-  await back()
-  assert.ok(!app.says('Flip camera'))
-
   await app.tap('CAMERA')
   const early = await next('request')
   await back()
+  const { steps } = app.stats()!
   await early({ granted: true, canAskAgain: true })
+  assert.equal(app.stats()!.steps, steps)
   assert.ok(!app.says('Flip camera'))
 
   await app.tap('CAMERA')

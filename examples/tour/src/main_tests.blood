@@ -352,13 +352,24 @@ test "a missing camera module says so and asks for nothing" {
     let path = "nav/page/page"
     let t = camera_page(.Ios)
     t.reply("ExpoCamera", 500, "")
-    let unavailable = t.text("$path/note")
+    assert t.text("$path/note") == "Camera unavailable. Check camera access or try again on a phone."
     assert t.has("$path/retry")
     t.tap("$path/retry")
     t.reply("ExpoCamera", 404, "")
-    assert t.text("$path/note") != unavailable
+    assert t.text("$path/note") == "This app was built without expo-camera. Add it and build the app again."
     assert !t.has("$path/retry")
     assert !t.has("$path/settings")
     assert t.called("ExpoCamera", "requestCameraPermissionsAsync") == ""
     assert t.called("ExpoCamera", "getCameraPermissionsAsync") == ""
+}
+
+test "a camera preview the app was built without says so" {
+    let path = "nav/page/page"
+    let t = camera_page(.Ios)
+    t.reply("ExpoCamera", 200, "{\"granted\":true}")
+    t.view_event("$path/preview", "onMissing", "{}")
+    assert !t.has("$path/preview")
+    assert t.text("$path/note") == "This app was built without expo-camera. Add it and build the app again."
+    assert !t.has("$path/retry")
+    assert !t.has("$path/settings")
 }
