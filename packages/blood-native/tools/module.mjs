@@ -76,7 +76,7 @@ export function generateModule(spec) {
 
 export function printModule(args) {
   const { values, positionals } = parseArgs({
-    args: args.length === 1 && !/^--check(?:=|$)/.test(args[0]) ? ['--', ...args] : args,
+    args: args.length === 1 ? ['--', ...args] : args,
     allowPositionals: true,
     options: { check: { type: 'string' } },
   })

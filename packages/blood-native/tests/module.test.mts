@@ -127,13 +127,15 @@ test('module --check detects stale and missing output without writing', (t) => {
     assert.equal(readFileSync(contract, 'utf8'), original)
   }
 
-  copyFileSync(contract, join(root, '-battery.json'))
-  const dash = spawnSync(process.execPath, [command, 'module', '-battery.json'], {
-    cwd: root,
-    encoding: 'utf8',
-  })
-  assert.equal(dash.status, 0, dash.stderr)
-  assert.equal(dash.stdout, run().stdout)
+  for (const name of ['-battery.json', '--check', '--check=battery.json']) {
+    copyFileSync(contract, join(root, name))
+    const dash = spawnSync(process.execPath, [command, 'module', name], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    assert.equal(dash.status, 0, dash.stderr)
+    assert.equal(dash.stdout, run().stdout)
+  }
   const dashCheck = spawnSync(process.execPath, [command, 'module', '--check', 'generated.blood', '--', '-battery.json'], {
     cwd: root,
     encoding: 'utf8',
