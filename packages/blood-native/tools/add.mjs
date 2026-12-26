@@ -30,7 +30,7 @@ export function addBattery(folder, dryRun, say) {
   const installed = () => {
     if (!JSON.parse(readFileSync(manifest, 'utf8')).dependencies?.['expo-battery']) return false
     try {
-      local.resolve('expo-battery/package.json')
+      local.resolve('expo-battery')
       return true
     } catch {
       return false
@@ -40,13 +40,9 @@ export function addBattery(folder, dryRun, say) {
   say(install ? 'Run expo install expo-battery' : 'Keep expo-battery')
   say((existing ? 'Keep ' : 'Create ') + label)
   if (dryRun) return
-  if (install) {
-    const expo = dirname(local.resolve('expo/package.json'))
-    execFileSync(process.execPath, [join(expo, 'bin/cli'), 'install', 'expo-battery'], { cwd: root, stdio: 'inherit' })
-    if (!installed()) throw new Error('Expo did not install expo-battery. Check the installation and try again.')
-  }
-  if (realpathSync(app) !== dir) throw new Error('The source folder changed during installation.')
-  if (!check()) {
+  const publish = () => {
+    if (realpathSync(app) !== dir) throw new Error('The source folder changed during installation.')
+    if (check()) return
     const temporary = mkdtempSync(join(dir, '.battery-'))
     try {
       const ready = join(temporary, 'binding')
@@ -62,5 +58,16 @@ export function addBattery(folder, dryRun, say) {
       rmSync(temporary, { recursive: true, force: true })
     }
   }
+  if (install) {
+    const expo = dirname(local.resolve('expo/package.json'))
+    try {
+      execFileSync(process.execPath, [join(expo, 'bin/cli'), 'install', 'expo-battery'], { cwd: root, stdio: 'inherit' })
+      if (!installed()) throw new Error('Expo did not install expo-battery. Check the installation and try again.')
+    } catch (error) {
+      if (existing) publish()
+      throw error
+    }
+  }
+  publish()
   say('Ready to use battery_level and battery_changes in ' + name + '.')
 }

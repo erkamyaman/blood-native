@@ -20,7 +20,8 @@ function app(t: TestContext, fail = false, preload: string[] = []) {
     fs.appendFileSync('calls', process.argv.slice(2).join(' '))
     if (fs.existsSync('screens/battery.blood')) fs.unlinkSync('screens/battery.blood')
     if (process.env.FAIL_INSTALL) process.exit(1)
-    fs.mkdirSync('node_modules/expo-battery')
+    fs.mkdirSync('node_modules/expo-battery', { recursive: true })
+    fs.writeFileSync('node_modules/expo-battery/index.js', '')
     fs.writeFileSync('node_modules/expo-battery/package.json', '{}')
     const app = JSON.parse(fs.readFileSync('package.json', 'utf8'))
     app.dependencies = { 'expo-battery': '*' }
@@ -90,4 +91,15 @@ test('a drive without hard links can still install a binding', (t) => {
   const result = add()
   assert.equal(result.status, 0, result.stderr)
   assert.match(readFileSync(file, 'utf8'), /^namespace power/)
+})
+
+test('a broken reinstall restores the existing binding and a manifest alone is insufficient', (t) => {
+  const { add, file } = app(t)
+  assert.equal(add().status, 0)
+  const expected = readFileSync(file, 'utf8')
+  rmSync(join(file, '../../node_modules/expo-battery/index.js'))
+  const cli = join(file, '../../node_modules/expo/bin/cli')
+  writeFileSync(cli, "require('node:fs').unlinkSync('screens/battery.blood'); process.exit(1)")
+  assert.equal(add().status, 1)
+  assert.equal(readFileSync(file, 'utf8'), expected)
 })

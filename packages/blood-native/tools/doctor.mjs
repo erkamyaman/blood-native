@@ -21,12 +21,13 @@ const firstLine = (command, args) => {
 const nativePackages = ['expo-camera', 'expo-video', 'react-native-webview']
 
 const hasPackageManifest = (fromDependency, name, manifest) => {
-  const expected = new Set([name])
+  const expected = new Set()
   for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
     const spec = manifest[field]?.[name]
     const alias = typeof spec === 'string' && /^npm:((?:@[^/]+\/)?[^@/]+)(?:@.*)?$/.exec(spec)
     if (alias) expected.add(alias[1])
   }
+  if (!expected.size) expected.add(name)
   const direct = attempt(() => fromDependency.resolve(`${name}/package.json`)).value
   const paths = (fromDependency.resolve.paths(name) ?? [])
     .filter(path => basename(path) === 'node_modules')

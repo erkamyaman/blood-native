@@ -42,6 +42,7 @@ test('generated calls and subscriptions run on the Blood test host', (t) => {
   mkdirSync(join(root, 'node_modules/expo-battery'), { recursive: true })
   writeFileSync(join(root, 'node_modules/expo-battery/package.json'), '{}')
   writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { 'expo-battery': '*' } }))
+  writeFileSync(join(root, 'node_modules/expo-battery/index.js'), '')
   const added = spawnSync(process.execPath, [command, 'add', 'battery'], { cwd: root, encoding: 'utf8' })
   assert.equal(added.status, 0, added.stderr)
   assert.ok(readFileSync(join(src, 'battery.blood'), 'utf8').startsWith(cli.stdout))
