@@ -3,29 +3,43 @@ namespace app
 pub const CAMERA: i64 = 14
 
 @derive(Copy, Eq, std.Json)
-pub enum Lens { Check, Recheck, Back, Front, Denied, Unavailable, Paused }
+pub enum Lens { Check, Recheck, Back, Front, Denied, Blocked, Unavailable, Missing, Paused }
 
 @derive(std.Json)
-priv struct Permission { granted: bool }
+priv struct Permission {
+    granted: bool
+    canAskAgain: Option<bool> = .None
+}
+
+priv fn lens_after(r: native.Reply) -> Lens {
+    if r.status == 404 { return .Missing }
+    if !r.ok { return .Unavailable }
+    let permission = std.json.decode<Permission>(r.body) catch { _ => return .Unavailable }
+    if permission.granted { return .Back }
+    if permission.canAskAgain is .Some(true) { .Denied } else { .Blocked }
+}
 
 pub fn camera(s: State, mut v: native.View<Msg>, look: Look) {
     v.col("page", native.Style { flex: 1.0, align: .Stretch, justify: .Center, gap: 12.0, padding_bottom: v.env.bottom + 10.0 }) { v =>
         match s.camera {
             .Check | .Recheck => {
                 let method = if s.camera is .Check { "requestCameraPermissionsAsync" } else { "getCameraPermissionsAsync" }
-                v.call("camera", "ExpoCamera", method, "[]") { move r =>
-                    if !r.ok { return .LensState(.Unavailable) }
-                    let permission = std.json.decode<Permission>(r.body) catch { _ => return .LensState(.Unavailable) }
-                    .LensState(if permission.granted { .Back } else { .Denied })
-                }
+                v.call("camera", "ExpoCamera", method, "[]") { move r => .LensState(lens_after(r)) }
             }
             .Paused => {}
-            .Denied | .Unavailable => {
-                let note = if s.camera is .Denied { "Allow camera access in Settings, then return here." } else { "Camera unavailable. Check camera access or try again on a phone." }
+            .Denied | .Blocked | .Unavailable | .Missing => {
+                let note = match s.camera {
+                    .Denied => "The camera needs your permission."
+                    .Blocked => "Allow camera access in Settings, then return here."
+                    .Missing => "This app was built without expo-camera. Add it and build the app again."
+                    _ => "Camera unavailable. Check camera access or try again on a phone."
+                }
                 v.text("note", note, native.Style { color: look.ink, text_align: .Center, font_size: 18.0, padding_x: 28.0 })
-                action(mut v, look, "settings", "Open Settings", .CameraSettings, look.button())
-                if s.camera is .Unavailable {
-                    action(mut v, look, "retry", "Retry camera", .LensState(.Check), look.button())
+                if s.camera is .Blocked | .Unavailable {
+                    action(mut v, look, "settings", "Open Settings", .CameraSettings, look.button())
+                }
+                if s.camera is .Denied | .Unavailable {
+                    action(mut v, look, "retry", if s.camera is .Denied { "Allow camera" } else { "Retry camera" }, .LensState(.Check), look.button())
                 }
             }
             .Back | .Front => {
@@ -33,7 +47,7 @@ pub fn camera(s: State, mut v: native.View<Msg>, look: Look) {
                 let facing = if front { "front" } else { "back" }
                 v.native("preview", "ExpoCamera", "{\"facing\":\"$facing\",\"mode\":\"picture\",\"mute\":true,\"active\":true}", native.Style { flex: 1.0 }) { v =>
                     v.on_event("onMountError") { move _ => .LensState(.Unavailable) }
-                    v.on_event("onMissing") { move _ => .LensState(.Unavailable) }
+                    v.on_event("onMissing") { move _ => .LensState(.Missing) }
                 }
                 action(mut v, look, "flip", "Flip camera", .LensState(if front { .Back } else { .Front }), look.button())
             }
