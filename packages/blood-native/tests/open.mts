@@ -1,6 +1,6 @@
 import './hooks.mts'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildScript, errorModule } from '../tools/compile.mjs'
 import { openProject, repository, syncProject } from '../tools/project.mjs'
@@ -75,7 +75,7 @@ function load(source: string) {
 
 export async function openExample(name: string, { os = 'ios' } = {}) {
   fake.os = os
-  const project = openProject(join(repository, name))
+  const project = openProject(resolve(repository, name))
   const { hash } = syncProject(project)
   await buildScript(project, { hash })
   const source = readFileSync(join(project.work, 'app.js'), 'utf8')
