@@ -13,10 +13,11 @@ interface Fake {
   opened: string[]
   alerts: any[][]
   views: string[]
+  announced: string[]
 }
 
 const listeners: Fake['listeners'] = { change: [], appearance: [], keyboard: {}, back: [], state: [], url: [] }
-export const fake: Fake = { os: 'ios', dark: false, width: 393, height: 852, state: 'active', link: null, listeners, runnables: {}, opened: [], alerts: [], views: [] }
+export const fake: Fake = { os: 'ios', dark: false, width: 393, height: 852, state: 'active', link: null, listeners, runnables: {}, opened: [], alerts: [], views: [], announced: [] }
 const subscribe = (list: Listener[], listener: Listener) => {
   list.push(listener)
   return { remove: () => void list.splice(list.indexOf(listener), 1) }
@@ -42,6 +43,7 @@ export const Keyboard = { addListener: (name: string, listener: Listener) => sub
 export const AccessibilityInfo = {
   addEventListener: () => ({ remove() {} }),
   isReduceMotionEnabled: async () => false,
+  announceForAccessibility: (words: string) => void fake.announced.push(words),
 }
 export const BackHandler = { addEventListener: (_: string, listener: Listener) => subscribe(listeners.back, listener) }
 export const AppRegistry = { registerRunnable: (name: string, run: Listener) => void (fake.runnables[name] = run) }

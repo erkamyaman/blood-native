@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from 'expo'
-import { Alert, Appearance, AppState, Linking, Platform, Share, StatusBar, Vibration } from 'react-native'
+import { AccessibilityInfo, Alert, Appearance, AppState, Linking, Platform, Share, StatusBar, Vibration } from 'react-native'
 import { Modules, text, type Method, type Module } from './modules'
 
 const STORE = 'blood-native.json'
@@ -132,6 +132,11 @@ const builtIn: Record<string, Record<string, Method>> = {
   console: {
     log([line]) {
       console.log(line)
+    },
+  },
+  accessibility: {
+    announce([words]) {
+      AccessibilityInfo.announceForAccessibility(words)
     },
   },
   statusbar: {

@@ -455,6 +455,7 @@ cmds.open_url("https://example.com")
 cmds.share("Some text or a link")
 cmds.after(300.0, .Hide)
 cmds.log("${s.people.len()} people")
+cmds.announce("Ada was removed")
 cmds.ask("Remove this person?", "You can't undo this.", [
     native.Choice<Msg> { label: "Keep", msg: .Keep, cancel: true }
     native.Choice<Msg> { label: "Remove", msg: .Remove, danger: true }
@@ -466,6 +467,8 @@ cmds.ask("Remove this person?", "You can't undo this.", [
 Without choices, `cmds.ask` shows an "OK" that sends no message. Android has room for three choices and leaves out the rest.
 
 `cmds.log` prints in the terminal where `npx expo start` runs, and in the browser's console.
+
+`cmds.announce` is said by a screen reader and shown nowhere. Use it for a change that people otherwise only see, like a row that is gone.
 
 `v.clock()` is the time on the phone, in its own time zone, with `year`, `month`, `day`, `hour`, `minute`, `second` and `weekday`. It is read when the screen is drawn, so use `v.every` for a clock that runs. `v.clock_at(ms)` does the same for a time you saved. In `on` there are `cmds.clock()`, and `cmds.time()` for the milliseconds to save.
 

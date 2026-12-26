@@ -123,3 +123,13 @@ test('a module of the app named like one of ours does not silence it', (t) => {
   assert.deepEqual(answers, [[true, 200, 'background']])
   stop!()
 })
+
+test('a screen reader is told every text, also the same one again', (t) => {
+  t.after(() => { fake.announced = [] })
+  const services = new Services()
+  const words = 'Ada "the Countess" was removed'
+  const answer = () => assert.fail('nobody waits for an answer')
+  services.call('accessibility', 'announce', JSON.stringify([words]), answer)
+  services.call('accessibility', 'announce', JSON.stringify([words]), answer)
+  assert.deepEqual(fake.announced, [words, words])
+})
