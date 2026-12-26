@@ -1,4 +1,4 @@
-import type { StepSample } from '../src/profile'
+import { stepTimes, type StepSample, type StepTimes } from '../src/profile'
 
 export function timeline(samples: StepSample[], selected?: number) {
   const current = samples.find(sample => sample.step === selected) ?? samples.at(-1)
@@ -10,6 +10,12 @@ export function timeline(samples: StepSample[], selected?: number) {
     total: (s.engineMs + s.hostMs).toFixed(2),
   }))
   return { current, rows: rows.reverse() }
+}
+
+export function stepTimesLabel(times: StepTimes | null): string {
+  if (!times) return 'Step times (ms) · no samples'
+  const count = `${times.samples} ${times.samples === 1 ? 'sample' : 'samples'}`
+  return `Step times (ms) · ${count} — Engine median ${times.engine.median.toFixed(2)}, p95 ${times.engine.p95.toFixed(2)} · Host median ${times.host.median.toFixed(2)}, p95 ${times.host.p95.toFixed(2)}`
 }
 
 export function inspect(history: () => StepSample[], profile: (limit?: number) => void, generation: () => number) {
@@ -25,6 +31,7 @@ body:has(#bn-inspect) { grid-template-columns: 393px minmax(365px, 485px); justi
 #bn-inspect button { font:inherit; cursor:pointer; border:1px solid var(--rule); border-radius:7px; padding:6px 10px; color:inherit; background:transparent; }
 #bn-inspect button:hover, #bn-inspect button[aria-pressed=true] { background: light-dark(#f4eff2,#3c3036); }
 #bn-inspect .legend { margin:24px 0 12px; font-weight:600; }
+#bn-inspect .times { margin:0 0 12px; color:var(--dim); font-size:13px; }
 #bn-inspect .legend span::before { content:''; display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:50%; background:var(--engine); }
 #bn-inspect .legend span + span::before { background:var(--host); }
 #bn-inspect small { color:var(--dim); margin-left:auto; font-size:13px; }
@@ -51,6 +58,7 @@ body:has(#bn-inspect) { grid-template-columns: 393px minmax(365px, 485px); justi
 </style>
 <header><h2>Render timeline</h2><button type="button">Pause</button><button type="button">Clear</button></header>
 <div class="legend"><span>Engine</span><span>Host</span><small></small></div>
+<div class="times"></div>
 <div class="rows"></div>
 <h3></h3><p></p><footer></footer>`
   const jump = document.createElement('a')
@@ -78,6 +86,7 @@ body:has(#bn-inspect) { grid-template-columns: 393px minmax(365px, 485px); justi
     last = samples.at(-1)
     const { current, rows } = timeline(samples, selected)
     panel.querySelector('small')!.textContent = countLabel(rows.length, 'step')
+    panel.querySelector<HTMLElement>('.times')!.textContent = stepTimesLabel(stepTimes(samples))
     const offset = list.scrollTop
     while (list.childElementCount > rows.length) list.lastElementChild!.remove()
     for (const [index, row] of rows.entries()) {
