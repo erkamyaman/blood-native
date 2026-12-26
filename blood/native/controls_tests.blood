@@ -741,6 +741,20 @@ test "an app hears if a picture loaded or failed" {
     }
 }
 
+priv fn draw_failing(_: Photo, mut v: View<PhotoMsg>) {
+    v.image("photo", "https://example.com/photo.jpg", .Cover, Style {})
+    v.on_failed(.NoPhoto)
+}
+
+test "an app can listen only for a picture that failed" {
+    let t = Test.open_in<Photo, PhotoMsg>(Photo {}, Env { platform: .Android }, draw_failing, on_photo)
+    assert t.prop("photo", "shouldNotifyLoadEvents") == "true"
+    t.picture_loaded("photo")
+    assert !t.app.state.failed
+    t.picture_failed("photo")
+    assert t.app.state.failed
+}
+
 test "a picture that nobody listens to sends nothing" {
     for platform in [Platform.Ios, Platform.Android, Platform.Web] {
         let t = Test.open_in<Photo, PhotoMsg>(Photo {}, Env { platform }, draw_photo, on_photo)
