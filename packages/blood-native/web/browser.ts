@@ -4,6 +4,7 @@ import type { Writer } from '../src/wire'
 import { BOX } from './dom'
 
 const SCALES = [2, 3, 4]
+const ANNOUNCED_MS = 10_000
 
 let question = 0
 
@@ -24,6 +25,12 @@ const builtIn: Record<string, Method> = {
   },
   'console.log'([line]) {
     console.log(line)
+  },
+  'accessibility.announce'([words]) {
+    const line = document.createElement('p')
+    line.textContent = words
+    document.getElementById('announced')!.append(line)
+    setTimeout(() => line.remove(), ANNOUNCED_MS)
   },
   'statusbar.style'([style]) {
     document.getElementById('phone')!.dataset.bar = style

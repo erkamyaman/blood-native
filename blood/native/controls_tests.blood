@@ -527,3 +527,21 @@ test "fields and switches have independent accessibility labels on both phones" 
         assert t.prop("news", "accessibilityLabel") == ""
     }
 }
+
+priv fn draw_people(_: Form, mut v: View<FormMsg>) { v.button("remove", "Remove", .Save, Style {}) }
+
+priv fn on_people(mut _: Form, move _: FormMsg, mut cmds: Cmds<FormMsg>) { cmds.announce("Ada \"the Countess\" was removed") }
+
+test "a screen reader is told each time, also the same text again" {
+    let t = Test.open<Form, FormMsg>(Form {}, draw_people, on_people)
+    t.tap("remove")
+    t.tap("remove")
+    let told: u32 = 0
+    for c in t.screen.calls {
+        if c.module == "accessibility" && c.method == "announce" {
+            told += 1
+            assert c.args == "[\"Ada \\\"the Countess\\\" was removed\"]"
+        }
+    }
+    assert told == 2
+}

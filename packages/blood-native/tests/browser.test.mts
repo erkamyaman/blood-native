@@ -91,6 +91,27 @@ test('a module that is not here answers once', (t) => {
   assert.deepEqual(answers, [[false, 404, 'ExpoBattery.level is not in the browser preview']])
 })
 
+test('each announcement is a new line for a screen reader, and leaves later', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { browser } = open(t)
+  const lines: { textContent: string; remove(): void }[] = []
+  const region = { append: (line: (typeof lines)[number]) => void lines.push(line) }
+  Object.assign(document, {
+    createElement: () => {
+      const line = { textContent: '', remove: () => void lines.splice(lines.indexOf(line), 1) }
+      return line
+    },
+    getElementById: (id: string) => (id === 'announced' ? region : null),
+  })
+  const words = 'Ada "the Countess" was removed'
+  const announce = () => browser.call('accessibility', 'announce', JSON.stringify([words]), () => assert.fail('nobody waits for an answer'))
+  announce()
+  announce()
+  assert.deepEqual(lines.map((line) => line.textContent), [words, words])
+  t.mock.timers.tick(10_000)
+  assert.deepEqual(lines, [])
+})
+
 test('the page runs index.js, so that modules of the app are there before it starts', async () => {
   const root = mkdtempSync(join(tmpdir(), 'blood-native-'))
   cpSync(join(repository, 'template'), root, { recursive: true, filter: (path) => !/\.blood(-native)?$/.test(path) || /src[/\\].*\.blood$/.test(path) })
@@ -101,5 +122,6 @@ test('the page runs index.js, so that modules of the app are there before it sta
   await exportWeb(openProject(root), out)
   assert.equal(readFileSync(join(out, 'index.js'), 'utf8'), `import { services } from './runtime.js'\nimport './runtime.js'\n\nservices.add('dice', { roll: () => 4 })\n`)
   assert.match(readFileSync(join(out, 'index.html'), 'utf8'), /src="index\.js"><\/script>\n<script type="module" src="runtime\.js">/)
+  assert.match(readFileSync(join(out, 'index.html'), 'utf8'), /<div id="announced" aria-live="polite"><\/div>/)
   assert.match(readFileSync(join(out, 'runtime.js'), 'utf8'), /export \{\s*services\s*\}/)
 })
