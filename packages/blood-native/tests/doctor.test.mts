@@ -265,8 +265,102 @@ test('doctor resolves workspace-hoisted native packages from the app directory',
 
 test('doctor skips native packages when the app did not declare any', () => {
   const app = folder()
+  appManifest(app, { 'expo-camera': '1.0.0' })
+  assert.equal(doctorFor(app).ready, false)
   appManifest(app, {})
   const { ready, text } = doctorFor(app)
   assert.equal(ready, true)
   assert.doesNotMatch(text, /expo-camera|expo-video|react-native-webview/)
+})
+
+test('doctor does not mistake an app self-reference for an installed dependency', () => {
+  const workspace = folder()
+  const app = join(workspace, 'apps', 'camera')
+  mkdirSync(app, { recursive: true })
+  writeFileSync(join(app, 'package.json'), JSON.stringify({
+    name: 'expo-camera', exports: './index.js', dependencies: { 'expo-camera': '1.0.0' },
+  }))
+  writeFileSync(join(app, 'index.js'), 'throw new Error("Doctor must not execute app code")')
+  const missing = doctorFor(app)
+  assert.equal(missing.ready, false)
+  assert.match(missing.text, /^missing\s+expo-camera\s+.*npx expo install expo-camera/m)
+  installed(workspace, 'expo-camera')
+  const present = doctorFor(app)
+  assert.equal(present.ready, true)
+  assert.match(present.text, /^ok\s+expo-camera\s+JavaScript package found/m)
+  assert.equal(existsSync(join(app, 'node_modules')), false)
+})
+
+test('doctor distinguishes a manifest-only install from a resolved JavaScript entry', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': '1.0.0' })
+  const path = join(app, 'node_modules', 'expo-camera')
+  mkdirSync(path, { recursive: true })
+  writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'expo-camera', main: 'index.js' }))
+  const incomplete = doctorFor(app)
+  assert.equal(incomplete.ready, true)
+  assert.match(incomplete.text, /^note\s+expo-camera\s+.*manifest found.*entry not resolved.*npx expo install expo-camera/m)
+  assert.doesNotMatch(incomplete.text, /^ok\s+expo-camera/m)
+  writeFileSync(join(path, 'index.js'), 'throw new Error("Doctor must not execute package code")')
+  const present = doctorFor(app)
+  assert.equal(present.ready, true)
+  assert.match(present.text, /^ok\s+expo-camera\s+JavaScript package found/m)
+})
+
+test('doctor does not call manifest-resolved import-only and native-only packages missing', () => {
+  const app = folder()
+  appManifest(app, { 'expo-video': '1.0.0', 'react-native-webview': '1.0.0' })
+  for (const [name, manifest, entry] of [
+    ['expo-video', { type: 'module', exports: { '.': { import: './entry.js' }, './package.json': './package.json' } }, 'entry.js'],
+    ['react-native-webview', { 'react-native': 'entry.native.js' }, 'entry.native.js'],
+  ] as const) {
+    const path = join(app, 'node_modules', name)
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'package.json'), JSON.stringify({ name, ...manifest }))
+    writeFileSync(join(path, entry), 'throw new Error("Doctor must not execute package code")')
+  }
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  for (const name of ['expo-video', 'react-native-webview']) {
+    assert.match(text, new RegExp(`^note\\s+${name}\\s+.*manifest found.*entry not resolved`, 'm'))
+    assert.doesNotMatch(text, new RegExp(`^missing\\s+${name}`, 'm'))
+  }
+})
+
+test('doctor finds hoisted packages whose exports hide their manifest from Node', () => {
+  const workspace = folder()
+  const app = join(workspace, 'apps', 'tour')
+  appManifest(app, { 'expo-video': '1.0.0', 'react-native-webview': '1.0.0' })
+  for (const [name, condition] of [['expo-video', 'import'], ['react-native-webview', 'react-native']]) {
+    const path = join(workspace, 'node_modules', name)
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'package.json'), JSON.stringify({
+      name, type: 'module', exports: { '.': { [condition]: './entry.js' } },
+    }))
+    writeFileSync(join(path, 'entry.js'), 'throw new Error("Doctor must not execute package code")')
+  }
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, true)
+  for (const name of ['expo-video', 'react-native-webview']) {
+    assert.match(text, new RegExp(`^note\\s+${name}\\s+.*manifest found.*entry not resolved`, 'm'))
+  }
+  assert.equal(existsSync(join(app, 'node_modules')), false)
+})
+
+test('doctor does not treat unrelated or unreadable manifests as installed packages', () => {
+  const app = folder()
+  appManifest(app, { 'expo-camera': '1.0.0', 'expo-video': '1.0.0', 'react-native-webview': '1.0.0' })
+  for (const [name, manifest] of [
+    ['expo-camera', JSON.stringify({ name: 'not-expo-camera', exports: { '.': { import: './entry.js' } } })],
+    ['expo-video', '{ malformed json'],
+  ]) {
+    const path = join(app, 'node_modules', name)
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'package.json'), manifest)
+  }
+  const { ready, text } = doctorFor(app)
+  assert.equal(ready, false)
+  for (const name of ['expo-camera', 'expo-video', 'react-native-webview']) {
+    assert.match(text, new RegExp(`^missing\\s+${name}\\s+.*npx expo install ${name}`, 'm'))
+  }
 })

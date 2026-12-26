@@ -20,6 +20,15 @@ const firstLine = (command, args) => {
 
 const nativePackages = ['expo-camera', 'expo-video', 'react-native-webview']
 
+const hasPackageManifest = (fromDependency, name) => {
+  const direct = attempt(() => fromDependency.resolve(`${name}/package.json`)).value
+  const paths = (fromDependency.resolve.paths(name) ?? [])
+    .filter(path => basename(path) === 'node_modules')
+    .map(path => join(path, name, 'package.json'))
+  return [direct, ...paths].some(path => path && basename(path) === 'package.json' &&
+    attempt(() => JSON.parse(readFileSync(path, 'utf8'))).value?.name === name)
+}
+
 export function examine(say, app = process.cwd()) {
   let ready = true
   const good = (name, detail) => say(`${paint('green', 'ok')}       ${name.padEnd(22)} ${detail}`)
@@ -56,10 +65,13 @@ export function examine(say, app = process.cwd()) {
     say('\nNative packages declared by the app')
     const fromApp = createRequire(manifestPath)
     for (const name of declared) {
-      const found = !attempt(() => fromApp.resolve(name)).error ||
-        !attempt(() => fromApp.resolve(`${name}/package.json`)).error
-      if (found) good(name, 'JavaScript package found; check the native build on a phone')
-      else bad(name, `declared but not installed; run \`npx expo install ${name}\``)
+      const fromDependency = manifest.value.name === name
+        ? createRequire(join(resolve(app), 'node_modules', '.blood-native-doctor.cjs'))
+        : fromApp
+      if (!attempt(() => fromDependency.resolve(name)).error) good(name, 'JavaScript package found; check the native build on a phone')
+      else if (hasPackageManifest(fromDependency, name)) {
+        note(name, `package manifest found, Node entry not resolved; if incomplete, run \`npx expo install ${name}\`; check the native build on a phone`)
+      } else bad(name, `declared but not installed; run \`npx expo install ${name}\``)
     }
   }
 
