@@ -725,7 +725,7 @@ test "a screen reader is told each time, also the same text again" {
     t.tap("remove")
     let told: u32 = 0
     for c in t.screen.calls {
-        if c.module == "accessibility" && c.method == "announce" {
+        if c.module == "blood-native:screen-reader" && c.method == "announce" {
             told += 1
             assert c.args == "[\"Ada \\\"the Countess\\\" was removed\"]"
         }

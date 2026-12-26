@@ -106,7 +106,7 @@ test('each announcement is a new line for a screen reader, and leaves later', (t
     getElementById: (id: string) => (!modal && id === 'announced' ? region : null),
   })
   const words = 'Ada "the Countess" was removed'
-  const announce = () => browser.call('accessibility', 'announce', JSON.stringify([words]), () => assert.fail('nobody waits for an answer'))
+  const announce = () => browser.call('blood-native:screen-reader', 'announce', JSON.stringify([words]), () => assert.fail('nobody waits for an answer'))
   announce()
   t.mock.timers.tick(500)
   modal = true

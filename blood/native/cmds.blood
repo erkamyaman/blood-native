@@ -116,7 +116,7 @@ pub fn Cmds.log<Msg>(mut c: Cmds<Msg>, text: str) {
 
 pub fn Cmds.announce<Msg>(mut c: Cmds<Msg>, text: str) {
     let args = quoted(text)
-    c.call("accessibility", "announce", "[$args]")
+    c.call("blood-native:screen-reader", "announce", "[$args]")
 }
 
 pub fn Cmds.save<Msg>(mut c: Cmds<Msg>, name: str, value: str) {

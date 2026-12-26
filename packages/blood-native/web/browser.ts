@@ -31,7 +31,7 @@ const builtIn: Record<string, Method> = {
   'console.log'([line]) {
     console.log(line)
   },
-  'accessibility.announce'([words]) {
+  'blood-native:screen-reader.announce'([words]) {
     const line = document.createElement('p')
     line.textContent = words
     const region = Array.from(document.querySelectorAll('dialog[open] .bn-live')).pop() ?? document.getElementById('announced')!

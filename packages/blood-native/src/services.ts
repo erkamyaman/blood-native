@@ -153,7 +153,7 @@ const builtIn: Record<string, Record<string, Method>> = {
       console.log(line)
     },
   },
-  accessibility: {
+  'blood-native:screen-reader': {
     announce([words]) {
       AccessibilityInfo.announceForAccessibility(words)
     },
