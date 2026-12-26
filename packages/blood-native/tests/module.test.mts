@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -99,13 +99,57 @@ test('module --check detects stale and missing output without writing', (t) => {
   const stale = run('--check', output)
   assert.equal(stale.status, 1, stale.stderr)
   assert.match(stale.stderr, /stale/)
-  assert.match(stale.stderr, /blood-native module .* > .*battery bindings\.blood/)
+  assert.match(stale.stderr, /blood-native module -- .* > .*battery bindings\.blood/)
   assert.equal(readFileSync(output, 'utf8'), generated.stdout)
 
   rmSync(output)
   const missing = run('--check', output)
   assert.equal(missing.status, 1, missing.stderr)
   assert.match(missing.stderr, /missing/)
-  assert.match(missing.stderr, /blood-native module .* > .*battery bindings\.blood/)
+  assert.match(missing.stderr, /blood-native module -- .* > .*battery bindings\.blood/)
+  const missingParent = run('--check', join(root, 'bindings', 'battery.blood'))
+  assert.equal(missingParent.status, 1, missingParent.stderr)
+  assert.match(missingParent.stderr, /Create any missing parent directories first/)
   assert.throws(() => readFileSync(output, 'utf8'), { code: 'ENOENT' })
+
+  const empty = run('--check=')
+  assert.equal(empty.status, 1)
+  assert.match(empty.stderr, /non-empty output path/)
+  assert.doesNotMatch(empty.stderr, /Regenerate/)
+
+  const original = readFileSync(contract, 'utf8')
+  linkSync(contract, output)
+  for (const alias of [contract, output]) {
+    const same = run('--check', alias)
+    assert.equal(same.status, 1)
+    assert.match(same.stderr, /separate from the contract/)
+    assert.doesNotMatch(same.stderr, /Regenerate/)
+    assert.equal(readFileSync(contract, 'utf8'), original)
+  }
+
+  copyFileSync(contract, join(root, '-battery.json'))
+  const dash = spawnSync(process.execPath, [command, 'module', '-battery.json'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  assert.equal(dash.status, 0, dash.stderr)
+  assert.equal(dash.stdout, run().stdout)
+  const dashCheck = spawnSync(process.execPath, [command, 'module', '--check', 'generated.blood', '--', '-battery.json'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  assert.equal(dashCheck.status, 1, dashCheck.stderr)
+  assert.match(dashCheck.stderr, /blood-native module -- '-battery\.json' > 'generated\.blood'/)
+
+  if (process.platform !== 'win32') {
+    const pipe = join(root, 'pipe')
+    assert.equal(spawnSync('mkfifo', [pipe]).status, 0)
+    const blocked = spawnSync(process.execPath, [command, 'module', contract, '--check', pipe], {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 3000,
+    })
+    assert.equal(blocked.status, 1, blocked.stderr)
+    assert.match(blocked.stderr, /not a regular file/)
+  }
 })
