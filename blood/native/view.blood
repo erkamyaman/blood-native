@@ -7,6 +7,7 @@ pub const N_REFRESH: u32 = 8
 pub const N_SCREEN: u32 = 16
 pub const N_LAYOUT: u32 = 32
 pub const N_TABS: u32 = 64
+pub const N_PICTURE: u32 = 128
 
 pub const P_NONE: u32 = 0
 pub const P_TEXT: u32 = 1

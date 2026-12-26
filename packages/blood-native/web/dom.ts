@@ -285,6 +285,8 @@ export class DomFabric {
         const image = make('img', 'image') as HTMLImageElement
         image.alt = ''
         image.draggable = false
+        image.onload = () => this.send(family.handle, 'topLoad', {})
+        image.onerror = () => this.send(family.handle, 'topError', {})
         return image
       }
       case 'ActivityIndicatorView':

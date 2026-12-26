@@ -71,3 +71,16 @@ test('icon URIs stay inside the CSS string', (t) => {
   dom.completeRoot(1, [dom.createNode(2, 'Image', 1, { source, tintColor: 0xffc4122f }, {})])
   assert.equal(root.children[0].style.maskImage, 'image-set(url("assets/a\\"b\\\\c\\a d.png") 1x)')
 })
+
+test('a picture says if it loaded or failed', (t) => {
+  const { root, dom } = page(t)
+  const handle = {}
+  dom.completeRoot(1, [dom.createNode(2, 'Image', 1, { source: [{ uri: 'photo.jpg' }] }, handle)])
+  const sent: unknown[][] = []
+  dom.registerEventHandler((handle, type) => sent.push([handle, type]))
+  sent.length = 0
+  const image = root.children[0] as unknown as { onload(): void; onerror(): void }
+  image.onload()
+  image.onerror()
+  assert.deepEqual(sent, [[handle, 'topLoad'], [handle, 'topError']])
+})

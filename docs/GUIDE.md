@@ -55,6 +55,7 @@ pub enum Msg {
     Link(str)
     Leave
     Return
+    NoPhoto
 }
 
 const BLOOD: native.Color = native.rgb(0xC4122F)
@@ -305,6 +306,19 @@ v.image("map", "asset:map.png", .Contain, native.Style { height: 120.0 })
 ```
 
 `asset:map.png` is the file `assets/map.png`. Add `map@2x.png` and `map@3x.png` next to it for sharper screens. When using `npm run web`, adding or changing a picture in `assets/` updates the preview without compiling the app or restarting its state.
+
+If a picture can't be loaded, `v.on_failed` sends a message, so the app can show something else:
+
+```blood
+if s.failed {
+    v.text("no-photo", "No photo", native.Style {})
+} else {
+    v.image("portrait", "https://example.com/ada.jpg", .Cover, native.Style { aspect: 1.0 })
+    v.on_failed(.NoPhoto)
+}
+```
+
+`v.on_loaded` sends one when the picture is there. Both belong to the picture right above them. The browser preview doesn't send them for `v.icon`.
 
 `v.icon` shows a picture in one color: everything in it that isn't transparent gets that color. One file is then enough for an icon that is grey, red when it is chosen and white in dark mode. The picture fits like `.Contain`. In the browser, remote icons need a server that allows cross-origin requests because the browser uses the image as a CSS mask. Use a bundled asset if you cannot configure the server.
 
@@ -766,6 +780,7 @@ test "adding a person" {
 | `type_text`, `submit`, `flip`, `focus`, `blur` | Use a field or a switch |
 | `back`, `swipe_back`, `pull`, `scroll_to` | Move around |
 | `open_tab` | Tap a tab in the bar, such as `"tabs/news"` |
+| `picture_loaded`, `picture_failed` | Let the picture at a path load, or fail |
 | `row_height(path, height)` | Say how tall a row of a feed is, as the phone's layout would |
 | `wait(ms)`, `settle()`, `frame()` | Let timers and springs run, or one frame of them |
 | `reply(module, status, body)` | Answer a call, a request or a question (`"http"`, `"storage"`, `"alert"`) |
