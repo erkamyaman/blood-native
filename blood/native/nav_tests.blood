@@ -309,3 +309,14 @@ test "a full Android sheet and an iOS half sheet do not receive selectDetent" {
     assert ios.screen.commands.len() == 0
     assert ios.app.state.name == "Ada"
 }
+
+test "a keyboard reopen before the next render cancels the pending sheet collapse" {
+    let t = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: true, scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.app.sheet_keyboard(300.0, 0.0)
+    assert t.app.sheets[0].restore
+    t.app.sheet_keyboard(0.0, 300.0)
+    assert !t.app.sheets[0].restore
+    assert t.app.sheets[0].before_keyboard == 1
+}
