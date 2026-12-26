@@ -28,3 +28,32 @@ export class StepHistory {
     return steps.map((sample) => ({ ...sample, counts: { ...sample.counts } }))
   }
 }
+
+export interface StepTiming {
+  median: number
+  p95: number
+}
+
+export interface StepTimes {
+  samples: number
+  engine: StepTiming
+  host: StepTiming
+}
+
+function timing(values: number[]): StepTiming {
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = sorted.length >> 1
+  return {
+    median: sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2,
+    p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
+  }
+}
+
+export function stepTimes(samples: StepSample[]): StepTimes | null {
+  if (!samples.length) return null
+  return {
+    samples: samples.length,
+    engine: timing(samples.map(sample => sample.engineMs)),
+    host: timing(samples.map(sample => sample.hostMs)),
+  }
+}
