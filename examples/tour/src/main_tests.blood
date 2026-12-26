@@ -319,3 +319,51 @@ test "camera requires consent, flips and releases on back" {
         assert t.has("$path/settings")
     }
 }
+
+test "the sheet shrinks again after the Android keyboard hides, keeps the name, and leaves an expanded sheet or iOS alone" {
+    let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform: .Android }, draw, on)
+    t.reply("fonts", 200, "")
+    t.tap("nav/home/cover/start")
+    t.tap("nav/home/page/2")
+    t.tap("nav/page/page/open")
+    t.focus("nav/sheet/page/name")
+    t.keyboard(300.0)
+    t.sheet_detent("nav/sheet", 1, true)
+    t.type_text("nav/sheet/page/name", "Ada")
+    t.blur("nav/sheet/page/name")
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 1
+    assert t.screen.commands[0].ends_with("selectDetent [0]")
+    assert t.text("nav/sheet/page/title") == "Hello, Ada"
+
+    t.swipe_back("nav/sheet")
+    t.tap("nav/page/page/open")
+    t.focus("nav/sheet/page/name")
+    t.sheet_detent("nav/sheet", 1, true)
+    t.keyboard(300.0)
+    t.type_text("nav/sheet/page/name", "Ada Lovelace")
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 2
+    assert t.screen.commands[1].ends_with("selectDetent [0]")
+    assert t.text("nav/sheet/page/title") == "Hello, Ada Lovelace"
+
+    t.sheet_detent("nav/sheet", 0, true)
+    t.sheet_detent("nav/sheet", 1, true)
+    t.focus("nav/sheet/page/name")
+    t.keyboard(300.0)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 2
+
+    let ios = native.Test.open_in<State, Msg>(State {}, native.Env { platform: .Ios }, draw, on)
+    ios.reply("fonts", 200, "")
+    ios.tap("nav/home/cover/start")
+    ios.tap("nav/home/page/2")
+    ios.tap("nav/page/page/open")
+    ios.focus("nav/sheet/page/name")
+    ios.keyboard(300.0)
+    ios.type_text("nav/sheet/page/name", "Ada")
+    ios.blur("nav/sheet/page/name")
+    ios.keyboard(0.0)
+    assert ios.screen.commands.len() == 0
+    assert ios.text("nav/sheet/page/title") == "Hello, Ada"
+}

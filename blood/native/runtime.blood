@@ -87,6 +87,9 @@ pub struct Runtime<S, Msg> {
     rounds: u32 = 0
     framing: bool = false
     started: bool = false
+    detent_event: u32 = NONE
+    select_detent: u32 = NONE
+    sheets: Vec<Sheet> = []
 }
 
 pub struct Native {
@@ -137,7 +140,9 @@ pub fn Runtime.step<S: std.Storable, Msg: std.Clone + std.Storable>(
             r.env = Env.read(mut src, input)
             r.start()
         } else if kind == EV_ENV {
+            let prev = r.env.keyboard
             r.env = Env.read(mut src, input)
+            if r.env.platform is .Android { r.sheet_keyboard(prev, r.env.keyboard) }
             r.bar = .None
             r.again = true
             r.dirty = true
@@ -238,7 +243,14 @@ priv fn Runtime.listen_new<S: std.Storable, Msg: std.Clone + std.Storable>(mut r
         r.listen(E_DISMISSED, "dismissCount")
         r.listen(E_HEADER_BACK_BUTTON_CLICKED, "")
         r.listen(E_NATIVE_DISMISS_CANCELLED, "dismissCount")
-        if r.env.platform is .Ios { r.listen(E_HEADER_HEIGHT_CHANGE, "headerHeight") }
+        if r.env.platform is .Ios {
+            r.listen(E_HEADER_HEIGHT_CHANGE, "headerHeight")
+        } else if r.env.platform is .Android {
+            r.detent_event = r.spare.name("topSheetDetentChanged")
+            r.select_detent = r.spare.name("selectDetent")
+            r.send_names()
+            r.listen(r.detent_event, "index isStable")
+        }
     }
 }
 
@@ -367,6 +379,8 @@ priv fn Runtime.native<S: std.Storable, Msg: std.Clone + std.Storable>(
         r.insets(e)
     } else if e.name == E_HEADER_HEIGHT_CHANGE {
         r.bar_height(e)
+    } else if e.name == r.detent_event {
+        r.sheet_detent(e)
     } else if e.name == E_TAB_SELECTED {
         r.tab_moved(e, on)
     } else if e.name == E_LAYOUT {
@@ -383,6 +397,7 @@ priv fn Runtime.native<S: std.Storable, Msg: std.Clone + std.Storable>(
 priv fn Runtime.touch_start<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native) {
     if r.press.live || r.grab.live { return }
     let at = r.view.tree.find_slot(e.slot)
+    if at != NONE && r.env.platform is .Android && r.view.tree.nodes[at.to_u64()].flags & F_FIELD != 0 { r.arm_sheet(at) }
     r.drag_start(at, e)
     while at != NONE && r.view.tree.nodes[at.to_u64()].flags & F_PRESS == 0 { at = r.view.tree.nodes[at.to_u64()].parent }
     if at == NONE { return }
@@ -674,9 +689,11 @@ priv fn Runtime.focused<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: R
     let id = r.view.tree.nodes[at.to_u64()].id
     if e.name == E_FOCUS {
         r.view.focus = id
+        if r.env.platform is .Android { r.arm_sheet(at) }
         r.dirty = true
     } else if r.view.focus == id {
         r.view.focus = Id {}
+        if r.env.platform is .Android { r.disarm_sheet(at) }
         r.dirty = true
         if r.env.platform is .Ios {
             r.left = id
@@ -999,6 +1016,7 @@ priv fn Runtime.render<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Ru
     if r.listening & N_FIELD != 0 { r.sync_inputs() }
     if !r.flips.is_empty() { r.sync_switches() }
     if !r.pulls.is_empty() { r.sync_pulls() }
+    if r.listening & N_SCREEN != 0 && r.env.platform is .Android { r.sync_sheets() }
     let asked = r.measure_rows()
     r.after_commit(asked)
     r.sync_bar()

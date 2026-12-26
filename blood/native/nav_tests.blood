@@ -1,10 +1,11 @@
 namespace native
 
 @derive(Eq)
-enum NavMsg { Done, Saved, Up, Typed(str) }
+enum NavMsg { Done, Saved, Up, Typed(str), Open }
 
 struct Nav {
     look: Presentation = .Push
+    half: bool = false
     grabber: bool = true
     scrolls: bool = false
     open: bool = true
@@ -15,9 +16,12 @@ struct Nav {
 
 priv fn draw_nav(s: Nav, mut v: View<NavMsg>) {
     v.stack("nav") { v =>
-        v.screen("home", Screen { title: "Home", background: s.paper }) { v => v.text("label", "Home", Style {}) }
+        v.screen("home", Screen { title: "Home", background: s.paper }) { v =>
+            v.text("label", "Home", Style {})
+            v.button("open", "Open", .Open, Style {})
+        }
         if s.open {
-            v.screen("top", Screen { title: "Top", presentation: s.look, right: "Save", background: s.paper, grabber: s.grabber }) { v =>
+            v.screen("top", Screen { title: "Top", presentation: s.look, half: s.half, right: "Save", background: s.paper, grabber: s.grabber }) { v =>
                 v.on_back(.Done)
                 v.on_right(.Saved)
                 if s.scrolls {
@@ -42,6 +46,7 @@ priv fn on_nav(mut s: Nav, move msg: NavMsg, mut cmds: Cmds<NavMsg>) {
     match move msg {
         .Done => { s.open = false }
         .Saved => { s.open = false }
+        .Open => { s.open = true }
         .Up => cmds.scroll_to("nav/top/page", 0.0)
         .Typed(t) => { s.name = move t }
     }
@@ -196,4 +201,111 @@ test "a header button and a swipe both close the screen" {
     let u = Test.open<Nav, NavMsg>(Nav { look: .Modal }, draw_nav, on_nav)
     u.swipe_back("nav/top")
     assert !u.has("nav/top")
+}
+
+test "only Android listens for sheet detent changes" {
+    let android = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: true }, Env { platform: .Android }, draw_nav, on_nav)
+    assert android.screen.listened.contains("topSheetDetentChanged index isStable")
+    let ios = Test.open<Nav, NavMsg>(Nav { look: .Sheet, half: true }, draw_nav, on_nav)
+    assert !ios.screen.listened.contains("topSheetDetentChanged index isStable")
+}
+
+test "an Android half sheet returns to its previous detent after the keyboard hides" {
+    let t = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: true, scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.type_text("nav/top/page/name", "Ada")
+    t.blur("nav/top/page/name")
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 1
+    assert t.screen.commands[0] == "${t.slot("nav/top")} selectDetent [0]"
+    assert t.app.state.name == "Ada"
+
+    t.sheet_detent("nav/top", 0, true)
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.type_text("nav/top/page/name", "Ada L")
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 2
+    assert t.screen.commands[1] == "${t.slot("nav/top")} selectDetent [0]"
+    assert t.app.state.name == "Ada L"
+
+    t.sheet_detent("nav/top", 0, true)
+    t.press("nav/top/page/name")
+    t.release("nav/top/page/name")
+    t.sheet_detent("nav/top", 1, true)
+    t.keyboard(300.0)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 3
+    assert t.screen.commands[2] == "${t.slot("nav/top")} selectDetent [0]"
+
+    t.sheet_detent("nav/top", 0, true)
+    t.sheet_detent("nav/top", 1, false)
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 4
+    assert t.screen.commands[3] == "${t.slot("nav/top")} selectDetent [0]"
+
+    t.sheet_detent("nav/top", 1, true)
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 4
+
+    t.sheet_detent("nav/top", 0, true)
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.sheet_detent("nav/top", 0, true)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 4
+
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.sheet_detent("nav/top", -1, true)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 4
+}
+
+test "a reopened Android half sheet starts at its half detent" {
+    let t = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: true, scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.type_text("nav/top/page/name", "Ada")
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 1
+    assert t.screen.commands[0].ends_with("selectDetent [0]")
+
+    t.sheet_detent("nav/top", 1, true)
+    t.swipe_back("nav/top")
+    assert !t.has("nav/top")
+    t.tap("nav/home/open")
+    assert t.has("nav/top")
+    t.focus("nav/top/page/name")
+    t.keyboard(300.0)
+    t.sheet_detent("nav/top", 1, true)
+    t.keyboard(0.0)
+    assert t.screen.commands.len() == 2
+    assert t.screen.commands[1].ends_with("selectDetent [0]")
+}
+
+test "a full Android sheet and an iOS half sheet do not receive selectDetent" {
+    let full = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: false, scrolls: true }, Env { platform: .Android }, draw_nav, on_nav)
+    full.focus("nav/top/page/name")
+    full.keyboard(300.0)
+    full.keyboard(0.0)
+    assert full.screen.commands.len() == 0
+
+    let ios = Test.open<Nav, NavMsg>(Nav { look: .Sheet, half: true, scrolls: true }, draw_nav, on_nav)
+    ios.focus("nav/top/page/name")
+    ios.keyboard(300.0)
+    ios.sheet_detent("nav/top", 1, true)
+    ios.type_text("nav/top/page/name", "Ada")
+    ios.blur("nav/top/page/name")
+    ios.keyboard(0.0)
+    assert ios.screen.commands.len() == 0
+    assert ios.app.state.name == "Ada"
 }

@@ -12,6 +12,7 @@ pub const F_LABEL: u32 = 64
 pub const F_CLOSED: u32 = 128
 pub const F_FOREIGN: u32 = 256
 pub const F_DRAG: u32 = 512
+pub const F_HALF_SHEET: u32 = 1024
 
 pub const F_TOUCHED: u32 = F_PRESS | F_SCROLL | F_FIELD | F_SWITCH | F_FOREIGN
 
