@@ -13,15 +13,18 @@ You need:
 - Xcode or Android Studio, only to build an app for a phone.
 
 ```sh
-installer=$(mktemp) || exit 1
-curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/aca318dd3399d2e5fd63f1c4ac201eb34419c615/tools/install/install.sh -o "$installer" &&
-  echo "2e2c0e901fda87443130bc45e69678974c581a466e645b441b3dc0d0dfe44ab8  $installer" | shasum -a 256 -c - &&
-  sh "$installer" --version 0.0.23 || { rm -f "$installer"; exit 1; }
-rm -f "$installer"
+(
+set -e
+installer=$(mktemp)
+trap 'rm -f "$installer"' EXIT
+curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/aca318dd3399d2e5fd63f1c4ac201eb34419c615/tools/install/install.sh -o "$installer"
+echo "2e2c0e901fda87443130bc45e69678974c581a466e645b441b3dc0d0dfe44ab8  $installer" | shasum -a 256 -c -
+sh "$installer" --version 0.0.23
 npm ci
 node packages/blood-native/bin/blood-native.mjs doctor
 npm test
 npm run check
+)
 ```
 
 [The workflow](.github/workflows/test.yml) runs the same steps on Ubuntu for every push and pull request.

@@ -23,6 +23,7 @@ jobs:
           min_score: 75
           fail_on_severity: high
       - name: Record the score
+        if: always() && steps.report.outputs.score != ''
         env:
           SCORE: ${{ steps.report.outputs.score }}
         run: echo "Blood scanner score $SCORE/100" | tee -a "$GITHUB_STEP_SUMMARY"
