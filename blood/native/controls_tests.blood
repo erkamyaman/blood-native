@@ -249,6 +249,45 @@ test "a hint says what a press does until it is taken away" {
     }
 }
 
+priv fn draw_twice(s: Form, mut v: View<FormMsg>) {
+    v.col("draft", Style {}) { v =>
+        v.on_press(.Wifi(!s.wifi))
+        v.label("Draft")
+        v.hint("Opens the draft")
+        v.test_id("draft")
+        v.checked(false)
+        if s.wifi {
+            v.label("Draft, not saved")
+            v.hint("Asks to save first")
+            v.test_id("draft-dirty")
+            v.checked(true)
+        }
+    }
+}
+
+test "a value set twice goes back to the first when the second is gone" {
+    let t = Test.open<Form, FormMsg>(Form {}, draw_twice, on_form)
+    assert t.prop("draft", "accessibilityLabel") == "Draft"
+    t.tap("draft")
+    assert t.prop("draft", "accessibilityLabel") == "Draft, not saved"
+    assert t.prop("draft", "accessibilityHint") == "Asks to save first"
+    assert t.prop("draft", "testID") == "draft-dirty"
+    assert t.prop("draft", "accessibilityState") == "{\"checked\":true}"
+    t.tap("draft")
+    assert t.prop("draft", "accessibilityLabel") == "Draft"
+    assert t.prop("draft", "accessibilityHint") == "Opens the draft"
+    assert t.prop("draft", "testID") == "draft"
+    assert t.prop("draft", "accessibilityState") == "{\"checked\":false}"
+}
+
+test "a value set twice is not sent again when nothing changed" {
+    let t = Test.open<Form, FormMsg>(Form { wifi: true, stubborn: true }, draw_twice, on_form)
+    let commits = t.screen.commits
+    t.tap("draft")
+    assert t.screen.commits == commits
+    assert t.prop("draft", "accessibilityLabel") == "Draft, not saved"
+}
+
 priv fn draw_test_ids(s: Form, mut v: View<FormMsg>) {
     v.col("save", Style {}) { v =>
         v.on_press(.Save)
