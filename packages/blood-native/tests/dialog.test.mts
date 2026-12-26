@@ -37,5 +37,6 @@ test('each open question has its own name and only a nonempty message describes 
   assert.equal(read(first, 'aria-describedby'), 'This cannot be undone.')
   assert.equal(read(second, 'aria-labelledby'), 'Continue?')
   assert.equal(second.attrs.has('aria-describedby'), false)
-  assert.deepEqual(second.children.map((child) => child.tag), ['b', 'button'])
+  assert.deepEqual(second.children.map((child) => child.tag), ['b', 'button', 'div'])
+  for (const box of [first, second]) assert.equal(box.children.at(-1)?.attrs.get("aria-live"), "polite")
 })
