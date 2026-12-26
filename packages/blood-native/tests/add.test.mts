@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { repository } from '../tools/project.mjs'
 
-function app(t: TestContext, fail = false) {
+function app(t: TestContext, fail = false, preload: string[] = []) {
   const root = mkdtempSync(join(tmpdir(), 'power app '))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const bin = join(root, 'node_modules/expo/bin')
@@ -27,7 +27,7 @@ function app(t: TestContext, fail = false) {
     fs.writeFileSync('package.json', JSON.stringify(app))
   `)
   const add = (name = 'battery', ...args: string[]) => spawnSync(process.execPath,
-    [join(repository, 'packages/blood-native/bin/blood-native.mjs'), 'add', name, '--project', root, ...args],
+    [...preload, join(repository, 'packages/blood-native/bin/blood-native.mjs'), 'add', name, '--project', root, ...args],
     { encoding: 'utf8', env: { ...process.env, FAIL_INSTALL: fail ? '1' : '' } })
   return { add, file: join(root, 'screens/battery.blood'), calls: join(root, 'calls') }
 }
@@ -77,4 +77,17 @@ test('a binding removed during installation is restored', (t) => {
   const again = add()
   assert.equal(again.status, 0, again.stderr)
   assert.equal(readFileSync(file, 'utf8'), expected)
+})
+
+test('a drive without hard links can still install a binding', (t) => {
+  const shim = `
+    import fs from 'node:fs'
+    import { syncBuiltinESMExports } from 'node:module'
+    fs.linkSync = () => { throw Object.assign(new Error('no hard links'), { code: 'ENOTSUP' }) }
+    syncBuiltinESMExports()
+  `
+  const { add, file } = app(t, false, ['--import', 'data:text/javascript,' + encodeURIComponent(shim)])
+  const result = add()
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(readFileSync(file, 'utf8'), /^namespace power/)
 })

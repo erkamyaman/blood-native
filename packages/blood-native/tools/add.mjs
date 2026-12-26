@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { linkSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, linkSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { generateModule } from './module.mjs'
@@ -51,7 +51,13 @@ export function addBattery(folder, dryRun, say) {
     try {
       const ready = join(temporary, 'binding')
       writeFileSync(ready, source, { flag: 'wx' })
-      linkSync(ready, file)
+      try {
+        linkSync(ready, file)
+      } catch (error) {
+        // Some removable drives allow file creation but do not support hard links.
+        if (!['ENOTSUP', 'EOPNOTSUPP', 'EPERM', 'ENOSYS', 'EXDEV'].includes(error.code)) throw error
+        copyFileSync(ready, file, constants.COPYFILE_EXCL)
+      }
     } finally {
       rmSync(temporary, { recursive: true, force: true })
     }
