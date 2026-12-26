@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { linkSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { generateModule } from './module.mjs'
@@ -16,10 +16,14 @@ export function addBattery(folder, dryRun, say) {
   const source = generateModule({ ...contract, namespace: name }) + '\n@derive(Eq, std.Json)\npub struct BatteryReading { pub batteryLevel: f64 }\n'
   const file = join(dir, 'battery.blood')
   const label = relative(root, file)
-  const existing = lstatSync(file, { throwIfNoEntry: false })
-  if (existing && (!existing.isFile() || readFileSync(file, 'utf8') !== source)) {
-    throw new Error('Keeping ' + label + '. Move it aside before adding battery.')
+  const check = () => {
+    const existing = lstatSync(file, { throwIfNoEntry: false })
+    if (existing && (!existing.isFile() || readFileSync(file, 'utf8') !== source)) {
+      throw new Error('Keeping ' + label + '. Move it aside before adding battery.')
+    }
+    return existing
   }
+  const existing = check()
 
   const manifest = join(root, 'package.json')
   const local = createRequire(manifest)
@@ -41,6 +45,16 @@ export function addBattery(folder, dryRun, say) {
     execFileSync(process.execPath, [join(expo, 'bin/cli'), 'install', 'expo-battery'], { cwd: root, stdio: 'inherit' })
     if (!installed()) throw new Error('Expo did not install expo-battery. Check the installation and try again.')
   }
-  if (!existing) writeFileSync(file, source, { flag: 'wx' })
+  if (realpathSync(app) !== dir) throw new Error('The source folder changed during installation.')
+  if (!check()) {
+    const temporary = mkdtempSync(join(dir, '.battery-'))
+    try {
+      const ready = join(temporary, 'binding')
+      writeFileSync(ready, source, { flag: 'wx' })
+      linkSync(ready, file)
+    } finally {
+      rmSync(temporary, { recursive: true, force: true })
+    }
+  }
   say('Ready to use battery_level and battery_changes in ' + name + '.')
 }

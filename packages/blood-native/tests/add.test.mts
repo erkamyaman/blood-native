@@ -18,6 +18,7 @@ function app(t: TestContext, fail = false) {
   writeFileSync(join(bin, 'cli'), `
     const fs = require('node:fs')
     fs.appendFileSync('calls', process.argv.slice(2).join(' '))
+    if (fs.existsSync('screens/battery.blood')) fs.unlinkSync('screens/battery.blood')
     if (process.env.FAIL_INSTALL) process.exit(1)
     fs.mkdirSync('node_modules/expo-battery')
     fs.writeFileSync('node_modules/expo-battery/package.json', '{}')
@@ -25,19 +26,21 @@ function app(t: TestContext, fail = false) {
     app.dependencies = { 'expo-battery': '*' }
     fs.writeFileSync('package.json', JSON.stringify(app))
   `)
-  const add = (...args: string[]) => spawnSync(process.execPath,
-    [join(repository, 'packages/blood-native/bin/blood-native.mjs'), 'add', 'battery', '--project', root, ...args],
+  const add = (name = 'battery', ...args: string[]) => spawnSync(process.execPath,
+    [join(repository, 'packages/blood-native/bin/blood-native.mjs'), 'add', name, '--project', root, ...args],
     { encoding: 'utf8', env: { ...process.env, FAIL_INSTALL: fail ? '1' : '' } })
   return { add, file: join(root, 'screens/battery.blood'), calls: join(root, 'calls') }
 }
 
 test('dry run and unknown packages leave the app alone', (t) => {
   const { add, file, calls } = app(t)
-  const plan = add('--dry-run')
+  const plan = add('battery', '--dry-run')
   assert.equal(plan.status, 0, plan.stderr)
   assert.match(plan.stdout, /expo install expo-battery/)
   assert.match(plan.stdout, /battery.blood/)
-  assert.equal(add('other').status, 1)
+  const unknown = add('other')
+  assert.equal(unknown.status, 1)
+  assert.match(unknown.stderr, /Usage:/)
   assert.ok(!existsSync(file) && !existsSync(calls))
 })
 
@@ -64,4 +67,14 @@ test('an Expo failure leaves no binding', (t) => {
   const { add, file, calls } = app(t, true)
   assert.equal(add().status, 1)
   assert.ok(existsSync(calls) && !existsSync(file))
+})
+
+test('a binding removed during installation is restored', (t) => {
+  const { add, file } = app(t)
+  assert.equal(add().status, 0)
+  const expected = readFileSync(file, 'utf8')
+  rmSync(join(file, '../../node_modules/expo-battery'), { recursive: true })
+  const again = add()
+  assert.equal(again.status, 0, again.stderr)
+  assert.equal(readFileSync(file, 'utf8'), expected)
 })
