@@ -172,6 +172,24 @@ pub fn View.icon<Msg>(mut v: View<Msg>, key: str, url: str, color: Color, s: Sty
     v.set_color(i, K_TINT_COLOR, color)
 }
 
+pub fn View.on_loaded<Msg>(mut v: View<Msg>, move msg: Msg) {
+    let i = v.watched_picture()
+    v.tree.nodes[i].signal = v.keep(move msg)
+}
+
+pub fn View.on_failed<Msg>(mut v: View<Msg>, move msg: Msg) {
+    let i = v.watched_picture()
+    v.tree.nodes[i].failed = v.keep(move msg)
+}
+
+priv fn View.watched_picture<Msg>(mut v: View<Msg>) -> u64 {
+    let i = v.tree.nodes.len() - 1
+    let watched = v.tree.nodes[i].signal != NONE || v.tree.nodes[i].failed != NONE
+    if v.env.platform is .Android && !watched { v.set_bool(i.to_u32(), K_SHOULD_NOTIFY_LOAD_EVENTS, true) }
+    v.needs |= N_PICTURE
+    i
+}
+
 priv fn View.picture<Msg>(mut v: View<Msg>, key: str, url: str, fit: Fit, s: Style) -> u32 {
     let overflow: Overflow = .Hidden
     let i = v.leaf(key, V_IMAGE, Style { overflow, ..s })

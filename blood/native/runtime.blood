@@ -229,6 +229,10 @@ priv fn Runtime.listen_new<S: std.Storable, Msg: std.Clone + std.Storable>(mut r
     }
     if fresh & N_REFRESH != 0 { r.listen(E_REFRESH, "") }
     if fresh & N_LAYOUT != 0 { r.listen(E_LAYOUT, "layout.x layout.y layout.width layout.height") }
+    if fresh & N_PICTURE != 0 {
+        r.listen(E_LOAD, "")
+        r.listen(E_ERROR, "")
+    }
     if fresh & N_TABS != 0 { r.listen(E_TAB_SELECTED, "provenance actionOrigin selectedScreenKey") }
     if fresh & N_SCREEN != 0 {
         r.listen(E_DISMISSED, "dismissCount")
@@ -684,7 +688,8 @@ priv fn Runtime.focused<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: R
 priv fn Runtime.signal<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, e: Native, on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()) {
     let at = r.view.tree.find_slot(e.slot)
     if at == NONE { return }
-    let m = r.view.tree.nodes[at.to_u64()].signal
+    let i = at.to_u64()
+    let m = if e.name == E_ERROR { r.view.tree.nodes[i].failed } else { r.view.tree.nodes[i].signal }
     if m != NONE {
         if r.view.capturing {
             if e.name == E_REFRESH { let _ = r.capture.record(.Pull(r.view.recorded_path(at))) }
