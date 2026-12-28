@@ -362,6 +362,7 @@ final class Renderer {
                 if(!label.contentEquals(text.getText())) text.setText(label);
                 int lines = num(n,"numberOfLines",0);
                 text.setMaxLines(lines == 0 ? Integer.MAX_VALUE : lines);
+                text.setEllipsize(lines == 0 ? null : TextUtils.TruncateAt.END);
                 int line = px(dp(n,"lineHeight",0));
                 text.setLineSpacing(0,1);
                 if (line > 0) text.setLineHeight(line);
@@ -621,7 +622,8 @@ final class Renderer {
         JSONArray lines = new JSONArray();
         CharSequence label = text.getText();
         int width = Math.max(1, px(f[offset+2]) - px(f[offset+4]) - px(f[offset+6]));
-        int height = Math.max(0, px(f[offset+3]) - px(f[offset+5]) - px(f[offset+7]));
+        int height = px(f[offset+3]) - px(f[offset+5]) - px(f[offset+7]);
+        if (height <= 0) return lines;
         int max = num(n,"numberOfLines",0);
         String align = str(n, "textAlign");
         Layout.Alignment alignment = "center".equals(align) ? Layout.Alignment.ALIGN_CENTER :
@@ -631,12 +633,14 @@ final class Renderer {
                 .setAlignment(alignment)
                 .setIncludePad(false)
                 .setLineSpacing(text.getLineSpacingExtra(), text.getLineSpacingMultiplier())
+                .setUseLineSpacingFromFallbacks(text.isFallbackLineSpacing())
                 .setMaxLines(max == 0 ? Integer.MAX_VALUE : max)
                 .setEllipsize(max == 0 ? null : TextUtils.TruncateAt.END)
                 .build();
             Paint.FontMetrics metrics = text.getPaint().getFontMetrics();
             int topOffset = Math.max(0, (height - layout.getHeight()) / 2);
             for (int i = 0; i < layout.getLineCount(); i++) {
+                if (layout.getLineBottom(i) > height) break;
                 JSONObject line = new JSONObject();
                 int start = layout.getLineStart(i);
                 int end = layout.getLineEnd(i);

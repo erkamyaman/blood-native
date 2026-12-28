@@ -555,7 +555,7 @@ export class DomFabric {
       family.textLayout = undefined
       return
     }
-    if (!element.isConnected || typeof document.createRange !== 'function' || !element.firstChild) {
+    if (!element.isConnected || typeof document.createRange !== 'function') {
       family.textLayout = undefined
       return
     }
@@ -683,6 +683,9 @@ export class DomFabric {
 
 function paragraphLines(element: HTMLElement, max: number, zoom = 1): Props[] {
   const origin = element.getBoundingClientRect()
+  const style = typeof getComputedStyle === 'function' ? getComputedStyle(element as unknown as Element) : element.style
+  const clipsX = style.overflowX === 'hidden' || style.overflowX === 'clip' || style.overflow === 'hidden' || style.overflow === 'clip'
+  const clipsY = style.overflowY === 'hidden' || style.overflowY === 'clip' || style.overflow === 'hidden' || style.overflow === 'clip'
   const range = document.createRange()
   const pieces: { text: string; left: number; top: number; right: number; bottom: number }[][] = []
   const nodes: Text[] = []
@@ -700,16 +703,15 @@ function paragraphLines(element: HTMLElement, max: number, zoom = 1): Props[] {
       range.setEnd(node, i + 1)
       const rect = range.getBoundingClientRect()
       if (!rect.height && !rect.width) continue
+      const left = (rect.left - origin.left) / zoom
       const top = (rect.top - origin.top) / zoom
+      const right = (rect.right - origin.left) / zoom
+      const bottom = (rect.bottom - origin.top) / zoom
+      if (clipsX && (left < -0.5 || right > origin.width / zoom + 0.5)) continue
+      if (clipsY && (top < -0.5 || bottom > origin.height / zoom + 0.5)) continue
       let line = pieces.find((part) => Math.abs(part[0].top - top) < Math.max(1, (rect.height / zoom) * 0.5))
       if (!line) pieces.push((line = []))
-      line.push({
-        text: value[i],
-        left: (rect.left - origin.left) / zoom,
-        top,
-        right: (rect.right - origin.left) / zoom,
-        bottom: (rect.bottom - origin.top) / zoom,
-      })
+      line.push({ text: value[i], left, top, right, bottom })
     }
   }
   pieces.sort((a, b) => a[0].top - b[0].top)

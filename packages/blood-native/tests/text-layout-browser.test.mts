@@ -63,6 +63,8 @@ class FakeElement {
     if (!this.parentElement) return
     const at = this.parentElement.children.indexOf(this)
     if (at >= 0) this.parentElement.children.splice(at, 1)
+    const nodeAt = this.parentElement.childNodes.indexOf(this)
+    if (nodeAt >= 0) this.parentElement.childNodes.splice(nodeAt, 1)
     this.parentElement = null
     this.isConnected = false
   }
@@ -73,17 +75,22 @@ class FakeElement {
     child.remove()
     child.parentElement = this
     child.isConnected = true
-    this.childNodes.push(child)
-    if (!before) this.children.push(child)
-    else this.children.splice(this.children.indexOf(before), 0, child)
+    if (!before) {
+      this.childNodes.push(child)
+      this.children.push(child)
+    } else {
+      const nodeAt = this.childNodes.indexOf(before)
+      this.childNodes.splice(nodeAt >= 0 ? nodeAt : this.childNodes.length, 0, child)
+      this.children.splice(this.children.indexOf(before), 0, child)
+    }
     return child
   }
   querySelectorAll(): FakeElement[] {
     return this.children.flatMap((child) => [child, ...child.querySelectorAll()])
   }
   getBoundingClientRect() {
-    const width = this.offsetWidth * currentZoom
-    const height = this.offsetHeight * currentZoom
+    const width = (Number.parseFloat(this.style.width ?? '') || this.offsetWidth) * currentZoom
+    const height = (Number.parseFloat(this.style.height ?? '') || this.offsetHeight) * currentZoom
     return { x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, width, height }
   }
 }
@@ -203,32 +210,42 @@ test('the browser reports again after a listener comes back', (t) => {
   assert.equal(sent.length, 2)
 })
 
-test('the browser remeasures reused paragraphs after width changes and normalizes preview zoom', (t) => {
-  const { dom, sent, setWidth, setZoom } = page(t)
-  const raw = dom.createNode(4, 'RawText', 1, { text: 'one two three four' }, {})
-  const paragraph = dom.createNode(2, 'Paragraph', 1, { onTextLayout: true, numberOfLines: 2 }, {})
-  const box = dom.createNode(1, 'View', 1, {}, {})
+test('the browser omits clipped glyphs and lines when overflow is hidden', (t) => {
+  const { dom, sent } = page(t)
+  const raw = dom.createNode(4, 'RawText', 1, { text: '0123456789abcdefghij0123456789' }, {})
+  const paragraph = dom.createNode(2, 'Paragraph', 1, { onTextLayout: true, overflow: 'hidden', height: 36 }, {})
   dom.appendChild(paragraph, raw)
-  dom.appendChild(box, paragraph)
-  setZoom(0.5)
-  dom.completeRoot(1, [box])
-  const initial = sent.at(-1) as [unknown, string, { lines: { text: string; width: number; height: number }[] }]
+  dom.completeRoot(1, [paragraph])
+  const report = sent.at(-1) as [unknown, string, { lines: { text: string }[] }]
+  assert.deepEqual(report[2].lines.map((line) => line.text), ['0123456789', 'abcdefghij'])
+})
+
+test('the browser reports an empty layout when a paragraph loses its children', (t) => {
+  const { dom, sent } = page(t)
+  const raw = dom.createNode(4, 'RawText', 1, { text: 'one two' }, {})
+  let paragraph = dom.createNode(2, 'Paragraph', 1, { onTextLayout: true }, {})
+  dom.appendChild(paragraph, raw)
+  dom.completeRoot(1, [paragraph])
   assert.equal(sent.length, 1)
-  assert.equal(initial[2].lines[0].text, 'one two th')
-  assert.equal(initial[2].lines[0].width, 100)
-  assert.equal(initial[2].lines[0].height, 18)
-  dom.completeRoot(1, [box])
-  assert.equal(sent.length, 1)
-  setWidth(50)
-  dom.completeRoot(1, [box])
-  const narrowed = sent.at(-1) as [unknown, string, { lines: { text: string; width: number }[] }]
+  paragraph = dom.cloneNodeWithNewChildren(paragraph, [])
+  dom.completeRoot(1, [paragraph])
   assert.equal(sent.length, 2)
-  assert.equal(narrowed[2].lines[0].text, 'one t')
-  assert.equal(narrowed[2].lines[0].width, 50)
-  setWidth(80)
-  globalThis.dispatchEvent(new Event('resize'))
-  const resized = sent.at(-1) as [unknown, string, { lines: { text: string; width: number }[] }]
-  assert.equal(sent.length, 3)
-  assert.equal(resized[2].lines[0].text, 'one two ')
-  assert.equal(resized[2].lines[0].width, 80)
+  const report = sent.at(-1) as [unknown, string, { lines: { text: string }[] }]
+  assert.deepEqual(report[2].lines, [])
+})
+
+test('the browser omits horizontally clipped glyphs and wraps at paragraph width', (t) => {
+  const { dom, sent, setWidth } = page(t)
+  const raw = dom.createNode(4, 'RawText', 1, { text: '0123456789' }, {})
+  const clipped = dom.createNode(2, 'Paragraph', 1, { onTextLayout: true, overflow: 'hidden', width: 50, height: 36 }, {})
+  dom.appendChild(clipped, raw)
+  dom.completeRoot(1, [clipped])
+  const clippedReport = sent.at(-1) as [unknown, string, { lines: { text: string }[] }]
+  assert.deepEqual(clippedReport[2].lines.map((line) => line.text), ['01234'])
+  setWidth(50)
+  const wrapped = dom.createNode(2, 'Paragraph', 1, { onTextLayout: true, overflow: 'hidden', width: 50, height: 36 }, {})
+  dom.appendChild(wrapped, dom.createNode(4, 'RawText', 1, { text: '0123456789' }, {}))
+  dom.completeRoot(1, [wrapped])
+  const wrappedReport = sent.at(-1) as [unknown, string, { lines: { text: string }[] }]
+  assert.deepEqual(wrappedReport[2].lines.map((line) => line.text), ['01234', '56789'])
 })

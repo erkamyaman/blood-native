@@ -117,6 +117,7 @@ private final class Words: UILabel {
         let glyphs = manager.glyphRange(for: container)
         let text = attributed.string as NSString
         var lines: [[String: Any]] = []
+        let drawn = textRect(forBounds: CGRect(origin: .zero, size: size).inset(by: padding), limitedToNumberOfLines: numberOfLines)
         manager.enumerateLineFragments(forGlyphRange: glyphs) { rect, usedRect, _, glyph, _ in
             let chars = manager.characterRange(forGlyphRange: NSRange(location: glyph.location, length: glyph.length), actualGlyphRange: nil)
             let start = min(chars.location, text.length)
@@ -124,7 +125,7 @@ private final class Words: UILabel {
             lines.append([
                 "text": text.substring(with: NSRange(location: start, length: length)),
                 "x": self.padding.left + usedRect.minX,
-                "y": self.padding.top + rect.minY,
+                "y": drawn.minY + rect.minY,
                 "width": usedRect.width,
                 "height": rect.height,
                 "descender": abs(font.descender),
