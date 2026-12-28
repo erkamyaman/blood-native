@@ -71,7 +71,7 @@ The sheet, the text field, the switches and the alert are the phone's own.<br>
 
 ### Edit Blood in the browser
 
-Install Node 22.13 or newer, Blood 0.0.25 and the [WebAssembly build tools](#start-with-expo). Clone this repository and run these commands from its root.
+Install Node 22.18, 24.3 or newer, Blood 0.0.25 and the [WebAssembly build tools](#start-with-expo). Clone this repository and run these commands from its root.
 
 ```sh
 npm ci
@@ -82,7 +82,7 @@ Open the local address printed in the terminal. Click **More** once, change the 
 
 ### Start with Expo
 
-You need [Node](https://nodejs.org) 22.13 or newer, [Blood](https://blood-lang.org) 0.0.25, and a clang that can write WebAssembly (`brew install llvm lld` on a Mac, `sudo apt-get install clang lld` on Ubuntu, or the NDK from Android Studio).
+You need [Node](https://nodejs.org) 22.18, 24.3 or newer, [Blood](https://blood-lang.org) 0.0.25, and a clang that can write WebAssembly (`brew install llvm lld` on a Mac, `sudo apt-get install clang lld` on Ubuntu, or the NDK from Android Studio).
 
 ```sh
 npx blood-native doctor
@@ -250,6 +250,8 @@ What was tried so far, on one Mac:
 | Physical devices | [Tour in Expo Go](https://github.com/erkamyaman/blood-native/discussions/136). Plasma testing pending. | Plasma testing pending. |
 
 On Windows 11, a new app was tried in Expo Go on an emulator with Android 17, with hot reload.
+
+On Arch Linux (`x86_64`, Node 22.17 with `NODE_OPTIONS=--experimental-strip-types`), `doctor`, `npm test`, creating a new app, its own tests, `npx blood-native export`, and `npx expo run:android --variant release` (installed and opened on a physical device running Android 16, `arm64-v8a`) passed. `npx expo start` with hot reload was not run in that check.
 
 In the Android release build of Pint, the compiled app with its logic, view tree, diff and springs is a library of 384 KB. The rest of the 30 MB is React Native, Expo and the JavaScript copy.
 

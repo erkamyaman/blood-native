@@ -10,7 +10,7 @@ This is an early alpha. Names can change, and Blood itself is pre-alpha.
 
 ## Start
 
-You need [Node](https://nodejs.org) 22.13 or newer, [Blood](https://blood-lang.org) 0.0.25, and a clang that can write WebAssembly (`brew install llvm lld` on a Mac, `sudo apt-get install clang lld` on Ubuntu, or the NDK from Android Studio).
+You need [Node](https://nodejs.org) 22.18, 24.3 or newer, [Blood](https://blood-lang.org) 0.0.25, and a clang that can write WebAssembly (`brew install llvm lld` on a Mac, `sudo apt-get install clang lld` on Ubuntu, or the NDK from Android Studio).
 
 ```sh
 npx blood-native doctor
