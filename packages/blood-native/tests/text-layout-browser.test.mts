@@ -82,9 +82,13 @@ class FakeElement {
     return this.children.flatMap((child) => [child, ...child.querySelectorAll()])
   }
   getBoundingClientRect() {
-    return { x: 0, y: 0, top: 0, left: 0, right: 200, bottom: 200, width: 200, height: 200 }
+    const width = this.offsetWidth * currentZoom
+    const height = this.offsetHeight * currentZoom
+    return { x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, width, height }
   }
 }
+
+let currentZoom = 1
 
 function page(t: TestContext) {
   const scope = globalThis as unknown as Record<string, unknown>
@@ -93,6 +97,20 @@ function page(t: TestContext) {
   const events = new EventTarget()
   const root = new FakeElement('div')
   let scale = 1
+  let boxWidth = 100
+  currentZoom = 1
+  const attached = (node: FakeText | null) => {
+    for (let at = root.children[0]; at; ) {
+      const stack: FakeElement[] = [at]
+      while (stack.length) {
+        const cur = stack.pop()!
+        if (node && cur.childNodes.includes(node)) return cur.isConnected
+        stack.push(...cur.children)
+      }
+      break
+    }
+    return false
+  }
   Object.assign(scope, {
     document: {
       createElement: (tag: string) => new FakeElement(tag),
@@ -106,11 +124,12 @@ function page(t: TestContext) {
           },
           setEnd() {},
           getBoundingClientRect() {
-            const perLine = Math.max(1, Math.floor(100 / (10 * scale)))
+            if (!attached(start)) return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 }
+            const perLine = Math.max(1, Math.floor(boxWidth / (10 * scale)))
             const line = Math.floor(offset / perLine)
             const column = offset % perLine
-            const width = 10 * scale
-            const height = 18 * scale
+            const width = 10 * scale * currentZoom
+            const height = 18 * scale * currentZoom
             return { left: column * width, right: column * width + width, top: line * height, bottom: line * height + height, width, height, x: column * width, y: line * height }
           },
           get start() {
@@ -122,11 +141,21 @@ function page(t: TestContext) {
     addEventListener: (type: string, run: () => void) => events.addEventListener(type, run),
     dispatchEvent: (event: Event) => events.dispatchEvent(event),
   })
-  t.after(() => names.forEach((name, at) => { scope[name] = before[at] }))
+  t.after(() => {
+    currentZoom = 1
+    names.forEach((name, at) => { scope[name] = before[at] })
+  })
   const dom = new DomFabric(root as unknown as HTMLElement, { top: 0, bottom: 0 })
   const sent: unknown[][] = []
   dom.registerEventHandler((handle, type, event) => { if (type === 'topTextLayout') sent.push([handle, type, event]) })
-  return { dom, root, sent, setScale: (next: number) => { scale = next } }
+  return {
+    dom,
+    root,
+    sent,
+    setScale: (next: number) => { scale = next },
+    setWidth: (next: number) => { boxWidth = next },
+    setZoom: (next: number) => { currentZoom = next },
+  }
 }
 
 test('the browser reports paragraph lines when attached, once per layout, and stops when detached', (t) => {
@@ -172,4 +201,34 @@ test('the browser reports again after a listener comes back', (t) => {
   paragraph = dom.cloneNodeWithNewProps(paragraph, { onTextLayout: true })
   dom.completeRoot(1, [paragraph])
   assert.equal(sent.length, 2)
+})
+
+test('the browser remeasures reused paragraphs after width changes and normalizes preview zoom', (t) => {
+  const { dom, sent, setWidth, setZoom } = page(t)
+  const raw = dom.createNode(4, 'RawText', 1, { text: 'one two three four' }, {})
+  const paragraph = dom.createNode(2, 'Paragraph', 1, { onTextLayout: true, numberOfLines: 2 }, {})
+  const box = dom.createNode(1, 'View', 1, {}, {})
+  dom.appendChild(paragraph, raw)
+  dom.appendChild(box, paragraph)
+  setZoom(0.5)
+  dom.completeRoot(1, [box])
+  const initial = sent.at(-1) as [unknown, string, { lines: { text: string; width: number; height: number }[] }]
+  assert.equal(sent.length, 1)
+  assert.equal(initial[2].lines[0].text, 'one two th')
+  assert.equal(initial[2].lines[0].width, 100)
+  assert.equal(initial[2].lines[0].height, 18)
+  dom.completeRoot(1, [box])
+  assert.equal(sent.length, 1)
+  setWidth(50)
+  dom.completeRoot(1, [box])
+  const narrowed = sent.at(-1) as [unknown, string, { lines: { text: string; width: number }[] }]
+  assert.equal(sent.length, 2)
+  assert.equal(narrowed[2].lines[0].text, 'one t')
+  assert.equal(narrowed[2].lines[0].width, 50)
+  setWidth(80)
+  globalThis.dispatchEvent(new Event('resize'))
+  const resized = sent.at(-1) as [unknown, string, { lines: { text: string; width: number }[] }]
+  assert.equal(sent.length, 3)
+  assert.equal(resized[2].lines[0].text, 'one two ')
+  assert.equal(resized[2].lines[0].width, 80)
 })

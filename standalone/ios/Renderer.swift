@@ -99,9 +99,12 @@ private final class Words: UILabel {
 
     func lineLayout(width: CGFloat) -> [[String: Any]] {
         guard let attributed = attributedText, width > 0 else { return [] }
-        let storage = NSTextStorage(attributedString: attributed)
+        let font = self.font ?? UIFont.systemFont(ofSize: 14)
+        let styled = NSMutableAttributedString(attributedString: attributed)
+        styled.addAttribute(.font, value: font, range: NSRange(location: 0, length: styled.length))
+        let storage = NSTextStorage(attributedString: styled)
         let manager = NSLayoutManager()
-        let room = NSMakeSize(max(1, width - padding.left - padding.right), .greatestFiniteMagnitude)
+        let room = CGSize(width: max(1, width - padding.left - padding.right), height: .greatestFiniteMagnitude)
         let container = NSTextContainer(size: room)
         container.lineFragmentPadding = 0
         container.maximumNumberOfLines = numberOfLines > 0 ? numberOfLines : 0
@@ -110,18 +113,17 @@ private final class Words: UILabel {
         storage.addLayoutManager(manager)
         manager.ensureLayout(for: container)
         let glyphs = manager.glyphRange(for: container)
-        let font = self.font ?? UIFont.systemFont(ofSize: 14)
         let text = attributed.string as NSString
         var lines: [[String: Any]] = []
-        manager.enumerateLineFragments(forGlyphRange: glyphs) { rect, _, _, glyph, _ in
+        manager.enumerateLineFragments(forGlyphRange: glyphs) { rect, usedRect, _, glyph, _ in
             let chars = manager.characterRange(forGlyphRange: NSRange(location: glyph.location, length: glyph.length), actualGlyphRange: nil)
             let start = min(chars.location, text.length)
             let length = min(chars.length, text.length - start)
             lines.append([
                 "text": text.substring(with: NSRange(location: start, length: length)),
-                "x": self.padding.left + rect.minX,
+                "x": self.padding.left + usedRect.minX,
                 "y": self.padding.top + rect.minY,
-                "width": rect.width,
+                "width": usedRect.width,
                 "height": rect.height,
                 "descender": abs(font.descender),
                 "capHeight": font.capHeight,

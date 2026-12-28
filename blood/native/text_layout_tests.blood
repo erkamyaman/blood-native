@@ -90,3 +90,42 @@ test "the same layout does not notify twice" {
     t.layout_lines("text", TRUNCATED)
     assert t.app.state.changes == 2
 }
+
+@derive(Eq)
+enum PairMsg { First(TextLayout), Second(TextLayout) }
+
+struct PairState {
+    who: str = ""
+    first: str = ""
+}
+
+priv fn draw_pair(_: PairState, mut v: View<PairMsg>) {
+    v.col("one", Style {}) { v =>
+        v.text("a", "first", Style {})
+    }
+    v.on_text_layout { move l => .First(l) }
+    v.col("two", Style {}) { v =>
+        v.text("b", "second", Style {})
+    }
+    v.on_text_layout { move l => .Second(l) }
+}
+
+priv fn on_pair(mut s: PairState, move msg: PairMsg, mut _: Cmds<PairMsg>) {
+    match move msg {
+        .First(l) => {
+            s.who = "first"
+            s.first = l.lines[0].text.clone()
+        }
+        .Second(l) => {
+            s.who = "second"
+            s.first = l.lines[0].text.clone()
+        }
+    }
+}
+
+test "a second column listener does not replace the first label reply" {
+    let t = Test.open<PairState, PairMsg>(PairState {}, draw_pair, on_pair)
+    t.layout_lines("one/a", WRAPPED)
+    assert t.app.state.who == "first"
+    assert t.app.state.first == "one two"
+}

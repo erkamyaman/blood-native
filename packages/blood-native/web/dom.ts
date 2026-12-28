@@ -124,7 +124,10 @@ export class DomFabric {
     addEventListener('pointermove', touch('topTouchMove'))
     addEventListener('pointerup', touch('topTouchEnd'))
     addEventListener('pointercancel', touch('topTouchCancel'))
-    addEventListener('resize', () => this.measure())
+    addEventListener('resize', () => {
+      this.measure()
+      this.measureText()
+    })
     addEventListener('blood-native:text', () => this.measureText())
     root.addEventListener('keydown', (event) => this.key(event))
     addEventListener('keyup', (event) => {
@@ -201,6 +204,7 @@ export class DomFabric {
       this.quiet = false
       this.measure()
     }
+    this.measureText()
   }
 
   configureNextLayoutAnimation(config: Props, done: () => void): void {
@@ -251,7 +255,6 @@ export class DomFabric {
     else this.arrange(family.inner ?? element, node.children.map((child) => this.show(child)), family.view)
     if (family.view === 'RNSTabsHostIOS') this.tabs(node, element as HTMLElement)
     if (family.view === 'RNSScreenStack') node.children.forEach((child, at) => ((child.family.element as HTMLElement).inert = !node.children.slice(at + 1).every(nonmodal)))
-    if (family.view === 'Paragraph') this.textLayout(node, element as HTMLElement)
     const moved = row?.isConnected ? below(element, row) - from : 0
     if (moved) element.scrollTop += moved / this.zoom()
     family.shown = node
@@ -539,9 +542,10 @@ export class DomFabric {
   }
 
   private measureText(): void {
+    if (typeof this.root.querySelectorAll !== 'function') return
     for (const element of this.root.querySelectorAll<HTMLElement>('.bn-text')) {
       const node = owner.get(element)
-      if (node && node.props.onTextLayout === true) this.textLayout(node, element)
+      if (node?.family.view === 'Paragraph') this.textLayout(node, element)
     }
   }
 
@@ -551,11 +555,11 @@ export class DomFabric {
       family.textLayout = undefined
       return
     }
-    if (typeof document.createRange !== 'function' || !element.firstChild) {
+    if (!element.isConnected || typeof document.createRange !== 'function' || !element.firstChild) {
       family.textLayout = undefined
       return
     }
-    const lines = paragraphLines(element, props.numberOfLines ?? 0)
+    const lines = paragraphLines(element, props.numberOfLines ?? 0, this.zoom())
     const text = JSON.stringify(lines)
     if (family.textLayout === text) return
     family.textLayout = text
@@ -677,7 +681,7 @@ export class DomFabric {
   }
 }
 
-function paragraphLines(element: HTMLElement, max: number): Props[] {
+function paragraphLines(element: HTMLElement, max: number, zoom = 1): Props[] {
   const origin = element.getBoundingClientRect()
   const range = document.createRange()
   const pieces: { text: string; left: number; top: number; right: number; bottom: number }[][] = []
@@ -696,10 +700,16 @@ function paragraphLines(element: HTMLElement, max: number): Props[] {
       range.setEnd(node, i + 1)
       const rect = range.getBoundingClientRect()
       if (!rect.height && !rect.width) continue
-      const top = rect.top - origin.top
-      let line = pieces.find((part) => Math.abs(part[0].top - top) < Math.max(1, rect.height * 0.5))
+      const top = (rect.top - origin.top) / zoom
+      let line = pieces.find((part) => Math.abs(part[0].top - top) < Math.max(1, (rect.height / zoom) * 0.5))
       if (!line) pieces.push((line = []))
-      line.push({ text: value[i], left: rect.left - origin.left, top, right: rect.right - origin.left, bottom: rect.bottom - origin.top })
+      line.push({
+        text: value[i],
+        left: (rect.left - origin.left) / zoom,
+        top,
+        right: (rect.right - origin.left) / zoom,
+        bottom: (rect.bottom - origin.top) / zoom,
+      })
     }
   }
   pieces.sort((a, b) => a[0].top - b[0].top)

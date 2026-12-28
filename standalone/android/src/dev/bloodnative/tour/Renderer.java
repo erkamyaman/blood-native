@@ -622,18 +622,27 @@ final class Renderer {
         CharSequence label = text.getText();
         int width = Math.max(1, px(f[offset+2]) - px(f[offset+4]) - px(f[offset+6]));
         int max = num(n,"numberOfLines",0);
+        String align = str(n, "textAlign");
+        Layout.Alignment alignment = "center".equals(align) ? Layout.Alignment.ALIGN_CENTER :
+                                     "right".equals(align) ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL;
         try {
             StaticLayout layout = StaticLayout.Builder.obtain(label, 0, label.length(), text.getPaint(), width)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setAlignment(alignment)
                 .setIncludePad(false)
-                .setLineSpacing(0, 1)
+                .setLineSpacing(text.getLineSpacingExtra(), text.getLineSpacingMultiplier())
                 .setMaxLines(max == 0 ? Integer.MAX_VALUE : max)
                 .setEllipsize(max == 0 ? null : TextUtils.TruncateAt.END)
                 .build();
             Paint.FontMetrics metrics = text.getPaint().getFontMetrics();
             for (int i = 0; i < layout.getLineCount(); i++) {
                 JSONObject line = new JSONObject();
-                line.put("text", label.subSequence(layout.getLineStart(i), layout.getLineEnd(i)).toString());
+                int start = layout.getLineStart(i);
+                int end = layout.getLineEnd(i);
+                int ellipsis = layout.getEllipsisCount(i);
+                String visible = ellipsis > 0
+                    ? label.subSequence(start, Math.max(start, Math.min(end, start + layout.getEllipsisStart(i)))).toString() + "…"
+                    : label.subSequence(start, end).toString();
+                line.put("text", visible);
                 line.put("x", (f[offset+4] + layout.getLineLeft(i) / density));
                 line.put("y", (f[offset+5] + layout.getLineTop(i) / density));
                 line.put("width", (layout.getLineRight(i) - layout.getLineLeft(i)) / density);

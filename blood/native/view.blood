@@ -395,7 +395,7 @@ pub fn View.on_text_layout<Msg>(mut v: View<Msg>, send: |move TextLayout| -> Msg
     let id = v.tree.nodes[i].id
     v.needs |= N_TEXT_LAYOUT
     v.set_bool(i.to_u32(), K_ON_TEXT_LAYOUT, true)
-    if v.probing(id, P_TEXT_LAYOUT) {
+    if v.reply is .None && v.probing(id, P_TEXT_LAYOUT) {
         let lines = std.json.decode<Vec<TextLine>>(v.probe.text.clone()) catch { bad => {
             v.problem = "text layout: ${bad.format()}"
             return
