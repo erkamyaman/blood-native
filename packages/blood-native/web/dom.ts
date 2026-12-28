@@ -111,6 +111,7 @@ export class DomFabric {
   private readonly held = new Map<number, Node>()
   private keyed: { node: Node; key: string } | null = null
   private quiet = true
+  private composed: { family: Family; text?: string; args?: any[] } | null = null
 
   constructor(
     private readonly root: HTMLElement,
@@ -192,6 +193,7 @@ export class DomFabric {
     this.animation = null
     const before = animation ? this.places() : null
     this.arrange(this.root, set.map((node) => this.show(node)))
+    if (this.composed && document.activeElement !== this.composed.family.element) this.endWord()
     if (before) this.move(before, animation!)
     if (this.quiet) {
       this.quiet = false
@@ -216,10 +218,21 @@ export class DomFabric {
     if (!element) return
     if (name === 'focus') setTimeout(() => element.focus({ preventScroll: true }), 0)
     else if (name === 'blur') element.blur()
-    else if (name === 'setTextAndSelection') {
-      if (args[0] >= node.family.count) correct(element, args[1], args[2], args[3])
-    } else if (name === 'setValue') element.checked = args[0]
+    else if (name === 'setTextAndSelection') this.answer(node.family, args)
+    else if (name === 'setValue') element.checked = args[0]
     else if (name === 'scrollTo') element.scrollTo({ left: args[0], top: args[1], behavior: args[2] ? 'smooth' : 'instant' })
+  }
+
+  private answer(family: Family, args: any[]): void {
+    const field = family.element as HTMLInputElement
+    if (this.composed?.family === family) this.composed = { family, text: field.value, args }
+    else if (args[0] >= family.count) correct(field, args[1], args[2], args[3])
+  }
+
+  private endWord(): void {
+    const { composed } = this
+    this.composed = null
+    if (composed?.args && composed.text === (composed.family.element as HTMLInputElement).value) this.answer(composed.family, composed.args)
   }
 
   private show(node: Node): Element {
@@ -324,8 +337,13 @@ export class DomFabric {
         if (props.autoFocus) setTimeout(() => element.focus(), 400)
         const say = (type: string, event: Props) => this.send(family.handle, type, event)
         element.addEventListener('input', () => say('topChange', { text: element.value, eventCount: ++family.count }))
+        element.addEventListener('compositionstart', () => void (this.composed = { family }))
+        element.addEventListener('compositionend', () => this.endWord())
         element.addEventListener('focus', () => say('topFocus', { eventCount: family.count }))
-        element.addEventListener('blur', () => say('topBlur', { eventCount: family.count }))
+        element.addEventListener('blur', () => {
+          this.endWord()
+          say('topBlur', { eventCount: family.count })
+        })
         element.addEventListener('keydown', (event) => {
           if (event.key !== 'Enter' || composing(event) || family.shown?.props.multiline) return
           event.preventDefault()

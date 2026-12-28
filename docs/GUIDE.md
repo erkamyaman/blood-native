@@ -315,6 +315,8 @@ Place `v.accessibility_label` immediately after a field or switch to give it a n
 
 A field shows what is in the state. To limit or change what people type, change it in `on`. When the text changes this way, the cursor keeps its distance to the end on iOS and in the browser. The placeholder is a lighter shade of the text color, unless you set `placeholder_color`. `v.on_submit` belongs to the field right above it, and `v.focused("name")` says if the field has the keyboard. In the browser preview, the Enter that confirms a Japanese or Chinese word doesn't send `on_submit`, and the Escape that drops one doesn't send `on_back`.
 
+In the browser preview, a change to a Korean, Japanese or Chinese word waits while the word is being composed. It arrives when the word is confirmed or the field loses focus, unless its text has changed by then.
+
 `native.Field` has more:
 
 - `secure` hides what is typed, for a password.
