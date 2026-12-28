@@ -14,6 +14,7 @@ interface Family {
   style: Props
   count: number
   imageRequest?: object
+  textLayout?: string
 }
 
 interface Node {
@@ -124,6 +125,7 @@ export class DomFabric {
     addEventListener('pointerup', touch('topTouchEnd'))
     addEventListener('pointercancel', touch('topTouchCancel'))
     addEventListener('resize', () => this.measure())
+    addEventListener('blood-native:text', () => this.measureText())
     root.addEventListener('keydown', (event) => this.key(event))
     addEventListener('keyup', (event) => {
       if (event.key === this.keyed?.key) this.touchKeyed('topTouchEnd')
@@ -249,6 +251,7 @@ export class DomFabric {
     else this.arrange(family.inner ?? element, node.children.map((child) => this.show(child)), family.view)
     if (family.view === 'RNSTabsHostIOS') this.tabs(node, element as HTMLElement)
     if (family.view === 'RNSScreenStack') node.children.forEach((child, at) => ((child.family.element as HTMLElement).inert = !node.children.slice(at + 1).every(nonmodal)))
+    if (family.view === 'Paragraph') this.textLayout(node, element as HTMLElement)
     const moved = row?.isConnected ? below(element, row) - from : 0
     if (moved) element.scrollTop += moved / this.zoom()
     family.shown = node
@@ -535,6 +538,30 @@ export class DomFabric {
     })
   }
 
+  private measureText(): void {
+    for (const element of this.root.querySelectorAll<HTMLElement>('.bn-text')) {
+      const node = owner.get(element)
+      if (node && node.props.onTextLayout === true) this.textLayout(node, element)
+    }
+  }
+
+  private textLayout(node: Node, element: HTMLElement): void {
+    const { family, props } = node
+    if (props.onTextLayout !== true) {
+      family.textLayout = undefined
+      return
+    }
+    if (typeof document.createRange !== 'function' || !element.firstChild) {
+      family.textLayout = undefined
+      return
+    }
+    const lines = paragraphLines(element, props.numberOfLines ?? 0)
+    const text = JSON.stringify(lines)
+    if (family.textLayout === text) return
+    family.textLayout = text
+    this.send(family.handle, 'topTextLayout', { lines })
+  }
+
   private scrolled(family: Family, element: HTMLElement): void {
     const screen = element.closest('.bn-screen') as HTMLElement | null
     if (screen) screen.classList.toggle('bn-scrolled', element.scrollTop > 36)
@@ -648,6 +675,56 @@ export class DomFabric {
       element.animate([{ translate: `${x - px}px ${y - py}px` }, { translate: '0px 0px' }], { duration: config.duration, easing })
     }
   }
+}
+
+function paragraphLines(element: HTMLElement, max: number): Props[] {
+  const origin = element.getBoundingClientRect()
+  const range = document.createRange()
+  const pieces: { text: string; left: number; top: number; right: number; bottom: number }[][] = []
+  const nodes: Text[] = []
+  const gather = (at: HTMLElement) => {
+    for (const child of Array.from(at.childNodes)) {
+      if (child.nodeType === 3) nodes.push(child as unknown as Text)
+      else if (child.nodeType === 1) gather(child as unknown as HTMLElement)
+    }
+  }
+  gather(element)
+  for (const node of nodes) {
+    const value = node.textContent ?? ''
+    for (let i = 0; i < value.length; i++) {
+      range.setStart(node, i)
+      range.setEnd(node, i + 1)
+      const rect = range.getBoundingClientRect()
+      if (!rect.height && !rect.width) continue
+      const top = rect.top - origin.top
+      let line = pieces.find((part) => Math.abs(part[0].top - top) < Math.max(1, rect.height * 0.5))
+      if (!line) pieces.push((line = []))
+      line.push({ text: value[i], left: rect.left - origin.left, top, right: rect.right - origin.left, bottom: rect.bottom - origin.top })
+    }
+  }
+  pieces.sort((a, b) => a[0].top - b[0].top)
+  const limit = max > 0 ? Math.min(max, pieces.length) : pieces.length
+  const lines: Props[] = []
+  for (let at = 0; at < limit; at++) {
+    const part = pieces[at]
+    const left = Math.min(...part.map((glyph) => glyph.left))
+    const top = Math.min(...part.map((glyph) => glyph.top))
+    const right = Math.max(...part.map((glyph) => glyph.right))
+    const bottom = Math.max(...part.map((glyph) => glyph.bottom))
+    const height = bottom - top
+    lines.push({
+      text: part.map((glyph) => glyph.text).join(''),
+      x: left,
+      y: top,
+      width: right - left,
+      height,
+      descender: height * 0.2,
+      capHeight: height * 0.7,
+      ascender: height * 0.8,
+      xHeight: height * 0.5,
+    })
+  }
+  return lines
 }
 
 const below = (scroll: Element, row: Element): number => row.getBoundingClientRect().top - scroll.getBoundingClientRect().top

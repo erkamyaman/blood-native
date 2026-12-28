@@ -9,6 +9,7 @@ pub const N_LAYOUT: u32 = 32
 pub const N_TABS: u32 = 64
 pub const N_PICTURE: u32 = 128
 pub const N_ACTION: u32 = 256
+pub const N_TEXT_LAYOUT: u32 = 512
 
 pub const P_NONE: u32 = 0
 pub const P_TEXT: u32 = 1
@@ -19,6 +20,25 @@ pub const P_POINT: u32 = 5
 pub const P_DRAG: u32 = 6
 pub const P_EVENT: u32 = 7
 pub const P_ACTION: u32 = 8
+pub const P_TEXT_LAYOUT: u32 = 9
+
+@derive(Eq, std.Json)
+pub struct TextLine {
+    pub text: str = ""
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub width: f32 = 0.0
+    pub height: f32 = 0.0
+    pub descender: f32 = 0.0
+    pub capHeight: f32 = 0.0
+    pub ascender: f32 = 0.0
+    pub xHeight: f32 = 0.0
+}
+
+@derive(Eq, std.Json)
+pub struct TextLayout {
+    pub lines: Vec<TextLine> = []
+}
 
 pub struct Probe {
     id: Id = Id {}
@@ -364,6 +384,24 @@ pub fn View.lines<Msg>(mut v: View<Msg>, key: str, text: str, max: u32, s: Style
 pub fn View.raw<Msg>(mut v: View<Msg>, key: str, text: str) {
     let i = v.leaf(key, V_RAW_TEXT, Style {})
     v.set_str(i, K_TEXT, text)
+}
+
+pub fn View.on_text_layout<Msg>(mut v: View<Msg>, send: |move TextLayout| -> Msg) {
+    if v.tree.nodes.len() == 0 { return }
+    let at = v.tree.nodes.len() - 1
+    while at > 0 && v.tree.nodes[at].view != V_TEXT { at -= 1 }
+    if v.tree.nodes[at].view != V_TEXT { return }
+    let i = at
+    let id = v.tree.nodes[i].id
+    v.needs |= N_TEXT_LAYOUT
+    v.set_bool(i.to_u32(), K_ON_TEXT_LAYOUT, true)
+    if v.probing(id, P_TEXT_LAYOUT) {
+        let lines = std.json.decode<Vec<TextLine>>(v.probe.text.clone()) catch { bad => {
+            v.problem = "text layout: ${bad.format()}"
+            return
+        } }
+        v.reply = .Some(send(TextLayout { lines }))
+    }
 }
 
 pub fn View.rich<Msg>(mut v: View<Msg>, key: str, s: Style, body: |mut View<Msg>| -> ()) {

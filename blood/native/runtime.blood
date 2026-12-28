@@ -93,6 +93,7 @@ pub struct Runtime<S, Msg> {
     detent_event: u32 = NONE
     select_detent: u32 = NONE
     sheets: Vec<Sheet> = []
+    text_layouts: Vec<(u32, str)> = []
 }
 
 pub struct Native {
@@ -259,6 +260,7 @@ priv fn Runtime.listen_new<S: std.Storable, Msg: std.Clone + std.Storable>(mut r
         r.listen(E_ERROR, "")
     }
     if fresh & N_ACTION != 0 { r.listen(E_ACCESSIBILITY_ACTION, "actionName") }
+    if fresh & N_TEXT_LAYOUT != 0 { r.listen(E_TEXT_LAYOUT, "lines") }
     if fresh & N_TABS != 0 { r.listen(E_TAB_SELECTED, "provenance actionOrigin selectedScreenKey") }
     if fresh & N_SCREEN != 0 {
         r.listen(E_DISMISSED, "dismissCount")
@@ -418,6 +420,8 @@ priv fn Runtime.native<S: std.Storable, Msg: std.Clone + std.Storable>(
         r.resized(e)
     } else if e.name == E_ACCESSIBILITY_ACTION {
         r.act(e.slot, e.text, draw, on)
+    } else if e.name == E_TEXT_LAYOUT {
+        r.text_layout(e.slot, e.text, draw, on)
     } else if e.name == E_REFRESH {
         r.pulls.push(e.slot)
         r.signal(e, on)
@@ -932,6 +936,47 @@ priv fn Runtime.act<S: std.Storable, Msg: std.Clone + std.Storable>(
     r.ask_view(Probe { id, kind: P_ACTION, trail: r.trail(at), text: key.clone() }, draw, on)
 }
 
+priv fn Runtime.text_layout<S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut r: Runtime<S, Msg>,
+    slot: u32,
+    body: str,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) {
+    let at = r.view.tree.find_slot(slot)
+    if at == NONE { return }
+    if r.view.tree.attr(at, K_ON_TEXT_LAYOUT) == NONE { return }
+    let changed = r.remember_text_layout(slot, body.clone())
+    if !changed { return }
+    let id = r.view.tree.nodes[at.to_u64()].id
+    r.ask_view(Probe { id, kind: P_TEXT_LAYOUT, trail: r.trail(at), text: body.clone() }, draw, on)
+}
+
+priv fn Runtime.remember_text_layout<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, slot: u32, body: str) -> bool {
+    for i in 0..r.text_layouts.len() {
+        if r.text_layouts[i].0 == slot {
+            if r.text_layouts[i].1 == body { return false }
+            r.text_layouts[i].1 = body.clone()
+            return true
+        }
+    }
+    r.text_layouts.push((slot, body.clone()))
+    true
+}
+
+priv fn Runtime.keep_text_layouts<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
+    if r.text_layouts.is_empty() { return }
+    let kept: Vec<(u32, str)> = []
+    for i in 0..r.text_layouts.len() {
+        let slot = r.text_layouts[i].0
+        let at = r.view.tree.find_slot(slot)
+        if at != NONE && r.view.tree.attr(at, K_ON_TEXT_LAYOUT) != NONE {
+            kept.push((slot, r.text_layouts[i].1.clone()))
+        }
+    }
+    r.text_layouts = move kept
+}
+
 priv fn Runtime.foreign_event<S: std.Storable, Msg: std.Clone + std.Storable>(
     mut r: Runtime<S, Msg>,
     name: u32,
@@ -1068,6 +1113,7 @@ priv fn Runtime.render<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Ru
     r.sync_tasks()
     r.report()
     std.mem.swap(mut r.view, mut r.spare)
+    r.keep_text_layouts()
     r.view.drop_springs()
     r.view.drop_scrolls()
     r.view.keep_tab_bars()

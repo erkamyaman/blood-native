@@ -96,6 +96,41 @@ private final class Words: UILabel {
         sizes[width] = result
         return result
     }
+
+    func lineLayout(width: CGFloat) -> [[String: Any]] {
+        guard let attributed = attributedText, width > 0 else { return [] }
+        let storage = NSTextStorage(attributedString: attributed)
+        let manager = NSLayoutManager()
+        let room = NSMakeSize(max(1, width - padding.left - padding.right), .greatestFiniteMagnitude)
+        let container = NSTextContainer(size: room)
+        container.lineFragmentPadding = 0
+        container.maximumNumberOfLines = numberOfLines > 0 ? numberOfLines : 0
+        container.lineBreakMode = numberOfLines > 0 ? .byTruncatingTail : .byWordWrapping
+        manager.addTextContainer(container)
+        storage.addLayoutManager(manager)
+        manager.ensureLayout(for: container)
+        let glyphs = manager.glyphRange(for: container)
+        let font = self.font ?? UIFont.systemFont(ofSize: 14)
+        let text = attributed.string as NSString
+        var lines: [[String: Any]] = []
+        manager.enumerateLineFragments(forGlyphRange: glyphs) { rect, _, _, glyph, _ in
+            let chars = manager.characterRange(forGlyphRange: NSRange(location: glyph.location, length: glyph.length), actualGlyphRange: nil)
+            let start = min(chars.location, text.length)
+            let length = min(chars.length, text.length - start)
+            lines.append([
+                "text": text.substring(with: NSRange(location: start, length: length)),
+                "x": self.padding.left + rect.minX,
+                "y": self.padding.top + rect.minY,
+                "width": rect.width,
+                "height": rect.height,
+                "descender": abs(font.descender),
+                "capHeight": font.capHeight,
+                "ascender": font.ascender,
+                "xHeight": font.xHeight,
+            ])
+        }
+        return lines
+    }
 }
 
 private final class Field: UITextField {
@@ -303,6 +338,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
     private var accessibilityDefaults: [Int: (element: Bool, traits: UIAccessibilityTraits)] = [:]
     private var live: [Int: Node] = [:]
     private var layouts: [Int: CGRect] = [:]
+    private var textLayouts: [Int: String] = [:]
     private var viewsNeedRefresh = true
     private var renderedSize: CGSize?
     private var renderedInsets: UIEdgeInsets?
@@ -682,6 +718,19 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         if let label = view as? Words {
             label.padding = UIEdgeInsets(top: CGFloat(geometry[offset + 5]), left: CGFloat(geometry[offset + 4]),
                                          bottom: CGFloat(geometry[offset + 7]), right: CGFloat(geometry[offset + 6]))
+            if node.props.flag("onTextLayout") {
+                let lines = label.lineLayout(width: rect.width)
+                if let data = try? JSONSerialization.data(withJSONObject: lines, options: [.sortedKeys]),
+                   let key = String(data: data, encoding: .utf8), textLayouts[id] != key {
+                    textLayouts[id] = key
+                    DispatchQueue.main.async { [weak self, weak node] in
+                        guard let self, let node, self.live[id] === node, self.textLayouts[id] == key else { return }
+                        self.engine.step("topTextLayout", id, ["lines": lines])
+                    }
+                }
+            } else {
+                textLayouts[id] = nil
+            }
         }
         if view.bounds.size != rect.size { view.bounds.size = rect.size }
         let center = CGPoint(x: rect.midX, y: rect.midY)
@@ -742,6 +791,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
                 spareLabels.append(label)
             }
             layouts[id] = nil
+            textLayouts[id] = nil
         }
         func check(_ node: Node) {
             if let prior = old[node.id], prior !== node { discard(node.id) }

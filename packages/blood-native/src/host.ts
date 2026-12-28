@@ -248,6 +248,9 @@ export class Host {
       } else if (typeof value === 'string') {
         input.word(2)
         input.str(value)
+      } else if (typeof value === 'object' && value !== null) {
+        input.word(2)
+        input.str(JSON.stringify(value))
       } else {
         input.word(0)
       }

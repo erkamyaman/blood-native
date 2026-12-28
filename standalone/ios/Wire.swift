@@ -284,7 +284,13 @@ final class Engine {
             case let text as String:
                 words.append(2)
                 words.string(text)
-            default: words.append(0)
+            default:
+                if let value = field(path, payload), JSONSerialization.isValidJSONObject(value),
+                   let data = try? JSONSerialization.data(withJSONObject: value),
+                   let text = String(data: data, encoding: .utf8) {
+                    words.append(2)
+                    words.string(text)
+                } else { words.append(0) }
             }
         }
         send(words)
