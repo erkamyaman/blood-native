@@ -30,6 +30,7 @@ The baseline is [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/). The inst
 | `expo-file-system` 58.0.18 | [Native storage](../standalone/ios/Storage.swift) uses UserDefaults and sandboxed text files. The [Expo host](../packages/blood-native/src/services.ts) has its own storage format. | App files and preferences | Write, restart, read and remove. Test a rejected path. |
 | Screens 4.31.0 and safe area context 5.11.1 | UIKit host handles Tour navigation and insets | WindowInsets and Android back handling | Open a sheet, dismiss it and rotate. |
 | React Native SVG 15.16.0 and WebView 14.0.1 | [Tour SVG subset](../standalone/ios/VectorView.swift) and a [native liquid effect](../standalone/ios/LiquidView.swift). No browser or general SVG engine. | Canvas and native Blood wave simulation | Enable Reduce Motion for the logo. Drag across Liquid. |
+| React Native accessibility props | Label and hint only | Label, hint, role, state, value, actions and `accessible` through [AccessibilityNodeInfo](../standalone/android/src/dev/bloodnative/tour/Accessibility.java) | On a phone with TalkBack, read a tab and a checkbox, press a button and choose an action. |
 | Other Tour services | Wired for links, foreground/background events, timer subscriptions, text sharing, alerts, clipboard copy/read and screen reader announcements | Intents, lifecycle callbacks, system dialogs and accessibility APIs | Cancel a subscription, reopen by URL and dismiss sharing. |
 
 ## Additional bindings

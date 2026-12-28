@@ -23,6 +23,7 @@ final class Renderer {
     private final Map<Integer,Node> live = new HashMap<>();
     private final Map<Integer,Long> boxes = new HashMap<>();
     private final Map<Integer,RectF> frames = new HashMap<>();
+    private final Map<Integer,Accessibility> readers = new HashMap<>();
     private int provenance;
     private boolean rendering;
 
@@ -269,7 +270,7 @@ final class Renderer {
                 return;
             }
         }
-        v.setContentDescription((String)props.get("accessibilityLabel"));
+        readers.get(n.id).update();
         v.setVisibility("none".equals(props.get("display")) ? View.GONE : View.VISIBLE);
         appearance(n,v);
         if (v instanceof TextureView) {
@@ -363,6 +364,7 @@ final class Renderer {
             view = create(n);
             views.put(n.id,view);
             live.put(n.id,n);
+            readers.put(n.id,new Accessibility(view,n,name -> send(n,"topAccessibilityAction","actionName",name)));
         }
         if (view.getParent() != parent) {
             if (view.getParent() != null) ((ViewGroup)view.getParent()).removeView(view);
@@ -508,6 +510,7 @@ final class Renderer {
         if (view.getParent() != null) ((ViewGroup)view.getParent()).removeView(view);
         live.remove(id);
         frames.remove(id);
+        readers.remove(id);
     }
 
     private int renderedWidth = -1, renderedHeight = -1, renderedTop, renderedBottom;

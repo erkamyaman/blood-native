@@ -10,7 +10,7 @@ trap 'rm -rf "$out"' EXIT
 mkdir "$out/classes"
 mkdir "$out/assets"
 cp ../../../../examples/tour/assets/Anton.ttf "$out/assets/"
-javac --release 11 -classpath "$platform" -d "$out/classes" ../../src/dev/bloodnative/tour/Renderer.java RenderTests.java
+javac --release 11 -classpath "$platform" -d "$out/classes" ../../src/dev/bloodnative/tour/{Accessibility,Renderer}.java RenderTests.java
 "$tools/d8" --min-api 28 --lib "$platform" --output "$out" "$out"/classes/dev/bloodnative/tour/*.class
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -A "$out/assets" -o "$out/test.apk"
 (cd "$out" && zip -q test.apk classes.dex)
