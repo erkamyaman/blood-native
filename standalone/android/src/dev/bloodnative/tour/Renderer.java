@@ -621,6 +621,7 @@ final class Renderer {
         JSONArray lines = new JSONArray();
         CharSequence label = text.getText();
         int width = Math.max(1, px(f[offset+2]) - px(f[offset+4]) - px(f[offset+6]));
+        int height = Math.max(0, px(f[offset+3]) - px(f[offset+5]) - px(f[offset+7]));
         int max = num(n,"numberOfLines",0);
         String align = str(n, "textAlign");
         Layout.Alignment alignment = "center".equals(align) ? Layout.Alignment.ALIGN_CENTER :
@@ -634,6 +635,7 @@ final class Renderer {
                 .setEllipsize(max == 0 ? null : TextUtils.TruncateAt.END)
                 .build();
             Paint.FontMetrics metrics = text.getPaint().getFontMetrics();
+            int topOffset = Math.max(0, (height - layout.getHeight()) / 2);
             for (int i = 0; i < layout.getLineCount(); i++) {
                 JSONObject line = new JSONObject();
                 int start = layout.getLineStart(i);
@@ -644,7 +646,7 @@ final class Renderer {
                     : label.subSequence(start, end).toString();
                 line.put("text", visible);
                 line.put("x", (f[offset+4] + layout.getLineLeft(i) / density));
-                line.put("y", (f[offset+5] + layout.getLineTop(i) / density));
+                line.put("y", (f[offset+5] + (topOffset + layout.getLineTop(i)) / density));
                 line.put("width", (layout.getLineRight(i) - layout.getLineLeft(i)) / density);
                 line.put("height", (layout.getLineBottom(i) - layout.getLineTop(i)) / density);
                 line.put("descender", metrics.descent / density);

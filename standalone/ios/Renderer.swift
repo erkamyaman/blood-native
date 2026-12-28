@@ -97,14 +97,16 @@ private final class Words: UILabel {
         return result
     }
 
-    func lineLayout(width: CGFloat) -> [[String: Any]] {
-        guard let attributed = attributedText, width > 0 else { return [] }
+    func lineLayout(size: CGSize) -> [[String: Any]] {
+        let innerWidth = size.width - padding.left - padding.right
+        let innerHeight = size.height - padding.top - padding.bottom
+        guard let attributed = attributedText, innerWidth > 0, innerHeight > 0 else { return [] }
         let font = self.font ?? UIFont.systemFont(ofSize: 14)
         let styled = NSMutableAttributedString(attributedString: attributed)
         styled.addAttribute(.font, value: font, range: NSRange(location: 0, length: styled.length))
         let storage = NSTextStorage(attributedString: styled)
         let manager = NSLayoutManager()
-        let room = CGSize(width: max(1, width - padding.left - padding.right), height: .greatestFiniteMagnitude)
+        let room = CGSize(width: innerWidth, height: innerHeight)
         let container = NSTextContainer(size: room)
         container.lineFragmentPadding = 0
         container.maximumNumberOfLines = numberOfLines > 0 ? numberOfLines : 0
@@ -721,7 +723,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             label.padding = UIEdgeInsets(top: CGFloat(geometry[offset + 5]), left: CGFloat(geometry[offset + 4]),
                                          bottom: CGFloat(geometry[offset + 7]), right: CGFloat(geometry[offset + 6]))
             if node.props.flag("onTextLayout") {
-                let lines = label.lineLayout(width: rect.width)
+                let lines = label.lineLayout(size: rect.size)
                 if let data = try? JSONSerialization.data(withJSONObject: lines, options: [.sortedKeys]),
                    let key = String(data: data, encoding: .utf8), textLayouts[id] != key {
                     textLayouts[id] = key
