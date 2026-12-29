@@ -268,7 +268,24 @@ static void recurring(void) {
     BNNodeFreeRecursive(root);
 }
 
+static void changingCacheCapacity(void) {
+    unsigned char cache[4096] = {0};
+    BNNodeRef root=BNNodeNew(), child=BNNodeNew(), other=BNNodeNew();
+    BNNodeInsertChild(root,child,0);
+    BNNodeStyleSetHeight(child,27);
+    assert(BNNodeCalculateCached(root,180,140,BNDirectionLTR,cache,sizeof cache));
+    float before[16], after[16];
+    assert(BNNodeCopyFrames(root,before,2));
+    assert(BNNodeCalculateCached(other,95,70,BNDirectionLTR,cache,1651));
+    assert(BNNodeCalculateCached(root,180,140,BNDirectionLTR,cache,sizeof cache));
+    assert(BNNodeCopyFrames(root,after,2));
+    for (int i=0; i<16; i++) assert(before[i]==after[i]);
+    BNNodeFreeRecursive(root);
+    BNNodeFreeRecursive(other);
+}
+
 int main(void) {
+    changingCacheCapacity();
     recurring();
     insetChanges();
     stretched_ratio();

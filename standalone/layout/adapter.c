@@ -244,7 +244,19 @@ int BNNodeCalculateCached(BNNodeRef root, float width, float height, BNDirection
         }
     }
     enum { Slots = 3 };
-    size_t stride = capacity ? (capacity-1)/Slots : 0;
+    if (cache && capacity > sizeof(capacity)) {
+        size_t previous;
+        memcpy(&previous,cache,sizeof(previous));
+        if (previous != capacity) {
+            memcpy(cache,&capacity,sizeof(capacity));
+            memset(cache+sizeof(capacity),0,capacity-sizeof(capacity));
+        }
+        cache += sizeof(capacity);
+        capacity -= sizeof(capacity);
+    } else {
+        cache = NULL;
+    }
+    size_t stride = cache ? (capacity-1)/Slots : 0;
     size_t styleBytes = count*StyleCount*sizeof(float);
     size_t frameBytes = count*FrameCount*sizeof(float);
     float key[] = {(float)count,width,height};
