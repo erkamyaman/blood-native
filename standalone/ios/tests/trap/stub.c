@@ -71,5 +71,5 @@ uint32_t bn_rest(uint32_t lo, uint32_t hi, uint8_t *out, size_t length) {
 uint32_t bn_close(uint32_t lo, uint32_t hi) {
     assert(lo == 42 && hi == 0);
     closes++;
-    return mode == 18 || mode == 19 ? 0 : 1;
+    return mode == 18 || mode == 19 || mode == 20 ? 0 : 1;
 }

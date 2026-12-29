@@ -136,19 +136,7 @@ export function explore(trace, run, { limit, prefix = 0, seed = 1 }) {
 
 export function replay(root, trace, minimize = false, search = undefined) {
   regression(trace)
-  const source = openProject(root)
-  check(source.options.app === 'src', 'Replay currently requires an app in src/')
-  const folder = mkdtempSync(join(tmpdir(), 'bn-replay-'))
-  try {
-    writeFileSync(join(folder, 'package.json'), JSON.stringify({ 'blood-native': { blood: source.options.blood } }))
-    for (const path of bloodFiles(source.app)) {
-      if (path.endsWith('_tests.blood')) continue
-      const dest = join(folder, 'src', relative(source.app, path))
-      mkdirSync(dirname(dest), { recursive: true })
-      copyFileSync(path, dest)
-    }
-    const project = openProject(folder)
-    const { name, starts } = syncProject(project)
+  return withTestProject(root, ({ project, folder, name, starts }) => {
     const execute = (sample, probe = false) => {
       const test = regression(sample, name, starts, probe)
       writeFileSync(join(project.app, 'bn_replay_tests.blood'), test)
@@ -180,6 +168,24 @@ export function replay(root, trace, minimize = false, search = undefined) {
     const outcome = initial && !found && !reduction ? initial : execute(reduced)
     if (initial) check(outcome.status === initial.status && outcome.mismatch === initial.mismatch, 'Result changed on replay')
     return { ...outcome, exploration: found?.exploration, trace: reduced, test: regression(reduced, name, starts), probes: reduction?.probes ?? 0, limited: reduction?.limited ?? false }
+  })
+}
+
+export function withTestProject(root, run) {
+  const source = openProject(root)
+  check(source.options.app === 'src', 'Replay currently requires an app in src/')
+  const folder = mkdtempSync(join(tmpdir(), 'bn-replay-'))
+  try {
+    writeFileSync(join(folder, 'package.json'), JSON.stringify({ 'blood-native': { blood: source.options.blood } }))
+    for (const path of bloodFiles(source.app)) {
+      if (path.endsWith('_tests.blood')) continue
+      const dest = join(folder, 'src', relative(source.app, path))
+      mkdirSync(dirname(dest), { recursive: true })
+      copyFileSync(path, dest)
+    }
+    const project = openProject(folder)
+    const { name, starts } = syncProject(project)
+    return run({ project, folder, name, starts })
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }

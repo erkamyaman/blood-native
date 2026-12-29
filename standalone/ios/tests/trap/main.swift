@@ -12,7 +12,7 @@ func exercise(_ scenario: Int32) {
         var stops = 0
         engine.onStop = {
             precondition(closes == (scenario == 1 ? 0 : 1))
-            precondition(Engine.requiresRelaunch == (scenario == 18 || scenario == 19))
+            precondition(Engine.requiresRelaunch == (scenario <= 3 || scenario == 18 || scenario == 19))
             stops += 1
         }
         var cancelled = [Int]()
@@ -31,7 +31,7 @@ func exercise(_ scenario: Int32) {
         engine.setFramesActive(false)
         engine.setFramesActive(true)
         engine.requestFrame()
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        if !Engine.requiresRelaunch { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
         let decoder = Mirror(reflecting: engine).descendant("out")!
         let buffer = Mirror(reflecting: decoder).descendant("buffer") as! [UInt32]
         precondition(buffer.capacity == 0, "Stopped runtime retained its output buffer")
@@ -44,7 +44,7 @@ func exercise(_ scenario: Int32) {
     precondition(closes == (scenario == 1 ? 0 : 1))
 }
 
-for scenario: Int32 in 1...16 { exercise(scenario) }
+for scenario: Int32 in 4...16 { exercise(scenario) }
 
 mode = 17
 steps = 0
@@ -61,14 +61,40 @@ autoreleasepool {
     precondition(commits == 2 && steps == 2)
 }
 precondition(closes == 1)
-exercise(CommandLine.arguments.contains("malformed-close") ? 19 : 18)
+let sibling = Engine()
+let idle = Engine()
+var idleStops = 0
+idle.onStop = { idleStops += 1 }
+let failure = Int32(CommandLine.arguments[1])!
+if failure == 20 {
+    mode = failure
+    closes = 0
+    autoreleasepool { _ = Engine() }
+} else {
+    exercise(failure)
+}
+precondition(Engine.requiresRelaunch)
+let finalSteps = steps
+let beforeSibling = closes
+var siblingStops = 0
+sibling.onStop = { siblingStops += 1 }
+let siblingView = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+sibling.start(siblingView)
+sibling.update(siblingView, keyboard: 210)
+precondition(steps == finalSteps && closes == beforeSibling + 1 && siblingStops == 1)
+precondition(idleStops == 0)
+RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+precondition(steps == finalSteps && closes == beforeSibling + 2 && idleStops == 1 && siblingStops == 1)
+idle.start(siblingView)
+precondition(steps == finalSteps && closes == beforeSibling + 2 && idleStops == 1)
+let finalCloses = closes
 for _ in 0..<30 {
     autoreleasepool {
         let refused = Engine()
         var notified = false
         refused.onStop = { notified = true }
         refused.start(UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 800)))
-        precondition(notified && steps == 2 && closes == 1)
+        precondition(notified && steps == finalSteps && closes == finalCloses)
     }
 }
 print("Passed Plasma engine traps and malformed output")

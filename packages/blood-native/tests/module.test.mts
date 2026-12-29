@@ -9,6 +9,7 @@ import { repository } from '../tools/project.mjs'
 
 const sample = join(repository, 'docs/modules')
 const command = join(repository, 'packages/blood-native/bin/blood-native.mjs')
+const into = process.platform === 'win32' ? '\\| Out-File -Encoding ascii -LiteralPath' : '>'
 const binding = { method: 'getBatteryLevelAsync', as: 'battery_level', returns: 'f64' }
 
 test('rejects malformed contracts and conflicting generated names', () => {
@@ -80,6 +81,24 @@ test('generated generics cannot shadow a contract record', () => {
   assert.match(code, /decode<Msg>/)
 })
 
+test('module --check accepts what Blood reads as the same file', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'blood-module-endings-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const contract = join(repository, 'packages/blood-native/tools/recipes/battery.json')
+  const output = join(root, 'battery.blood')
+  const run = (...args: string[]) => spawnSync(process.execPath, [command, 'module', contract, ...args], { encoding: 'utf8' })
+  const generated = run().stdout
+  const windows = generated.replaceAll('\n', '\r\n')
+  const check = (written: string, encoding: BufferEncoding = 'utf8') => {
+    writeFileSync(output, written, encoding)
+    return run('--check', output).status
+  }
+  assert.equal(check(windows), 0)
+  assert.equal(check(`\uFEFF${windows}`), 0)
+  assert.equal(check(windows.replace('f64', 'str')), 1)
+  assert.equal(check(`\uFEFF${windows}`, 'utf16le'), 1)
+})
+
 test('module --check detects stale and missing output without writing', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'blood-module-check-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -105,14 +124,14 @@ test('module --check detects stale and missing output without writing', (t) => {
   const stale = run('--check', output)
   assert.equal(stale.status, 1, stale.stderr)
   assert.match(stale.stderr, /stale/)
-  assert.match(stale.stderr, /blood-native module -- .* > .*battery bindings\.blood/)
+  assert.match(stale.stderr, new RegExp(`blood-native module -- .* ${into} .*battery bindings\\.blood`))
   assert.equal(readFileSync(output, 'utf8'), generated.stdout)
 
   rmSync(output)
   const missing = run('--check', output)
   assert.equal(missing.status, 1, missing.stderr)
   assert.match(missing.stderr, /missing/)
-  assert.match(missing.stderr, /blood-native module -- .* > .*battery bindings\.blood/)
+  assert.match(missing.stderr, new RegExp(`blood-native module -- .* ${into} .*battery bindings\\.blood`))
   const missingParent = run('--check', join(root, 'bindings', 'battery.blood'))
   assert.equal(missingParent.status, 1, missingParent.stderr)
   assert.match(missingParent.stderr, /Create any missing parent directories first/)
@@ -147,7 +166,7 @@ test('module --check detects stale and missing output without writing', (t) => {
     encoding: 'utf8',
   })
   assert.equal(dashCheck.status, 1, dashCheck.stderr)
-  assert.match(dashCheck.stderr, /blood-native module -- '-battery\.json' > 'generated\.blood'/)
+  assert.match(dashCheck.stderr, new RegExp(`blood-native module -- '-battery\\.json' ${into} 'generated\\.blood'`))
 
   if (process.platform !== 'win32') {
     const pipe = join(root, 'pipe')

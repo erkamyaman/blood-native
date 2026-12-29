@@ -1,24 +1,24 @@
 import UIKit
 
-private var failOpen = true
+private let failOpen = ProcessInfo.processInfo.environment["FAIL_OPEN"] == "1"
 private var failStep = false
-private var failClose = false
+private var malformed = false
 
 func bn_close(_ lo: UInt32, _ hi: UInt32) -> UInt32 {
-    let result = liveClose(lo, hi)
-    return failClose ? 0 : result
+    liveClose(lo, hi)
 }
 
 func bn_open(_ out: UnsafeMutablePointer<UInt8>, _ length: Int) -> UInt32 {
-    if failOpen {
-        failOpen = false
-        return 0
-    }
+    if failOpen { return 0 }
     return liveOpen(out, length)
 }
 
 func bn_step(_ lo: UInt32, _ hi: UInt32, _ input: UnsafePointer<UInt8>, _ size: Int,
              _ out: UnsafeMutablePointer<UInt8>, _ length: Int) -> UInt32 {
+    if malformed {
+        malformed = false
+        return 3
+    }
     if failStep {
         failStep = false
         return 0
@@ -35,22 +35,24 @@ final class Recovery: UIResponder, UIWindowSceneDelegate {
         self.window = window
         window.makeKeyAndVisible()
         Task { @MainActor in
-            await restart(window)
-            let controller = window.rootViewController as! TourController
-            failStep = true
-            precondition(controller.renderer.tap("Explore demos"))
-            precondition(!failStep)
-            await restart(window)
-            let fresh = window.rootViewController as! TourController
-            precondition(fresh.renderer.tap("Explore demos"))
-            await wait { self.views(fresh.view).contains { ($0 as? UILabel)?.text == "LIQUID" } }
-            failClose = true
-            failStep = true
-            precondition(fresh.renderer.tap("LIQUID"))
-            await wait {
-                self.views(fresh.view).contains { ($0 as? UILabel)?.text?.contains("app switcher") == true }
+            if !failOpen {
+                let controller = window.rootViewController as! TourController
+                await wait { self.views(controller.view).contains { ($0 as? UILabel)?.text == "Explore demos" } }
+                malformed = true
+                precondition(controller.renderer.tap("Explore demos"))
+                await restart(window)
+                let fresh = window.rootViewController as! TourController
+                precondition(fresh.renderer.tap("Explore demos"))
+                await wait { self.views(fresh.view).contains { ($0 as? UILabel)?.text == "LIQUID" } }
+                failStep = true
+                precondition(fresh.renderer.tap("LIQUID"))
+                precondition(!failStep)
             }
-            precondition(!views(fresh.view).contains { ($0 as? UIButton)?.configuration?.title == "Restart app" })
+            let stopped = window.rootViewController as! TourController
+            await wait {
+                self.views(stopped.view).contains { ($0 as? UILabel)?.text?.contains("app switcher") == true }
+            }
+            precondition(!views(stopped.view).contains { ($0 as? UIButton)?.configuration?.title == "Restart app" })
             try! Data("passed".utf8).write(to: URL.documentsDirectory.appending(path: "recovery"))
         }
     }

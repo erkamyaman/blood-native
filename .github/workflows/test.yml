@@ -27,19 +27,31 @@ jobs:
         run: |
           curl -fsSL --retry 4 --retry-delay 3 -o "$RUNNER_TEMP/install-blood.sh" https://raw.githubusercontent.com/anomalyco/blood/aca318dd3399d2e5fd63f1c4ac201eb34419c615/tools/install/install.sh
           echo "2e2c0e901fda87443130bc45e69678974c581a466e645b441b3dc0d0dfe44ab8  $RUNNER_TEMP/install-blood.sh" | shasum -a 256 -c -
-          sh "$RUNNER_TEMP/install-blood.sh" --version 0.0.25
+          sh "$RUNNER_TEMP/install-blood.sh" --version 0.0.26
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - name: Install a clang for WebAssembly
         run: sudo apt-get update && sudo apt-get install -y clang lld
       - run: standalone/tests/create.sh
       - run: python3 standalone/tests/packaging.py
+      - run: python3 standalone/tests/watch.py
       - name: Test Plasma layout
         working-directory: standalone/layout
         run: |
           blood test
           tests/native.sh
       - run: npm ci
+      - name: Test Switchblade integrations
+        run: |
+          node --test integrations/switchblade/pack.test.mjs
+          python3 -B examples/switchblade/test_import.py
+          node packages/blood-native/bin/blood-native.mjs test --project examples/switchblade
       - run: node packages/blood-native/bin/blood-native.mjs doctor
       - run: npm test
+      - name: Build and test the documentation
+        working-directory: site
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm test
       - run: npm run test:packages
       - run: npm run check

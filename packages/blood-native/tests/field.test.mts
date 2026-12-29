@@ -25,7 +25,7 @@ class FakeElement {
     this.attributes.delete(name)
   }
   insertBefore(child: FakeElement) {
-    this.children = [child]
+    if (!this.children.includes(child)) this.children.push(child)
   }
   addEventListener(type: string, run: (event?: any) => void) {
     this.listeners.set(type, run)
@@ -50,6 +50,14 @@ class FakeElement {
     this.setSelectionRange(at, at)
     this.listeners.get('input')!()
   }
+  compose(...texts: string[]) {
+    this.listeners.get('compositionstart')?.()
+    for (const text of texts) this.enter(text, text.length)
+  }
+  hear(type: string) {
+    this.listeners.get(type)?.()
+    return this.selection
+  }
 }
 
 const preview = (t: TestContext) => {
@@ -73,6 +81,23 @@ const shown = (t: TestContext, name: string, given: Record<string, unknown>[]) =
 }
 
 const limits = (t: TestContext, given: (number | null)[]) => shown(t, 'maxlength', given.map((maxLength) => ({ maxLength })))
+
+test('a field points to its message until the error is cleared', (t) => {
+  const { dom, root, field } = preview(t)
+  const message = dom.createNode(2, 'Paragraph', 1, { nativeID: 'message' }, {})
+  const error = dom.cloneNodeWithNewProps(field, { 'aria-describedby': 'message', 'aria-invalid': true })
+  dom.completeRoot(1, [error, message])
+  const [input, help] = root.children
+  assert.equal(help.attributes.get('id'), 'message')
+  assert.equal(input.attributes.get('aria-describedby'), help.attributes.get('id'))
+  assert.equal(input.attributes.get('aria-invalid'), 'true')
+  const hint = dom.cloneNodeWithNewProps(error, { 'aria-invalid': null })
+  dom.completeRoot(1, [hint, message])
+  assert.equal(input.attributes.has('aria-invalid'), false)
+  assert.equal(input.attributes.get('aria-describedby'), 'message')
+  dom.completeRoot(1, [dom.cloneNodeWithNewProps(hint, { 'aria-describedby': null }), message])
+  assert.equal(input.attributes.has('aria-describedby'), false)
+})
 
 test('a field without a limit has none', (t) => {
   assert.deepEqual(limits(t, [null]), [undefined])
@@ -100,7 +125,11 @@ const typing = (t: TestContext) => {
     dom.dispatchCommand(field, 'setTextAndSelection', args)
     return input.selection
   }
-  return { page, input, edits, answer }
+  const move = () => {
+    page.document.activeElement = null
+    dom.completeRoot(1, [field])
+  }
+  return { page, input, edits, answer, move }
 }
 
 test('the cursor stays in the middle of a word that the app changes', (t) => {
@@ -121,6 +150,52 @@ test('an answer to older typing changes neither the text nor the cursor', (t) =>
   assert.deepEqual(answer(1, 'BLOAD', -1, -1), ['blooad', 4, 4])
   assert.deepEqual(answer(1, null, 0, 6), ['blooad', 4, 4])
   assert.deepEqual(answer(2, 'BLOOAD', -1, -1), ['BLOOAD', 4, 4])
+})
+
+test('a word that is still being composed is changed once it is confirmed', (t) => {
+  const { input, edits, answer } = typing(t)
+  input.compose('ㅎ')
+  assert.deepEqual(answer(1, '#ㅎ', -1, -1), ['ㅎ', 1, 1])
+  input.enter('한', 1)
+  assert.deepEqual(answer(2, '#한', -1, -1), ['한', 1, 1])
+  assert.deepEqual(input.hear('compositionend'), ['#한', 2, 2])
+  assert.deepEqual(answer(2, '#한!', -1, -1), ['#한!', 3, 3])
+  assert.deepEqual(edits, ['ㅎ', '한'])
+})
+
+test('an answer to an earlier part of a composed word is dropped', (t) => {
+  const { input, answer } = typing(t)
+  input.compose('ㅎ')
+  assert.deepEqual(answer(1, '#ㅎ', -1, -1), ['ㅎ', 1, 1])
+  input.enter('한', 1)
+  assert.deepEqual(input.hear('compositionend'), ['한', 1, 1])
+})
+
+test('a composed word that the browser confirms before it sends the text is kept', (t) => {
+  const { input, answer } = typing(t)
+  input.compose('か')
+  answer(1, '#か', -1, -1)
+  input.value = '蚊'
+  assert.deepEqual(input.hear('compositionend'), ['蚊', 1, 1])
+  input.hear('input')
+  assert.deepEqual(answer(2, '#蚊', -1, -1), ['#蚊', 2, 2])
+})
+
+test('a composed word is changed once when its field loses focus or moves', (t) => {
+  const { page, input, answer, move } = typing(t)
+  const ways = [() => input.hear('blur'), move]
+  ways.forEach((leave, at) => {
+    page.document.activeElement = input
+    input.compose('ㅎ')
+    assert.equal(answer(at + 1, '#ㅎ', -1, -1)[0], 'ㅎ')
+    leave()
+    assert.equal(input.value, '#ㅎ')
+    input.value = 'ㅎ'
+    input.hear('compositionend')
+    input.hear('blur')
+    assert.equal(input.value, 'ㅎ')
+    assert.equal(answer(at + 1, 'B', -1, -1)[0], 'B')
+  })
 })
 
 test('a selection stays on its words and stops at the start of a shorter text', (t) => {

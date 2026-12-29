@@ -21,7 +21,17 @@ final class Renderer {
     private final Typeface anton;
     private final Map<Integer,View> views = new HashMap<>();
     private final Map<Integer,Node> live = new HashMap<>();
-    private final Map<Integer,Long> boxes = new HashMap<>();
+    private final Set<Integer> mounted = new HashSet<>();
+    private final ArrayList<Node> layoutListeners = new ArrayList<>();
+    private final ArrayList<View> orderedViews = new ArrayList<>();
+    private final java.nio.ByteBuffer layoutCache = java.nio.ByteBuffer.allocateDirect(192*1024);
+    private FrameLayout.LayoutParams[] params = new FrameLayout.LayoutParams[32];
+    private View[] targets = new View[16];
+    private int[] ends = new int[16];
+    private int groups;
+    private boolean needsDetails;
+    private int[] pixels = new int[0];
+    private float[] geometry = new float[0];
     private final Map<Integer,RectF> frames = new HashMap<>();
     private int provenance;
     private boolean rendering;
@@ -44,6 +54,13 @@ final class Renderer {
             return new RectF(x, y, x + view.getWidth()/density, y + view.getHeight()/density);
         };
         engine.onCommand = this::command;
+    }
+
+    private boolean foreground = true;
+
+    void foreground(boolean active) {
+        foreground = active;
+        for (View view : views.values()) if (view instanceof Film) ((Film)view).updatePlayback();
     }
 
     void stopMedia() {
@@ -177,9 +194,23 @@ final class Renderer {
         }
     }
 
+    // Android measures scroll content with an unbounded spec in the scroll
+    // direction. That drops empty space after the last child, including the
+    // system bar inset and spacers reserved for offscreen list items.
+    private static boolean measureContent(View child) {
+        ViewGroup.LayoutParams p = child.getLayoutParams();
+        if (p.width < 0 || p.height < 0) return false;
+        child.measure(View.MeasureSpec.makeMeasureSpec(p.width,View.MeasureSpec.EXACTLY),
+                      View.MeasureSpec.makeMeasureSpec(p.height,View.MeasureSpec.EXACTLY));
+        return true;
+    }
+
     private FrameLayout scrollView(Context context,Node n) {
         DragStart drag = new DragStart(n);
         if (n.kind.equals("ScrollView")) return new ScrollView(context) {
+            @Override protected void measureChildWithMargins(View child,int w,int usedW,int h,int usedH) {
+                if (!measureContent(child)) super.measureChildWithMargins(child,w,usedW,h,usedH);
+            }
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
                 boolean handled = super.onInterceptTouchEvent(e);
                 if (handled || e.getActionMasked() == MotionEvent.ACTION_DOWN) drag.track(e,e.getY(),true);
@@ -191,6 +222,9 @@ final class Renderer {
             }
         };
         return new HorizontalScrollView(context) {
+            @Override protected void measureChildWithMargins(View child,int w,int usedW,int h,int usedH) {
+                if (!measureContent(child)) super.measureChildWithMargins(child,w,usedW,h,usedH);
+            }
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
                 boolean handled = super.onInterceptTouchEvent(e);
                 if (handled || e.getActionMasked() == MotionEvent.ACTION_DOWN) drag.track(e,e.getX(),true);
@@ -370,7 +404,24 @@ final class Renderer {
             parent.addView(view,index);
         }
         long box = BloodLayout.create();
-        boxes.put(n.id,box);
+        if (box == 0) throw new OutOfMemoryError("Layout node");
+        try {
+            return populate(n,view,box,retained);
+        } catch (RuntimeException | Error failure) {
+            BloodLayout.free(box);
+            throw failure;
+        }
+    }
+
+    private long populate(Node n,View view,long box,boolean retained) {
+        mounted.add(n.id);
+        Node listener = Boolean.TRUE.equals(n.props.get("onLayout")) ? n : null;
+        layoutListeners.add(listener);
+        needsDetails |= listener != null || view instanceof TextView;
+        boolean plainLeaf = view.getClass()==FrameLayout.class && n.children.isEmpty()
+                && view.getParent().getClass()==FrameLayout.class;
+        if (!needsDetails) group(view,plainLeaf ? (View)view.getParent() : view,orderedViews.size());
+        orderedViews.add(view);
         update(n,view,box,retained);
         if (!(view instanceof FrameLayout)) return box;
         FrameLayout container = (FrameLayout)view;
@@ -394,6 +445,7 @@ final class Renderer {
             boolean tab = child.kind.equals("RNSTabsScreenAndroid");
             if (tab && !str(child,"screenKey").equals(selected)) continue;
             long sub = build(child,container,next++);
+            BloodLayout.add(box,sub);
             View part = views.get(child.id);
             if ("RNSScreen".equals(child.kind)) {
                 if (child == foreground) foreground = null;
@@ -402,7 +454,6 @@ final class Renderer {
             }
             if (container.getChildAt(next - 1) != part) reorder = true;
             if (reorder) part.bringToFront();
-            BloodLayout.add(box,sub);
             if (tab) BloodLayout.style(sub,"bottom",Integer.toString(56 + bottomInset()));
         }
         if (visibleHeader != null) header(container,n,visibleHeader,box,sheet);
@@ -472,34 +523,84 @@ final class Renderer {
         bar.bringToFront();
     }
 
-    private void place(Node n) {
-        Long box = boxes.get(n.id);
-        if (box == null) return;
-        float[] f = BloodLayout.frame(box);
-        View v = views.get(n.id);
+    private boolean solve(long tree) {
+        float w = root.getWidth()/density, h = root.getHeight()/density;
+        if (needsDetails) return BloodLayout.layout(tree,w,h,layoutCache);
+        int count = layoutListeners.size();
+        if (pixels.length/4 < count) pixels = new int[Math.max(count*4,pixels.length*2)];
+        return BloodLayout.solvePixels(tree,w,h,layoutCache,pixels,count,density);
+    }
+
+    private void place(long tree) {
+        int count = layoutListeners.size();
+        if (!needsDetails) {
+            placePixels();
+            return;
+        }
+        if (geometry.length/8 < count) geometry = new float[Math.max(count*8,geometry.length*2)];
+        if (!BloodLayout.frames(tree,geometry,count)) throw new IllegalStateException("Layout tree mismatch");
+        for (int i=0; i<count; i++) place(layoutListeners.get(i),orderedViews.get(i),geometry,i*8);
+    }
+
+    private void group(View view,View target,int index) {
+        if (index == params.length) params = Arrays.copyOf(params,index*2);
+        params[index] = (FrameLayout.LayoutParams)view.getLayoutParams();
+        if (groups == 0 || targets[groups-1] != target) {
+            if (groups == targets.length) {
+                targets = Arrays.copyOf(targets,groups*2);
+                ends = Arrays.copyOf(ends,groups*2);
+            }
+            targets[groups++] = target;
+        }
+        ends[groups-1] = index+1;
+    }
+
+    private void placePixels() {
+        int[] f = pixels;
+        FrameLayout.LayoutParams[] batch = params;
+        int i = 0;
+        for (int g=0; g<groups; g++) {
+            int end = ends[g];
+            boolean changed = false;
+            for (; i<end; i++) {
+                FrameLayout.LayoutParams p = batch[i];
+                int offset = i*4;
+                int left = f[offset], top = f[offset+1], width = f[offset+2], height = f[offset+3];
+                if (p.width == width && p.height == height && p.leftMargin == left && p.topMargin == top) continue;
+                p.width = width;
+                p.height = height;
+                p.leftMargin = left;
+                p.topMargin = top;
+                changed = true;
+            }
+            if (changed) targets[g].requestLayout();
+        }
+    }
+
+    private void place(Node n,View v,float[] f,int offset) {
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams)v.getLayoutParams();
-        int width = px(f[2]), height = px(f[3]), left = px(f[0]), top = px(f[1]);
+        int width = px(f[offset+2]), height = px(f[offset+3]), left = px(f[offset+0]), top = px(f[offset+1]);
         if (p.width != width || p.height != height || p.leftMargin != left || p.topMargin != top) {
             p.width = width;
             p.height = height;
             p.leftMargin = left;
             p.topMargin = top;
-            v.setLayoutParams(p);
+            v.requestLayout();
         }
         if (v instanceof TextView && !(v instanceof Switch)) {
-            int l = px(f[4]), t = px(f[5]), r = px(f[6]), b = px(f[7]);
+            int l = px(f[offset+4]), t = px(f[offset+5]), r = px(f[offset+6]), b = px(f[offset+7]);
             if (v.getPaddingLeft()!=l || v.getPaddingTop()!=t || v.getPaddingRight()!=r || v.getPaddingBottom()!=b) {
                 v.setPadding(l,t,r,b);
             }
         }
-        if (Boolean.TRUE.equals(n.props.get("onLayout"))) {
-            RectF rect = new RectF(f[0],f[1],f[0]+f[2],f[1]+f[3]);
+        if (n != null) {
+            float x=f[offset+0], y=f[offset+1], w=f[offset+2], h=f[offset+3];
+            RectF rect = new RectF(x,y,x+w,y+h);
             if (!rect.equals(frames.put(n.id,rect))) root.post(() -> {
                 if (rect.equals(frames.get(n.id)))
-                    send(n,"topLayout","layout",data("x",f[0],"y",f[1],"width",f[2],"height",f[3]));
+                    send(n,"topLayout","layout",data("x",x,"y",y,"width",w,"height",h));
             });
         }
-        for (Node child:n.children) place(child);
     }
 
     private void discard(int id) {
@@ -535,13 +636,14 @@ final class Renderer {
         renderedWidth = -1;
         rendering = true;
         try {
-            boxes.clear();
+            mounted.clear();
             int next = 0;
             for (Node n:engine.roots) {
-                long tree = build(n,root,next++);
+                long tree = 0;
                 try {
-                    if (BloodLayout.layout(tree,root.getWidth()/density,root.getHeight()/density)) {
-                        place(n);
+                    tree = build(n,root,next++);
+                    if (solve(tree)) {
+                        place(tree);
                         renderedWidth = root.getWidth();
                         renderedHeight = root.getHeight();
                         renderedTop = topInset();
@@ -549,19 +651,81 @@ final class Renderer {
                     }
                     else android.util.Log.e("Plasma","Layout failed for root " + n.id);
                 } finally {
-                    BloodLayout.free(tree);
+                    needsDetails = false;
+                    if (groups != 0) {
+                        Arrays.fill(params,0,ends[groups-1],null);
+                        Arrays.fill(targets,0,groups,null);
+                        groups = 0;
+                    }
+                    layoutListeners.clear();
+                    orderedViews.clear();
+                    if (tree != 0) BloodLayout.free(tree);
                 }
             }
-            for (int id:new ArrayList<>(views.keySet())) if (!boxes.containsKey(id)) discard(id);
+            for (int id:new ArrayList<>(views.keySet())) if (!mounted.contains(id)) discard(id);
         } finally {
             rendering = false;
         }
     }
 
-    private final class Film extends TextureView implements TextureView.SurfaceTextureListener {
+    interface Playback {
+        void prepare(Context context, Uri uri, Surface surface, Runnable ready, Runnable failed, Runnable ended) throws Exception;
+        void loop(boolean enabled);
+        void play(boolean enabled);
+        void release();
+    }
+
+    private static final class SystemPlayback implements Playback {
+        private final MediaPlayer player = new MediaPlayer();
+
+        public void prepare(Context context, Uri uri, Surface surface, Runnable ready, Runnable failed, Runnable ended) throws Exception {
+            player.setSurface(surface);
+            if ("android.resource".equals(uri.getScheme())) {
+                int id = context.getResources().getIdentifier(uri.getLastPathSegment(),"raw",context.getPackageName());
+                try (android.content.res.AssetFileDescriptor fd = context.getResources().openRawResourceFd(id)) {
+                    player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
+                }
+            } else player.setDataSource(context,uri);
+            player.setOnPreparedListener(p -> {
+                p.seekTo(0);
+                ready.run();
+            });
+            player.setOnCompletionListener(p -> ended.run());
+            player.setOnErrorListener((p,what,extra) -> {
+                android.util.Log.w("BloodTour","Player failed: "+what+" "+extra);
+                failed.run();
+                return true;
+            });
+            player.prepareAsync();
+        }
+
+        public void loop(boolean enabled) { player.setLooping(enabled); }
+        public void play(boolean enabled) {
+            if (enabled) player.start();
+            else if (player.isPlaying()) player.pause();
+        }
+        public void release() {
+            player.setOnPreparedListener(null);
+            player.setOnCompletionListener(null);
+            player.setOnErrorListener(null);
+            player.release();
+        }
+    }
+
+    private static Playback playback() throws ReflectiveOperationException {
+        try {
+            return Class.forName("dev.bloodnative.tour.Media3Playback").asSubclass(Playback.class)
+                .getDeclaredConstructor().newInstance();
+        } catch (ClassNotFoundException absent) {
+            return new SystemPlayback();
+        }
+    }
+
+    final class Film extends TextureView implements TextureView.SurfaceTextureListener {
         final Node node;
         String source = "";
-        MediaPlayer player;
+        Playback player;
+        int generation;
         Surface surface;
         boolean looping, playing, prepared;
 
@@ -579,58 +743,65 @@ final class Renderer {
         }
 
         void release() {
+            generation++;
             prepared = false;
-            if (player != null) player.release();
-            if (surface != null) surface.release();
+            Playback old = player;
             player = null;
+            if (old != null) old.release();
+            if (surface != null) surface.release();
             surface = null;
+        }
+
+        void ended(int attempt) {
+            if (generation == attempt) playing = false;
+        }
+
+        void failed(int attempt) {
+            if (generation != attempt) return;
+            prepared = false;
+            new android.os.Handler(getContext().getMainLooper()).post(() -> {
+                if (generation != attempt) return;
+                release();
+                send(node,"topMissing","retry",true);
+            });
         }
 
         void start(SurfaceTexture texture) {
             release();
+            int attempt = generation;
+            if (source.isEmpty()) return;
             try {
                 JSONArray spec = new JSONArray(source);
                 Uri uri = Uri.parse(spec.getJSONArray(spec.length()-1).getJSONObject(0).getString("uri"));
                 surface = new Surface(texture);
-                player = new MediaPlayer();
-                player.setSurface(surface);
-                if ("android.resource".equals(uri.getScheme())) {
-                    int id = getResources().getIdentifier(uri.getLastPathSegment(),"raw",getContext().getPackageName());
-                    try (android.content.res.AssetFileDescriptor fd = getResources().openRawResourceFd(id)) {
-                        player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
-                    }
-                } else player.setDataSource(getContext(),uri);
-                player.setOnPreparedListener(p -> {
-                    if (player != p) return;
+                player = playback();
+                player.prepare(getContext(),uri,surface,() -> {
+                    if (generation != attempt || prepared) return;
                     prepared = true;
-                    p.setLooping(looping);
-                    p.seekTo(0);
+                    player.loop(looping);
+                    if (playing) updatePlayback();
                     send(node,"topFirstFrameRender");
-                    if (playing && player == p) p.start();
-                });
-                player.setOnErrorListener((p,what,extra) -> {
-                    if (player != p) return true;
-                    prepared = false;
-                    android.util.Log.w("BloodTour","Player failed: "+what+" "+extra);
-                    post(() -> send(node,"topMissing","retry",true));
-                    return true;
-                });
-                player.prepareAsync();
+                },() -> failed(attempt),() -> ended(attempt));
             } catch (Exception err) {
                 android.util.Log.w("BloodTour","Could not play video",err);
-                release();
-                post(() -> send(node,"topMissing","retry",true));
+                failed(attempt);
             }
         }
 
+        void updatePlayback() {
+            if (prepared) player.play(playing && foreground);
+        }
+
         void command(String method,JSONArray args) {
-            if (method.equals("player.loop")) looping = args.optBoolean(0);
-            else if (method.equals("player.play")) playing = true;
+            if (method.equals("player.loop")) {
+                looping = args.optBoolean(0);
+                if (prepared) player.loop(looping);
+                return;
+            }
+            if (method.equals("player.play")) playing = true;
             else if (method.equals("player.pause")) playing = false;
-            if (player == null || !prepared) return;
-            if (method.equals("player.loop")) player.setLooping(looping);
-            else if (playing) player.start();
-            else if (player.isPlaying()) player.pause();
+            else return;
+            updatePlayback();
         }
 
         public void onSurfaceTextureAvailable(SurfaceTexture texture,int w,int h) { start(texture); }

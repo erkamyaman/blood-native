@@ -40,13 +40,19 @@ const shown = (t: TestContext, name: string, pictures: string[], resizeMode?: st
 
 test('the browser chooses between the sharper files of a picture', (t) => {
   const pictures = ['map.png', 'map@2x.png', 'map@3x.png', 'pets/v1.dog.jpg', 'pets/v1.dog@3x.jpg', 'my dog.png', 'my dog@2x.png']
-  assert.deepEqual(shown(t, 'map.png', pictures), { src: 'assets/map.png', srcset: 'assets/map.png 1x, assets/map@2x.png 2x, assets/map@3x.png 3x' })
-  assert.deepEqual(shown(t, 'pets/v1.dog.jpg', pictures), { src: 'assets/pets/v1.dog.jpg', srcset: 'assets/pets/v1.dog.jpg 1x, assets/pets/v1.dog@3x.jpg 3x' })
-  assert.deepEqual(shown(t, 'my dog.png', pictures), { src: 'assets/my dog.png', srcset: 'assets/my%20dog.png 1x, assets/my%20dog@2x.png 2x' })
+  assert.deepEqual(shown(t, 'map.png', pictures), { src: 'assets/map.png', srcset: 'assets/map.png 1x, assets/map%402x.png 2x, assets/map%403x.png 3x' })
+  assert.deepEqual(shown(t, 'pets/v1.dog.jpg', pictures), { src: 'assets/pets/v1.dog.jpg', srcset: 'assets/pets/v1.dog.jpg 1x, assets/pets/v1.dog%403x.jpg 3x' })
+  assert.deepEqual(shown(t, 'my dog.png', pictures), { src: 'assets/my%20dog.png', srcset: 'assets/my%20dog.png 1x, assets/my%20dog%402x.png 2x' })
 })
 
 test('a picture without a sharper file is shown as it is', (t) => {
   assert.deepEqual(shown(t, 'map.png', ['map.png', 'bigmap@2x.png']), { src: 'assets/map.png' })
+})
+
+test('a picture whose name has #, ? or % keeps its whole name in the address', (t) => {
+  assert.deepEqual(shown(t, 'step#1.png', ['step#1.png']), { src: 'assets/step%231.png' })
+  assert.deepEqual(shown(t, 'why?.png', ['why?.png']), { src: 'assets/why%3F.png' })
+  assert.deepEqual(shown(t, 'pets/50%.png', ['pets/50%.png']), { src: 'assets/pets/50%25.png' })
 })
 
 test('a centered picture is drawn from the file that has its size', (t) => {

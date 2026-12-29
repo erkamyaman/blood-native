@@ -55,6 +55,16 @@ fn available_main(s: [f32], w: [f32], f: [f32], node: u64, axis: u64) -> f32 {
     let outer = base-w[a+4+axis]-w[a+6+axis]
     positive(bound(s,p,axis,outer,base)-inset(f,node,axis))
 }
+fn depends_on_container(s: [f32], p: u64) -> bool {
+    if s[p+12] > 0.0 || s[p+17] > 0.0 { return true }
+    for k in 40..46 {
+        if s[p+k] == 1.0 { return true }
+    }
+    for k in 47..55 {
+        if s[p+k] == 1.0 { return true }
+    }
+    false
+}
 fn intrinsic(s: [f32], mut w: [f32], mut f: [f32], node: u64, assigned: bool) {
     let p = node*64
     let a = node*16
@@ -176,7 +186,9 @@ fn distribute(s: [f32], mut w: [f32], mut f: [f32], parent: u64, start: u64, end
     }
     if count == 0.0 { return }
     let remaining = free
-    for pass in 0..2 {
+    let flex = (free > 0.0 && grow > 0.0) || (free < 0.0 && shrink > 0.0)
+    let passes = if flex { 2u64 } else { 0u64 }
+    for pass in 0..passes {
         let available = remaining
         let grow_total = larger(1.0,grow)
         let shrink_total = shrink
@@ -247,7 +259,7 @@ fn distribute(s: [f32], mut w: [f32], mut f: [f32], parent: u64, start: u64, end
     }
 }
 
-fn arrange(s: [f32], mut w: [f32], mut f: [f32], node: u64) {
+fn arrange(s: [f32], mut w: [f32], mut f: [f32], node: u64, dependent: bool) {
     let p = node*64
     let first = s[p].to_u64()
     let end = first+s[p+1].to_u64()
@@ -271,7 +283,7 @@ fn arrange(s: [f32], mut w: [f32], mut f: [f32], node: u64) {
         if w[a+2+axis] != limit || w[a+3-axis] != cross || (w[a+15] < 0.0 && s[c+12] > 0.0) {
             w[a+2+axis] = limit
             w[a+3-axis] = cross
-            intrinsic(s,mut w,mut f,j,true)
+            if dependent { intrinsic(s,mut w,mut f,j,true) }
         }
         w[a+9] = 0.0
         w[a+10] = 0.0
@@ -289,6 +301,11 @@ fn arrange(s: [f32], mut w: [f32], mut f: [f32], node: u64) {
         if known(s[c+8]) { basis = prop(s,c,8,main) }
         else if s[c+11] > 0.0 && s[p+59] != 1.0 { basis = 0.0 }
         w[a+8] = larger(inset(f,j,axis),bound(s,c,axis,basis,main))
+        f[j*10+2+axis] = w[a+8]
+        if s[p+17] == 0.0 {
+            seen = true
+            continue
+        }
         let total = w[a+8]+w[a+4+axis]+w[a+6+axis]
         if s[p+17] > 0.0 && seen && used+gap+total > main {
             w[start*16+12] = j.to_f32()
@@ -353,11 +370,13 @@ pub fn layout(s: [f32], mut w: [f32], mut f: [f32], width: f32, height: f32) -> 
     let count = s.len/64
     if count == 0 || count > 1000000 || s.len%64 != 0 || w.len < count*16 || f.len < count*10 || !valid(width) || !valid(height) { return 0 }
     w[15] = 0.0
+    let dependent = false
     let next = 1u64
     for node in 0..count {
         let p = node*64
         if node >= next || !index(s[p],count.to_f32()) || !index(s[p+1],count.to_f32()) { return 0 }
         if s[p+1] > 0.0 && s[p].to_u64() != next { return 0 }
+        if !dependent && depends_on_container(s,p) { dependent = true }
         let first = next
         next += s[p+1].to_u64()
         if next > count { return 0 }
@@ -374,7 +393,8 @@ pub fn layout(s: [f32], mut w: [f32], mut f: [f32], width: f32, height: f32) -> 
         for i in 0..count*10 { f[i] = 0.0 }
         return 1
     }
-    for pass in 0..3 {
+    let passes = if dependent { 3u64 } else { 1u64 }
+    for pass in 0..passes {
         for i in 0..count { intrinsic(s,mut w,mut f,count-1-i,false) }
         f[0] = 0.0
         f[1] = 0.0
@@ -382,7 +402,7 @@ pub fn layout(s: [f32], mut w: [f32], mut f: [f32], width: f32, height: f32) -> 
         f[3] = if known(s[3]) { w[1] } else { bound(s,0,1,height,height) }
         f[2] = larger(f[2],inset(f,0,0))
         f[3] = larger(f[3],inset(f,0,1))
-        for i in 0..count { arrange(s,mut w,mut f,i) }
+        for i in 0..count { arrange(s,mut w,mut f,i,dependent) }
     }
     1
 }

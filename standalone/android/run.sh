@@ -42,10 +42,18 @@ sed -e "s/android:scheme=\"bloodtour\"/android:scheme=\"$scheme\"/" -e "s/androi
 if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
   sed -i.bak 's/<application /<application android:debuggable="true" /' "$out/AndroidManifest.xml"
 fi
+classpath="$platform:$out/zxing.jar"
+libs=("$out/zxing.jar")
+sources=(standalone/android/src/dev/bloodnative/tour/*.java)
+if [ "${PLASMA_MEDIA3:-0}" = 1 ]; then
+  source standalone/android/media3.sh
+fi
 "$tools/aapt2" link -I "$platform" --manifest "$out/AndroidManifest.xml" --rename-manifest-package "$android_id" -A "$out/assets" ${resources[@]+"${resources[@]}"} --auto-add-overlay -0 mp4 -o "$out/unsigned.apk"
-javac --release 11 -classpath "$platform:$out/zxing.jar" -d "$out/classes" standalone/android/src/dev/bloodnative/tour/*.java
-"$tools/d8" --min-api 28 --lib "$platform" --output "$out/apk" "$out/zxing.jar" "$out"/classes/dev/bloodnative/tour/*.class
-(cd "$out/apk" && zip -q -r "$out/unsigned.apk" classes.dex lib)
+javac --release 11 -classpath "$classpath" -d "$out/classes" "${sources[@]}"
+jar cf "$out/classes.jar" -C "$out/classes" .
+libs+=("$out/classes.jar")
+"$tools/d8" --min-api 28 --lib "$platform" --output "$out/apk" "${libs[@]}"
+(cd "$out/apk" && zip -q -r "$out/unsigned.apk" classes*.dex lib)
 "$tools/zipalign" -f 4 "$out/unsigned.apk" "$out/aligned.apk"
 key="$out/debug.keystore"
 if [ ! -f "$key" ]; then

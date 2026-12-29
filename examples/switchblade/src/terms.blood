@@ -1,0 +1,79 @@
+namespace app
+
+priv const SWAR_ALL: u64 = 0xffff_ffff_ffff_ffff
+priv const SWAR_LANE: u64 = 0xff
+
+@inline
+@budget(max_heap_allocs: 0)
+priv fn is_word_sep(b: u8) -> bool {
+    b == ' ' || b == '/' || b == '\\' || b == '-' || b == '_' || b == '.' || b == '(' || b == ')' || b == '[' || b == ']' || b == '{' || b == '}' || b == ':'
+}
+
+@budget(max_heap_allocs: 0)
+priv fn find_sub_from(hay: str, needle: str, start: u64) -> Option<u64> {
+    if start > hay.len() { return .None }
+    std.text.find_sub_in(hay, start, hay.len(), needle)
+}
+
+priv fn split_query_terms(query: str) -> Vec<str> {
+    std.text.split_whitespace(std.text.lower(query))
+}
+priv fn bytes_into_str(buf: std.bytes.Bytes) -> str {
+    std.bytes.to_str(buf.view_of()) ?? ""
+}
+
+priv fn skip_spaces(s: str, from: u64) -> u64 {
+    std.text.skip_bytes(s, from, std.text.is_ascii_space)
+}
+
+priv fn fmt_trimmed_end(raw: str) -> u64 {
+    let end: u64 = raw.len()
+    if raw.contains(".") {
+        while end > 0 && raw.byte(end - 1) == '0' { end = end - 1 }
+        if end > 0 && raw.byte(end - 1) == '.' { end = end - 1 }
+    }
+    end
+}
+
+priv fn fmt_sci(v: f64, frac_digits: u8) -> str {
+    if std.f64.is_nan(v) { return "NaN" }
+    if !std.f64.is_finite(v) { return if v < 0.0 { "-inf" } else { "inf" } }
+    let m: f64 = v.abs()
+    let exp: i64 = 0
+    while m >= 10.0 { m = m * 0.1; exp = exp + 1 }
+    while m > 0.0 && m < 1.0 { m = m * 10.0; exp = exp - 1 }
+    let raw: str = ""
+    std.text.push_f64(mut raw, m, frac_digits)
+    let carried: bool = raw.starts_with("10")
+    let out: str = if v < 0.0 { "-" } else { "" }
+    out.push(if carried { "1" } else { raw[0..fmt_trimmed_end(raw)].clone() })
+    out.push("e")
+    std.text.push_i64(mut out, if carried { exp + 1 } else { exp })
+    out
+}
+
+priv fn dt_squash(query: str) -> str {
+    let lower: str = std.text.lower(std.text.trim(query))
+    let buf = std.bytes.Bytes.with_capacity(lower.len())
+    let i: u64 = 0
+    let gap: bool = false
+    while i < lower.len() {
+        let b: u8 = lower.byte(i)
+        if std.text.is_ascii_space(b) {
+            gap = true
+        } else {
+            if gap { buf.push_byte(' '); gap = false }
+            buf.push_byte(b)
+        }
+        i = i + 1
+    }
+    bytes_into_str(buf)
+}
+
+priv fn fmt_decimal_trimmed(v: f64, frac_digits: u8) -> str {
+    let raw: str = ""
+    std.text.push_f64(mut raw, v, frac_digits)
+    let end: u64 = fmt_trimmed_end(raw)
+    let out: str = if end == 0 { "0" } else { raw[0..end].clone() }
+    if out == "-0" { "0" } else { out }
+}

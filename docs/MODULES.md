@@ -69,7 +69,7 @@ Each binding has a Blood name in `as`, one native `method` or `event`, an option
 }
 ```
 
-For a custom contract, run `npx blood-native module battery.json > src/custom.blood` in an app without the built-in battery bindings. Declare named response types such as `BatteryReading` in your app. The built-in recipes supply their own records. Give the output its own file. Shell redirection truncates an existing file even if generation fails.
+For a custom contract, run `npx blood-native module battery.json > src/custom.blood` in an app without the built-in battery bindings. Declare named response types such as `BatteryReading` in your app. The built-in recipes supply their own records. Give the output its own file. Shell redirection truncates an existing file even if generation fails. In PowerShell, write the file with `| Out-File -Encoding ascii src/custom.blood` instead of `>`.
 
 Declare the record in your app. Blood derives the JSON codec at compile time. Match field names to the native payload.
 

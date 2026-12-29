@@ -8,7 +8,7 @@ final class Playback: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: scene as! UIWindowScene)
         let controller = TourController()
         window.rootViewController = controller
-        controller.open(URL(string: "bloodtour://video")!)
+        controller.open(URL(string: "bloodtour://video")!, launch: true)
         self.window = window
         window.makeKeyAndVisible()
         Task { @MainActor in

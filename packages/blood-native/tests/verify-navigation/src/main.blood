@@ -1,0 +1,28 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State { screen: i64 = 0 }
+
+@derive(Eq)
+pub enum Msg { Open, Back }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .Open => { s.screen = 1 }
+        .Back => { s.screen = 2 }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let button = native.Style { width: 180.0, padding_y: 16.0, radius: 15.0, background: native.rgb(0xC4122F), color: native.WHITE, font_size: 18.0, weight: .Semibold }
+    v.col("screen", native.Style { flex: 1.0, align: .Center, justify: .Center, gap: 24.0, background: native.WHITE }) { v =>
+        v.text("tab", if s.screen == 1 { "Message" } else { "Inbox" }, native.Style { font_size: 16.0, color: native.rgb(0xC4122F) })
+        let title = if s.screen == 0 { "Inbox" } else if s.screen == 1 { "Trip details" } else { "Unavailable" }
+        v.text("title", title, native.Style { font_size: 38.0, weight: .Bold, color: native.rgb(0x111111) })
+        if s.screen == 0 {
+            v.button("open", "Open", .Open, button)
+        } else if s.screen == 1 {
+            v.button("back", "Back", .Back, button)
+        }
+    }
+}

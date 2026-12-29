@@ -17,7 +17,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
         if let name = ProcessInfo.processInfo.environment["TOUR_PAGE"] {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 if name == "menu" { _ = controller.renderer.tap("Explore demos") }
-                else if let url = URL(string: "bloodtour://\(name)") { controller.open(url) }
+                else if let url = URL(string: "bloodtour://\(name)") { controller.open(url, launch: false) }
             }
         }
     }
@@ -32,7 +32,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
         guard let controller = window?.rootViewController as? TourController else { return }
-        for context in contexts { controller.open(context.url) }
+        for context in contexts { controller.open(context.url, launch: false) }
     }
 }
 
@@ -46,7 +46,21 @@ final class TourController: UIViewController {
     private let profile = ProcessInfo.processInfo.environment["PLASMA_PROFILE"] == "1" ? RenderSample() : nil
     private var visible = false
 
-    func open(_ url: URL, launch: Bool = false) {
+    override var keyCommands: [UIKeyCommand]? {
+        guard let keys = Bundle.main.infoDictionary?["PlasmaShortcuts"] as? [String: String] else { return super.keyCommands }
+        return (super.keyCommands ?? []) + keys.sorted { $0.key < $1.key }.map { key, title in
+            let command = UIKeyCommand(input: key, modifierFlags: .command, action: #selector(shortcut(_:)))
+            command.discoverabilityTitle = title
+            return command
+        }
+    }
+
+    @objc private func shortcut(_ sender: UIKeyCommand) {
+        guard let key = sender.input, let url = URL(string: "plasma-key://\(key)") else { return }
+        open(url, launch: false)
+    }
+
+    func open(_ url: URL, launch: Bool) {
         loadViewIfNeeded()
         modules.open(url, launch: launch)
     }
