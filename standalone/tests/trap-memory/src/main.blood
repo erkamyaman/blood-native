@@ -8,6 +8,7 @@ pub enum Msg { Probe(str) }
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     let .Probe(mode) = move msg
+    if mode == "lg" { s.count = 1; return }
     if s.payload.is_empty() {
         for i in 0..131072 { s.payload.push(i) }
     }
@@ -16,5 +17,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
 
 pub fn draw(s: State, mut v: native.View<Msg>) {
     v.on_link { move url => .Probe(move url) }
+    if s.count == 1 {
+        v.text("large", std.text.repeat("x", 1048576), native.Style {})
+    }
     v.text("count", "Count ${s.count}", native.Style {})
 }

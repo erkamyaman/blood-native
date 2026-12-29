@@ -11,3 +11,7 @@ The test warms the allocator with five ordinary engine lifetimes. It then compar
 This is an opt-in diagnostic for [Blood issue 950](https://github.com/anomalyco/blood/issues/950). It currently exits 1 on Blood 0.0.25 and 0.0.26. It requires a successful close and checks that retained growth stays under a 128 KiB noise allowance. Passing this probe alone cannot establish cleanup for every kind of trap.
 
 The Android engine tests and iOS trap tests cover a separate case. If one engine fails, idle engines in the same process close on the next main loop turn, even if they never receive another event. The registry holds weak references. A failed engine still needs a new process before it can run again. The tests above measure the allocation left by the failing callback itself.
+
+## Oversized replies
+
+Run `./run.sh --large` or `./run.sh --large emulator-5580` to test output storage independently of the trap. The app sends a 1 MiB text node. The probe checks short reads, two identical full retries, and at least 1 MiB reclaimed when a new step supersedes the reply. Plasma keeps buffers of up to 1 MiB for reuse. Larger replies may require a new allocation each frame. This check returns success on normal cleanup. It does not test recovery from a failed callback.
