@@ -8,6 +8,10 @@ The [adapter](adapter.c) walks the view tree in breadth-first order and measures
 
 The native interface takes separate style, work and frame buffers. Lengths count floats. Each node uses 64 style values, 16 scratch values and 10 frame values. The first four output values are the parent-relative left, top, width and height. Next come four insets and the requested text width. The final value is reserved. The adapter returns zero if the input is invalid, it cannot allocate its buffers or Blood rejects the tree. Both hosts skip placement and layout events for that root until the next successful draw.
 
+Fixed-size trees can settle in one pass. Wrapping, aspect ratios and relative sizing can require additional passes. Android keeps up to three recent layouts in a 192 KiB buffer per renderer. Reuse requires identical viewport dimensions, tree structure and encoded styles. Trees with native measurements always run the solver, as do trees too large for a slot.
+
+Android copies all frames in one JNI call per root. The adapter writes them in mount order, including each parent before its children. Only mounted views get slots. Layout callbacks capture their values before the next root can reuse the buffer.
+
 ## Checks
 
 Run these commands from this directory with Blood 0.0.25.

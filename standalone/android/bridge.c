@@ -83,23 +83,22 @@ JNIEXPORT void JNICALL LAYOUT(measure)(JNIEnv *env, jclass cls, jlong node, jobj
     BNNodeSetMeasureFunc(n,sizeView);
 }
 
-JNIEXPORT jboolean JNICALL LAYOUT(layout)(JNIEnv *env, jclass cls, jlong root, jfloat width, jfloat height) {
+JNIEXPORT jboolean JNICALL LAYOUT(layout)(JNIEnv *env, jclass cls, jlong root, jfloat width, jfloat height, jobject cache) {
     current = env;
     layoutClass = cls;
-    int success = BNNodeCalculateLayout(NODE(root),width,height,BNDirectionLTR);
+    int success = BNNodeCalculateCached(NODE(root),width,height,BNDirectionLTR,BYTES(cache),SIZE(cache));
     current = NULL;
     layoutClass = NULL;
     return success ? JNI_TRUE : JNI_FALSE;
 }
 
-JNIEXPORT jfloatArray JNICALL LAYOUT(frame)(JNIEnv *env, jclass cls, jlong node) {
-    BNNodeRef n = NODE(node);
-    float f[] = {BNNodeLayoutGetLeft(n),BNNodeLayoutGetTop(n),BNNodeLayoutGetWidth(n),BNNodeLayoutGetHeight(n),
-                 BNNodeLayoutGetPadding(n,BNEdgeLeft),BNNodeLayoutGetPadding(n,BNEdgeTop),
-                 BNNodeLayoutGetPadding(n,BNEdgeRight),BNNodeLayoutGetPadding(n,BNEdgeBottom)};
-    jfloatArray a = (*env)->NewFloatArray(env,8);
-    if (a) (*env)->SetFloatArrayRegion(env,a,0,8,f);
-    return a;
+JNIEXPORT jboolean JNICALL LAYOUT(frames)(JNIEnv *env, jclass cls, jlong root, jfloatArray out, jint count) {
+    if (!root || !out || count <= 0 || count > (*env)->GetArrayLength(env,out)/8) return JNI_FALSE;
+    jfloat *data = (*env)->GetPrimitiveArrayCritical(env,out,NULL);
+    if (!data) return JNI_FALSE;
+    int ok = BNNodeCopyFrames(NODE(root),data,(size_t)count);
+    (*env)->ReleasePrimitiveArrayCritical(env,out,data,0);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 static int option(const char *v,const char **items) {

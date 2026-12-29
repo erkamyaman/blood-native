@@ -239,7 +239,37 @@ static void insetChanges(void) {
     BNNodeFreeRecursive(root);
 }
 
+static void recurring(void) {
+    unsigned char cache[4096] = {0};
+    BNNodeRef root = BNNodeNew(), child = BNNodeNew();
+    BNNodeInsertChild(root,child,0);
+    BNNodeStyleSetHeight(child,30);
+    for (int i=0; i<12; i++) {
+        int width = 90 + (i%3)*10;
+        assert(BNNodeCalculateCached(root,width,70,BNDirectionLTR,cache,sizeof cache));
+        assert(BNNodeLayoutGetWidth(child)==width);
+    }
+    BNNodeStyleSetHeight(child,23);
+    assert(BNNodeCalculateCached(root,110,70,BNDirectionLTR,cache,sizeof cache));
+    assert(BNNodeLayoutGetHeight(child)==23);
+    BNNodeStyleSetHeight(child,30);
+    assert(BNNodeCalculateCached(root,110,70,BNDirectionLTR,cache,sizeof cache));
+    assert(BNNodeLayoutGetHeight(child)==30);
+    assert(BNNodeCalculateCached(root,120,70,BNDirectionLTR,cache,1));
+    assert(BNNodeLayoutGetWidth(child)==120);
+    BNNodeSetContext(child,&calls);
+    BNNodeSetMeasureFunc(child,measure);
+    for (int i=0; i<2; i++) {
+        calls=0;
+        assert(BNNodeCalculateCached(root,110,70,BNDirectionLTR,cache,sizeof cache));
+        assert(calls>0);
+    }
+    calls=0;
+    BNNodeFreeRecursive(root);
+}
+
 int main(void) {
+    recurring();
     insetChanges();
     stretched_ratio();
     absolute_ratio();
@@ -278,6 +308,17 @@ int main(void) {
     assert(BNNodeLayoutGetLeft(second)==35 && BNNodeLayoutGetTop(second)==110 && BNNodeLayoutGetWidth(second)==180);
     assert(BNNodeLayoutGetWidth(c)==170 && BNNodeLayoutGetHeight(c)==20 && BNNodeLayoutGetHeight(second)==30);
     assert(calls==2);
+    float batch[6*8] = {-1};
+    assert(!BNNodeCopyFrames(root,batch,5) && batch[0]==-1);
+    assert(!BNNodeCopyFrames(root,NULL,6));
+    assert(BNNodeCopyFrames(root,batch,6));
+    BNNodeRef mounted[] = {root,first,a,b,second,c};
+    for (int i=0; i<6; i++) {
+        float *f = batch+i*8;
+        assert(f[0]==BNNodeLayoutGetLeft(mounted[i]) && f[1]==BNNodeLayoutGetTop(mounted[i]));
+        assert(f[2]==BNNodeLayoutGetWidth(mounted[i]) && f[3]==BNNodeLayoutGetHeight(mounted[i]));
+        for (int e=0; e<4; e++) assert(f[4+e]==BNNodeLayoutGetPadding(mounted[i],e));
+    }
     BNNodeStyleSetDisplay(first,BNDisplayNone);
     BNNodeCalculateLayout(root,125,200,BNDirectionLTR);
     assert(BNNodeLayoutGetWidth(a)==0 && BNNodeLayoutGetTop(second)==5 && BNNodeLayoutGetWidth(c)==80 && BNNodeLayoutGetHeight(c)==40);

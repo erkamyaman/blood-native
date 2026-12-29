@@ -8,8 +8,8 @@ final class BloodLayout {
     static native void free(long root);
     static native void add(long parent,long child);
     static native void style(long node,String key,String value);
-    static native boolean layout(long root,float width,float height);
-    static native float[] frame(long node);
+    static native boolean layout(long root,float width,float height,java.nio.ByteBuffer cache);
+    static native boolean frames(long root,float[] out,int count);
     static native void measure(long node,View view);
 
     private static int spec(float value,int mode,float density) {

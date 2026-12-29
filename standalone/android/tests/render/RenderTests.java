@@ -39,13 +39,20 @@ final class Engine {
 
 final class BloodLayout {
     static long create() { return 1; }
-    static void free(long root) {}
+    static int frees, frameCount;
+    static void free(long root) { frees++; }
     static void add(long parent,long child) {}
-    static void style(long node,String key,String value) {}
+    static void style(long node,String key,String value) {
+        if (key.equals("badStyle")) throw new IllegalArgumentException("badStyle");
+    }
     static int layouts;
     static boolean failLayout;
-    static boolean layout(long root,float width,float height) { layouts++; return !failLayout; }
-    static float[] frame(long node) { return new float[]{0,0,100,100,0,0,0,0}; }
+    static boolean layout(long root,float width,float height,java.nio.ByteBuffer cache) { layouts++; return !failLayout; }
+    static boolean frames(long root,float[] out,int count) {
+        frameCount = count;
+        for (int i=0; i<count; i++) out[8*i+2] = out[8*i+3] = 100;
+        return true;
+    }
     static void measure(long node,View view) {}
 }
 
@@ -99,7 +106,16 @@ public final class RenderTests extends Instrumentation {
         Collections.addAll(screen.children,header,first,second,field);
         first.props.put("backgroundColor",android.graphics.Color.RED);
         field.props.put("secureTextEntry",true);
+        first.props.put("badStyle",1f);
+        try {
+            renderer.render();
+            throw new AssertionError("Expected failed build");
+        } catch (IllegalArgumentException error) {
+            require("badStyle".equals(error.getMessage()) && BloodLayout.frees==2,"release child and parent");
+        }
+        first.props.remove("badStyle");
         renderer.render();
+        require(BloodLayout.frameCount==4,"clear failed build and skip header");
         FrameLayout box = (FrameLayout)root.getChildAt(0);
         View a = box.getChildAt(0), b = box.getChildAt(1);
         EditText text = (EditText)box.getChildAt(2);

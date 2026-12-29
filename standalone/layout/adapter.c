@@ -212,6 +212,11 @@ static int measure(BNNodeRef node, float *style, float width) {
 }
 
 int BNNodeCalculateLayout(BNNodeRef root, float width, float height, BNDirection direction) {
+    return BNNodeCalculateCached(root,width,height,direction,NULL,0);
+}
+
+int BNNodeCalculateCached(BNNodeRef root, float width, float height, BNDirection direction,
+                          unsigned char *cache, size_t capacity) {
     if (!root || direction != BNDirectionLTR || root->subtreeSize > 1000000) return 0;
     int success = 0;
     size_t count = root->subtreeSize;
@@ -238,6 +243,21 @@ int BNNodeCalculateLayout(BNNodeRef root, float width, float height, BNDirection
             measure(node, style, -1);
         }
     }
+    enum { Slots = 3 };
+    size_t stride = capacity ? (capacity-1)/Slots : 0;
+    size_t styleBytes = count*StyleCount*sizeof(float);
+    size_t frameBytes = count*FrameCount*sizeof(float);
+    float key[] = {(float)count,width,height};
+    unsigned char *slot = NULL;
+    if (!hasMeasure && cache && sizeof(key)+styleBytes+frameBytes <= stride) {
+        for (size_t i=0; i<Slots; i++) {
+            unsigned char *entry = cache+1+i*stride;
+            if (memcmp(entry,key,sizeof(key)) || memcmp(entry+sizeof(key),styles,styleBytes)) continue;
+            memcpy(frames,entry+sizeof(key)+styleBytes,frameBytes);
+            goto publish;
+        }
+        slot = cache+1+(cache[0]%Slots)*stride;
+    }
     for (int pass = 0; pass < MaxMeasurePasses; pass++) {
         if (!bn_layout(styles, count * StyleCount, work, count * WorkCount, frames, count * FrameCount, width, height)) break;
         int changed = 0;
@@ -250,14 +270,35 @@ int BNNodeCalculateLayout(BNNodeRef root, float width, float height, BNDirection
                 changed |= measure(node, styles + i * StyleCount, requested);
         }
         if (!changed) {
-            for (size_t i = 0; i < count; i++)
-                memcpy(nodes[i]->frame, frames + i * FrameCount, sizeof(nodes[i]->frame));
-            success = 1;
-            break;
+            if (slot) {
+                memcpy(slot,key,sizeof(key));
+                memcpy(slot+sizeof(key),styles,styleBytes);
+                memcpy(slot+sizeof(key)+styleBytes,frames,frameBytes);
+                cache[0] = (cache[0]+1)%Slots;
+            }
+            goto publish;
         }
     }
+    goto cleanup;
+publish:
+    for (size_t i = 0; i < count; i++)
+        memcpy(nodes[i]->frame, frames + i * FrameCount, sizeof(nodes[i]->frame));
+    success = 1;
 cleanup:
     free(styles);
     free(nodes);
     return success;
+}
+
+static float *copyFrames(BNNodeConstRef node, float *out) {
+    memcpy(out,node->frame,8*sizeof(float));
+    out += 8;
+    for (size_t i=0; i<node->count; i++) out = copyFrames(node->children[i],out);
+    return out;
+}
+
+int BNNodeCopyFrames(BNNodeConstRef root, float *out, size_t count) {
+    if (!root || !out || root->subtreeSize != count) return 0;
+    copyFrames(root,out);
+    return 1;
 }

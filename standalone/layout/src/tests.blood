@@ -37,3 +37,34 @@ test "a hidden child releases its gap and can return" {
         assert frames[20] == (if pass == 1 { 0.0 } else { 26.0 })
     }
 }
+
+test "a nested row switches between fixed, relative and growing cells with reused buffers" {
+    let styles: Vec<f32> = []
+    let work: Vec<f32> = []
+    let frames: Vec<f32> = []
+    for i in 0..256 { styles.push(0.0) }
+    for i in 0..64 { work.push(0.0) }
+    for i in 0..40 { frames.push(0.0) }
+    styles[0] = 1.0
+    styles[1] = 1.0
+    styles[64] = 2.0
+    styles[65] = 2.0
+    styles[64+13] = 2.0
+    styles[64+21] = 4.0
+    for i in 0..4 {
+        let p = i*64
+        styles[p+2] = if i == 0 { 240.0 } else if i == 1 { 120.0 } else { 25.0 }
+        styles[p+3] = 40.0
+        styles[p+6] = 240.0
+        styles[p+7] = 40.0
+        styles[p+8] = -1000000000.0
+    }
+    for step in 0..4 {
+        styles[128+40] = if step == 1 { 1.0 } else { 0.0 }
+        styles[128+9] = if step == 2 { 1.0 } else { 0.0 }
+        assert layout(styles.view_of(), mut work.items.slice_mut(0,64), mut frames.items.slice_mut(0,40), 240.0, 40.0) == 1
+        let expected = if step == 1 { 30.0f32 } else if step == 2 { 91.0f32 } else { 25.0f32 }
+        assert frames[22] == expected
+        assert frames[30] == expected+4.0
+    }
+}

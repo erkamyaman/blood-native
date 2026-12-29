@@ -21,7 +21,11 @@ final class Renderer {
     private final Typeface anton;
     private final Map<Integer,View> views = new HashMap<>();
     private final Map<Integer,Node> live = new HashMap<>();
-    private final Map<Integer,Long> boxes = new HashMap<>();
+    private final Set<Integer> mounted = new HashSet<>();
+    private final ArrayList<Node> layoutListeners = new ArrayList<>();
+    private final ArrayList<View> orderedViews = new ArrayList<>();
+    private final java.nio.ByteBuffer layoutCache = java.nio.ByteBuffer.allocateDirect(192*1024);
+    private float[] geometry = new float[0];
     private final Map<Integer,RectF> frames = new HashMap<>();
     private int provenance;
     private boolean rendering;
@@ -370,7 +374,19 @@ final class Renderer {
             parent.addView(view,index);
         }
         long box = BloodLayout.create();
-        boxes.put(n.id,box);
+        if (box == 0) throw new OutOfMemoryError("Layout node");
+        try {
+            return populate(n,view,box,retained);
+        } catch (RuntimeException | Error failure) {
+            BloodLayout.free(box);
+            throw failure;
+        }
+    }
+
+    private long populate(Node n,View view,long box,boolean retained) {
+        mounted.add(n.id);
+        layoutListeners.add(Boolean.TRUE.equals(n.props.get("onLayout")) ? n : null);
+        orderedViews.add(view);
         update(n,view,box,retained);
         if (!(view instanceof FrameLayout)) return box;
         FrameLayout container = (FrameLayout)view;
@@ -394,6 +410,7 @@ final class Renderer {
             boolean tab = child.kind.equals("RNSTabsScreenAndroid");
             if (tab && !str(child,"screenKey").equals(selected)) continue;
             long sub = build(child,container,next++);
+            BloodLayout.add(box,sub);
             View part = views.get(child.id);
             if ("RNSScreen".equals(child.kind)) {
                 if (child == foreground) foreground = null;
@@ -402,7 +419,6 @@ final class Renderer {
             }
             if (container.getChildAt(next - 1) != part) reorder = true;
             if (reorder) part.bringToFront();
-            BloodLayout.add(box,sub);
             if (tab) BloodLayout.style(sub,"bottom",Integer.toString(56 + bottomInset()));
         }
         if (visibleHeader != null) header(container,n,visibleHeader,box,sheet);
@@ -472,34 +488,37 @@ final class Renderer {
         bar.bringToFront();
     }
 
-    private void place(Node n) {
-        Long box = boxes.get(n.id);
-        if (box == null) return;
-        float[] f = BloodLayout.frame(box);
-        View v = views.get(n.id);
+    private void place(long tree) {
+        int count = layoutListeners.size();
+        if (geometry.length/8 < count) geometry = new float[Math.max(count*8,geometry.length*2)];
+        if (!BloodLayout.frames(tree,geometry,count)) throw new IllegalStateException("Layout tree mismatch");
+        for (int i=0; i<count; i++) place(layoutListeners.get(i),orderedViews.get(i),geometry,i*8);
+    }
+
+    private void place(Node n,View v,float[] f,int offset) {
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams)v.getLayoutParams();
-        int width = px(f[2]), height = px(f[3]), left = px(f[0]), top = px(f[1]);
+        int width = px(f[offset+2]), height = px(f[offset+3]), left = px(f[offset+0]), top = px(f[offset+1]);
         if (p.width != width || p.height != height || p.leftMargin != left || p.topMargin != top) {
             p.width = width;
             p.height = height;
             p.leftMargin = left;
             p.topMargin = top;
-            v.setLayoutParams(p);
+            v.requestLayout();
         }
         if (v instanceof TextView && !(v instanceof Switch)) {
-            int l = px(f[4]), t = px(f[5]), r = px(f[6]), b = px(f[7]);
+            int l = px(f[offset+4]), t = px(f[offset+5]), r = px(f[offset+6]), b = px(f[offset+7]);
             if (v.getPaddingLeft()!=l || v.getPaddingTop()!=t || v.getPaddingRight()!=r || v.getPaddingBottom()!=b) {
                 v.setPadding(l,t,r,b);
             }
         }
-        if (Boolean.TRUE.equals(n.props.get("onLayout"))) {
-            RectF rect = new RectF(f[0],f[1],f[0]+f[2],f[1]+f[3]);
+        if (n != null) {
+            float x=f[offset+0], y=f[offset+1], w=f[offset+2], h=f[offset+3];
+            RectF rect = new RectF(x,y,x+w,y+h);
             if (!rect.equals(frames.put(n.id,rect))) root.post(() -> {
                 if (rect.equals(frames.get(n.id)))
-                    send(n,"topLayout","layout",data("x",f[0],"y",f[1],"width",f[2],"height",f[3]));
+                    send(n,"topLayout","layout",data("x",x,"y",y,"width",w,"height",h));
             });
         }
-        for (Node child:n.children) place(child);
     }
 
     private void discard(int id) {
@@ -535,13 +554,14 @@ final class Renderer {
         renderedWidth = -1;
         rendering = true;
         try {
-            boxes.clear();
+            mounted.clear();
             int next = 0;
             for (Node n:engine.roots) {
-                long tree = build(n,root,next++);
+                long tree = 0;
                 try {
-                    if (BloodLayout.layout(tree,root.getWidth()/density,root.getHeight()/density)) {
-                        place(n);
+                    tree = build(n,root,next++);
+                    if (BloodLayout.layout(tree,root.getWidth()/density,root.getHeight()/density,layoutCache)) {
+                        place(tree);
                         renderedWidth = root.getWidth();
                         renderedHeight = root.getHeight();
                         renderedTop = topInset();
@@ -549,10 +569,12 @@ final class Renderer {
                     }
                     else android.util.Log.e("Plasma","Layout failed for root " + n.id);
                 } finally {
-                    BloodLayout.free(tree);
+                    layoutListeners.clear();
+                    orderedViews.clear();
+                    if (tree != 0) BloodLayout.free(tree);
                 }
             }
-            for (int id:new ArrayList<>(views.keySet())) if (!boxes.containsKey(id)) discard(id);
+            for (int id:new ArrayList<>(views.keySet())) if (!mounted.contains(id)) discard(id);
         } finally {
             rendering = false;
         }
