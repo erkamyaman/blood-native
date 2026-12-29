@@ -220,30 +220,7 @@ int BNNodeCalculateCached(BNNodeRef root, float width, float height, BNDirection
     if (!root || direction != BNDirectionLTR || root->subtreeSize > 1000000) return 0;
     int success = 0;
     size_t count = root->subtreeSize;
-    BNNodeRef *nodes = calloc(count, sizeof(*nodes));
-    float *styles = calloc(count, (StyleCount + WorkCount + FrameCount) * sizeof(float));
-    if (!nodes || !styles) {
-        free(nodes);
-        free(styles);
-        return 0;
-    }
-    float *work = styles + count * StyleCount;
-    float *frames = work + count * WorkCount;
-    nodes[0] = root;
-    size_t next = 1;
-    int hasMeasure = 0;
-    for (size_t i = 0; i < count; i++) {
-        BNNodeRef node = nodes[i];
-        if (!node || node->count > count - next) goto cleanup;
-        float *style = styles + i * StyleCount;
-        encode(node, style, next);
-        for (size_t k = 0; k < node->count; k++) nodes[next++] = node->children[k];
-        if (node->measure) {
-            hasMeasure = 1;
-            measure(node, style, -1);
-        }
-    }
-    enum { Slots = 3 };
+    enum { Slots = 3, LocalNodes = 256 };
     if (cache && capacity > sizeof(capacity)) {
         size_t previous;
         memcpy(&previous,cache,sizeof(previous));
@@ -261,15 +238,66 @@ int BNNodeCalculateCached(BNNodeRef root, float width, float height, BNDirection
     size_t frameBytes = count*FrameCount*sizeof(float);
     float key[] = {(float)count,width,height};
     unsigned char *slot = NULL;
-    if (!hasMeasure && cache && sizeof(key)+styleBytes+frameBytes <= stride) {
-        for (size_t i=0; i<Slots; i++) {
-            unsigned char *entry = cache+1+i*stride;
-            if (memcmp(entry,key,sizeof(key)) || memcmp(entry+sizeof(key),styles,styleBytes)) continue;
-            memcpy(frames,entry+sizeof(key)+styleBytes,frameBytes);
-            goto publish;
-        }
+    BNNodeRef local[LocalNodes];
+    BNNodeRef *nodes = count <= LocalNodes ? local : malloc(count*sizeof(*nodes));
+    if (!nodes) return 0;
+    float *styles = NULL;
+    const unsigned char *matches[Slots];
+    size_t matching = 0;
+    if (cache && sizeof(key)+styleBytes+frameBytes <= stride) {
         slot = cache+1+(cache[0]%Slots)*stride;
+        for (size_t i=0; i<Slots; i++) {
+            const unsigned char *entry = cache+1+i*stride;
+            if (!memcmp(entry,key,sizeof(key))) matches[matching++] = entry+sizeof(key);
+        }
     }
+    nodes[0] = root;
+    size_t next = 1;
+    int hasMeasure = 0;
+    for (size_t i = 0; i < count; i++) {
+        BNNodeRef node = nodes[i];
+        if (!node || node->count > count - next) goto cleanup;
+        if (matching) {
+            float encoded[StyleCount];
+            encode(node,encoded,next);
+            size_t offset = i*sizeof(encoded);
+            const unsigned char *prefix = matches[0];
+            for (size_t j=0; j<matching;) {
+                if (node->measure || memcmp(matches[j]+offset,encoded,sizeof(encoded)))
+                    matches[j] = matches[--matching];
+                else j++;
+            }
+            if (!matching) {
+                styles = malloc(count*(StyleCount+WorkCount+FrameCount)*sizeof(float));
+                if (!styles) goto cleanup;
+                memcpy(styles,prefix,offset);
+                memcpy(styles+i*StyleCount,encoded,sizeof(encoded));
+            }
+        } else {
+            if (!styles) {
+                styles = malloc(count*(StyleCount+WorkCount+FrameCount)*sizeof(float));
+                if (!styles) goto cleanup;
+            }
+            encode(node,styles+i*StyleCount,next);
+        }
+        for (size_t k = 0; k < node->count; k++) nodes[next++] = node->children[k];
+        if (node->measure) {
+            hasMeasure = 1;
+            slot = NULL;
+            measure(node, styles+i*StyleCount, -1);
+        }
+    }
+    if (matching) {
+        const unsigned char *saved = matches[0]+styleBytes;
+        for (size_t i=0; i<count; i++)
+            memcpy(nodes[i]->frame,saved+i*sizeof(nodes[i]->frame),sizeof(nodes[i]->frame));
+        success = 1;
+        goto cleanup;
+    }
+    if (!styles) goto cleanup;
+    float *work = styles + count * StyleCount;
+    float *frames = work + count * WorkCount;
+    memset(work,0,count*(WorkCount+FrameCount)*sizeof(float));
     for (int pass = 0; pass < MaxMeasurePasses; pass++) {
         if (!bn_layout(styles, count * StyleCount, work, count * WorkCount, frames, count * FrameCount, width, height)) break;
         int changed = 0;
@@ -298,7 +326,7 @@ publish:
     success = 1;
 cleanup:
     free(styles);
-    free(nodes);
+    if (nodes != local) free(nodes);
     return success;
 }
 

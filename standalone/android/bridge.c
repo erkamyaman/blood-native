@@ -1,4 +1,6 @@
 #include <jni.h>
+#include <arm_neon.h>
+#include <string.h>
 #include <stdint.h>
 
 #include "blood_app.h"
@@ -97,6 +99,26 @@ JNIEXPORT jboolean JNICALL LAYOUT(frames)(JNIEnv *env, jclass cls, jlong root, j
     jfloat *data = (*env)->GetPrimitiveArrayCritical(env,out,NULL);
     if (!data) return JNI_FALSE;
     int ok = BNNodeCopyFrames(NODE(root),data,(size_t)count);
+    (*env)->ReleasePrimitiveArrayCritical(env,out,data,0);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL LAYOUT(pixels)(JNIEnv *env, jclass cls, jlong root, jintArray out, jint count, jfloat density) {
+    if (!root || !out || count <= 0 || count > (*env)->GetArrayLength(env,out)/8) return JNI_FALSE;
+    void *data = (*env)->GetPrimitiveArrayCritical(env,out,NULL);
+    if (!data) return JNI_FALSE;
+    int ok = BNNodeCopyFrames(NODE(root),data,(size_t)count);
+    if (ok) {
+        for (int i=0; i<count; i++) {
+            float32x4_t frame;
+            memcpy(&frame,(char *)data + i*8*sizeof(float),sizeof(frame));
+            float32x4_t scaled = vmulq_n_f32(frame,density);
+            float32x4_t base = vrndmq_f32(scaled);
+            uint32x4_t up = vcgeq_f32(vsubq_f32(scaled,base),vdupq_n_f32(0.5f));
+            int32x4_t rounded = vsubq_s32(vcvtq_s32_f32(base),vreinterpretq_s32_u32(up));
+            memcpy((char *)data + i*4*sizeof(jint),&rounded,sizeof(rounded));
+        }
+    }
     (*env)->ReleasePrimitiveArrayCritical(env,out,data,0);
     return ok ? JNI_TRUE : JNI_FALSE;
 }

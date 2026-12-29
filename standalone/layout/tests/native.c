@@ -268,6 +268,37 @@ static void recurring(void) {
     BNNodeFreeRecursive(root);
 }
 
+static void recurringPrefixes(void) {
+    unsigned char cache[8192] = {0};
+    BNNodeRef root=BNNodeNew(), row=BNNodeNew(), leaf=BNNodeNew();
+    BNNodeInsertChild(root,row,0);
+    BNNodeInsertChild(row,leaf,0);
+    BNNodeStyleSetHeight(row,50);
+    for (int i=0; i<15; ++i) {
+        int w = 10+(i%3);
+        BNNodeStyleSetWidth(leaf,w);
+        assert(BNNodeCalculateCached(root,200,90,BNDirectionLTR,cache,sizeof cache));
+        assert(BNNodeLayoutGetWidth(leaf)==w && BNNodeLayoutGetHeight(row)==50);
+    }
+    BNNodeFreeRecursive(leaf);
+    leaf = BNNodeNew();
+    BNNodeInsertChild(root,leaf,1);
+    BNNodeStyleSetWidth(leaf,12);
+    assert(BNNodeCalculateCached(root,200,90,BNDirectionLTR,cache,sizeof cache));
+    assert(BNNodeLayoutGetTop(leaf)==50);
+    BNNodeFreeRecursive(root);
+
+    root = BNNodeNew();
+    for (int i=0; i<300; i++) {
+        BNNodeRef child=BNNodeNew();
+        BNNodeStyleSetHeight(child,1);
+        BNNodeInsertChild(root,child,i);
+    }
+    assert(BNNodeCalculateCached(root,200,400,BNDirectionLTR,cache,sizeof cache));
+    assert(BNNodeLayoutGetTop(BNNodeGetChild(root,299))==299);
+    BNNodeFreeRecursive(root);
+}
+
 static void changingCacheCapacity(void) {
     unsigned char cache[4096] = {0};
     BNNodeRef root=BNNodeNew(), child=BNNodeNew(), other=BNNodeNew();
@@ -286,6 +317,7 @@ static void changingCacheCapacity(void) {
 
 int main(void) {
     changingCacheCapacity();
+    recurringPrefixes();
     recurring();
     insetChanges();
     stretched_ratio();

@@ -48,6 +48,17 @@ final class BloodLayout {
     static int layouts;
     static boolean failLayout;
     static boolean layout(long root,float width,float height,java.nio.ByteBuffer cache) { layouts++; return !failLayout; }
+    static int batches, shift;
+    static boolean pixels(long root,int[] out,int count,float density) {
+        batches++;
+        for (int i=0; i<count; i++) {
+            out[i*4] = Math.round((i>1 ? shift : 0)*density);
+            out[i*4+1] = 0;
+            out[i*4+2] = Math.round((i>1 ? 40-shift : 100)*density);
+            out[i*4+3] = Math.round(100*density);
+        }
+        return true;
+    }
     static boolean frames(long root,float[] out,int count) {
         frameCount = count;
         for (int i=0; i<count; i++) out[8*i+2] = out[8*i+3] = 100;
@@ -93,7 +104,44 @@ public final class RenderTests extends Instrumentation {
         public void setLooping(boolean looping) { operations++; }
     }
 
+    private void checkLeafLayout() {
+        Engine engine = new Engine();
+        FrameLayout host = new FrameLayout(getTargetContext());
+        Renderer renderer = new Renderer(host,engine);
+        Node parent = new Node(20,"View"), row = new Node(21,"View");
+        parent.children.add(row);
+        row.children.add(new Node(22,"View"));
+        row.children.add(new Node(23,"View"));
+        engine.roots.add(parent);
+        float density = host.getResources().getDisplayMetrics().density;
+        int spec = View.MeasureSpec.makeMeasureSpec(800,View.MeasureSpec.EXACTLY);
+        int batches = BloodLayout.batches;
+        for (int shift : new int[]{0,12,5,0}) {
+            BloodLayout.shift=shift;
+            renderer.render();
+            require(BloodLayout.batches==++batches,"batch unmeasured views");
+            require(host.isLayoutRequested(),"leaf change must reach host");
+            host.measure(spec,spec);
+            host.layout(0,0,800,800);
+            FrameLayout box = (FrameLayout)host.getChildAt(0);
+            FrameLayout container = (FrameLayout)box.getChildAt(0);
+            for (int i=0; i<2; i++) {
+                View leaf = container.getChildAt(i);
+                require(leaf.getLeft()==Math.round(shift*density) &&
+                        leaf.getWidth()==Math.round((40-shift)*density),"stale child geometry");
+            }
+        }
+        row.props.put("onLayout",true);
+        renderer.render();
+        require(BloodLayout.batches==batches,"preserve logical event coordinates");
+        row.props.clear();
+        renderer.render();
+        require(BloodLayout.batches==batches+1,"restore batch after listener removal");
+    }
+
     private void check() throws Exception {
+        checkLeafLayout();
+        BloodLayout.frees=0;
         WindowInsets[] insets = { null };
         FrameLayout root = new FrameLayout(getTargetContext()) {
             @Override public WindowInsets getRootWindowInsets() { return insets[0]; }
