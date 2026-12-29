@@ -1,16 +1,24 @@
 #include "blood_app.h"
 #include <assert.h>
+#ifdef __ANDROID__
+#include <malloc.h>
+#else
 #include <malloc/malloc.h>
+#endif
 #include <stdio.h>
 #include <string.h>
 
 static int64_t live_bytes(void) {
+#ifdef __ANDROID__
+    return mallinfo().uordblks;
+#else
     malloc_statistics_t stats = {0};
     malloc_zone_statistics(NULL, &stats);
     return stats.size_in_use;
+#endif
 }
 
-static int64_t trial(int fail, uint32_t *closed) {
+static int64_t trial(int preload, int fail, uint32_t *closed) {
     uint32_t handle[2] = {0};
     uint8_t output[65536];
     uint32_t start[] = {0, 0, 0, 1, 0, 0x43c30000, 0x44480000, 0x40000000, 0x3f800000,
@@ -21,6 +29,12 @@ static int64_t trial(int fail, uint32_t *closed) {
     assert(bn_open((uint8_t *)handle, sizeof(handle)) == 1);
     uint32_t started = bn_step(handle[0], handle[1], (uint8_t *)start, sizeof(start), output, sizeof(output));
     assert(started > 1);
+    if (preload) {
+        memcpy(&reply[8], "ok", 2);
+        assert(bn_step(handle[0], handle[1], (uint8_t *)reply, sizeof(reply), output, sizeof(output)) > 1);
+        assert(live_bytes() - baseline >= 1048576);
+        memcpy(&reply[8], fail ? "no" : "ok", 2);
+    }
     uint32_t result = bn_step(handle[0], handle[1], (uint8_t *)reply, sizeof(reply), output, sizeof(output));
     if (fail) {
         assert(result == 0);
@@ -36,10 +50,12 @@ static int64_t trial(int fail, uint32_t *closed) {
     return delta;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    int preload = argc == 2 && strcmp(argv[1], "preload") == 0;
+    printf("payload allocated in %s callback\n", preload ? "previous" : "measured");
     uint32_t closed;
-    for (int i = 0; i < 5; ++i) trial(0, &closed);
-    int64_t control = trial(0, &closed);
-    int64_t trapped = trial(1, &closed);
+    for (int i = 0; i < 5; ++i) trial(preload, 0, &closed);
+    int64_t control = trial(preload, 0, &closed);
+    int64_t trapped = trial(preload, 1, &closed);
     return closed != 1 || control > 131072 || trapped > 131072 || trapped - control > 131072;
 }

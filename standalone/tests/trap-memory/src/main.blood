@@ -8,8 +8,10 @@ pub enum Msg { Probe(str) }
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     let .Probe(mode) = move msg
-    for i in 0..131072 { s.payload.push(i) }
-    s.count = if mode == "ok" { s.payload.len() } else { s.payload[s.payload.len()] }
+    if s.payload.is_empty() {
+        for i in 0..131072 { s.payload.push(i) }
+    }
+    s.count += if mode == "ok" { s.payload.len() } else { s.payload[s.payload.len()] }
 }
 
 pub fn draw(s: State, mut v: native.View<Msg>) {

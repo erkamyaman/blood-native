@@ -1,6 +1,10 @@
-# Check trap cleanup on macOS
+# Check trap cleanup on macOS and Android
 
 Run `./run.sh` on macOS with the Plasma version of Blood on your path. The script builds a temporary release library against the real host. It never calls into the app after a failed close.
+
+For an arm64 Android emulator, set `ANDROID_NDK_HOME`, put `adb` on your path and run `./run.sh emulator-5580` with your emulator serial. The test runs as a separate process using the Android release library and measures allocated bytes with `mallinfo`. It removes its temporary files on exit.
+
+Add `--preload` before the optional serial to fill the vector during an earlier successful callback. The probe verifies that the allocation is live before the measured callback. Run each case in a fresh process. On Blood 0.0.25, both cases retained the vector after the trap, including when the failing callback did not grow it.
 
 The test warms the allocator with five ordinary engine lifetimes. It then compares a successful callback with a callback that fills the same 1 MiB state vector and reads one element beyond its end. The host receives a bounds trap and attempts to close the engine. Each line shows whether close succeeded and the change in live malloc bytes.
 
