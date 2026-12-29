@@ -119,6 +119,8 @@ Clone this repository and install Blood 0.0.25. Boot one arm64 iPhone simulator 
 | iPhone simulator | `standalone/plasma doctor ios` | `standalone/plasma run ios` |
 | Android emulator | `standalone/plasma doctor android` | `standalone/plasma run android examples/tour emulator-5580` |
 
+To try Android video playback with Media3 ExoPlayer, run `PLASMA_MEDIA3=1 standalone/plasma run android examples/tour emulator-5580` and open **Video**. The default build uses Android’s MediaPlayer.
+
 [Setup and device selection](standalone/README.md#try-tour) · [Create your own app](standalone/README.md#create-an-app) · [Profile a Plasma build](standalone/README.md#inspect-a-plasma-build)
 
 ### Switchblade on mobile and desktop
