@@ -5,7 +5,8 @@ import time
 
 
 def snapshot(app):
-    files = [app / 'plasma.json', app / 'plasma.name']
+    config = app / 'plasma.json'
+    files = [config, app / 'plasma.name']
     files.extend((app / 'src').rglob('*'))
     result = {}
     for path in files:
@@ -13,6 +14,8 @@ def snapshot(app):
             if path.is_file():
                 info = path.stat()
                 result[path] = (info.st_ino, info.st_mtime_ns, info.st_size)
+            elif path == config and (path.exists() or path.is_symlink()):
+                result[path] = None
         except FileNotFoundError:
             continue
     return result
