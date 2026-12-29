@@ -9,7 +9,7 @@ final class BloodLayout {
     static native void add(long parent,long child);
     static native void style(long node,String key,String value);
     static native boolean layout(long root,float width,float height,java.nio.ByteBuffer cache);
-    static native boolean pixels(long root,int[] out,int count,float density);
+    static native boolean solvePixels(long root,float width,float height,java.nio.ByteBuffer cache,int[] out,int count,float density);
     static native boolean frames(long root,float[] out,int count);
     static native void measure(long node,View view);
 

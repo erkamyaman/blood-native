@@ -315,7 +315,41 @@ static void changingCacheCapacity(void) {
     BNNodeFreeRecursive(other);
 }
 
+static void batchFrames(void) {
+    unsigned char cache[8192] = {0};
+    float frame[32], expected[32];
+    BNNodeRef root=BNNodeNew(), group=BNNodeNew(), leaf=BNNodeNew(), sibling=BNNodeNew();
+    BNNodeInsertChild(root,group,0);
+    BNNodeInsertChild(group,leaf,0);
+    BNNodeInsertChild(root,sibling,1);
+    BNNodeStyleSetHeight(sibling,13);
+    assert(!BNNodeCalculateBatch(root,120,90,cache,sizeof cache,frame,3));
+    assert(!BNNodeCalculateBatch(root,120,90,cache,sizeof cache,NULL,4));
+    for (int i=0; i<10; i++) {
+        BNNodeStyleSetHeight(leaf,i%2 ? 25 : 17);
+        if (i==5) BNNodeStyleSetGap(group,BNGutterAll,2);
+        if (i==7) BNNodeStyleSetPadding(leaf,BNEdgeLeft,5);
+        assert(BNNodeCalculateLayout(root,120,90,BNDirectionLTR));
+        assert(BNNodeCopyFrames(root,expected,4));
+        for (int j=0; j<32; j++) frame[j]=-1;
+        assert(BNNodeCalculateBatch(root,120,90,cache,sizeof cache,frame,4));
+        for (int j=0; j<32; j++) assert(frame[j]==expected[j]);
+        assert(BNNodeCalculateCached(root,120,90,BNDirectionLTR,cache,sizeof cache));
+        assert(BNNodeLayoutGetHeight(sibling)==13);
+    }
+    BNNodeSetContext(leaf,&calls);
+    BNNodeSetMeasureFunc(leaf,measure);
+    for (int i=0; i<2; i++) {
+        calls=0;
+        assert(BNNodeCalculateBatch(root,120,90,cache,sizeof cache,frame,4));
+        assert(calls>0);
+    }
+    calls=0;
+    BNNodeFreeRecursive(root);
+}
+
 int main(void) {
+    batchFrames();
     changingCacheCapacity();
     recurringPrefixes();
     recurring();

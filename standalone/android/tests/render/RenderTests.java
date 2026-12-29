@@ -49,7 +49,8 @@ final class BloodLayout {
     static boolean failLayout;
     static boolean layout(long root,float width,float height,java.nio.ByteBuffer cache) { layouts++; return !failLayout; }
     static int batches, shift;
-    static boolean pixels(long root,int[] out,int count,float density) {
+    static boolean solvePixels(long root,float width,float height,java.nio.ByteBuffer cache,int[] out,int count,float density) {
+        if (!layout(root,width,height,cache)) return false;
         batches++;
         for (int i=0; i<count; i++) {
             out[i*4] = Math.round((i>1 ? shift : 0)*density);
@@ -131,6 +132,29 @@ public final class RenderTests extends Instrumentation {
                         leaf.getWidth()==Math.round((40-shift)*density),"stale child geometry");
             }
         }
+        for (int i=0; i<20; i++) {
+            Node next = new Node(100+3*i,"View");
+            next.children.add(new Node(101+3*i,"View"));
+            next.children.add(new Node(102+3*i,"View"));
+            parent.children.add(next);
+        }
+        for (int shift : new int[]{0,9,0}) {
+            BloodLayout.shift=shift;
+            renderer.render();
+            require(BloodLayout.batches==++batches,"batch all placement groups together");
+            host.measure(spec,spec);
+            host.layout(0,0,800,800);
+            FrameLayout box = (FrameLayout)host.getChildAt(0);
+            for (int i=0; i<parent.children.size(); i++) {
+                FrameLayout group = (FrameLayout)box.getChildAt(i);
+                for (int j=0; j<2; j++) {
+                    View leaf = group.getChildAt(j);
+                    require(leaf.getLeft()==Math.round(shift*density) &&
+                            leaf.getWidth()==Math.round((40-shift)*density),"changed sibling across placement groups");
+                }
+            }
+        }
+        parent.children.subList(1,parent.children.size()).clear();
         row.props.put("onLayout",true);
         renderer.render();
         require(BloodLayout.batches==batches,"preserve logical event coordinates");

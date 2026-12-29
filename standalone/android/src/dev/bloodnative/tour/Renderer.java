@@ -25,7 +25,10 @@ final class Renderer {
     private final ArrayList<Node> layoutListeners = new ArrayList<>();
     private final ArrayList<View> orderedViews = new ArrayList<>();
     private final java.nio.ByteBuffer layoutCache = java.nio.ByteBuffer.allocateDirect(192*1024);
-    private final ArrayList<View> layoutTargets = new ArrayList<>();
+    private FrameLayout.LayoutParams[] params = new FrameLayout.LayoutParams[32];
+    private View[] targets = new View[16];
+    private int[] ends = new int[16];
+    private int groups;
     private boolean needsDetails;
     private int[] pixels = new int[0];
     private float[] geometry = new float[0];
@@ -393,7 +396,7 @@ final class Renderer {
         needsDetails |= listener != null || view instanceof TextView;
         boolean plainLeaf = view.getClass()==FrameLayout.class && n.children.isEmpty()
                 && view.getParent().getClass()==FrameLayout.class;
-        layoutTargets.add(plainLeaf ? (View)view.getParent() : view);
+        if (!needsDetails) group(view,plainLeaf ? (View)view.getParent() : view,orderedViews.size());
         orderedViews.add(view);
         update(n,view,box,retained);
         if (!(view instanceof FrameLayout)) return box;
@@ -496,12 +499,18 @@ final class Renderer {
         bar.bringToFront();
     }
 
+    private boolean solve(long tree) {
+        float w = root.getWidth()/density, h = root.getHeight()/density;
+        if (needsDetails) return BloodLayout.layout(tree,w,h,layoutCache);
+        int count = layoutListeners.size();
+        if (pixels.length/4 < count) pixels = new int[Math.max(count*4,pixels.length*2)];
+        return BloodLayout.solvePixels(tree,w,h,layoutCache,pixels,count,density);
+    }
+
     private void place(long tree) {
         int count = layoutListeners.size();
         if (!needsDetails) {
-            if (pixels.length/8 < count) pixels = new int[Math.max(count*8,pixels.length*2)];
-            if (!BloodLayout.pixels(tree,pixels,count,density)) throw new IllegalStateException("Layout tree mismatch");
-            placePixels(count);
+            placePixels();
             return;
         }
         if (geometry.length/8 < count) geometry = new float[Math.max(count*8,geometry.length*2)];
@@ -509,22 +518,38 @@ final class Renderer {
         for (int i=0; i<count; i++) place(layoutListeners.get(i),orderedViews.get(i),geometry,i*8);
     }
 
-    private void placePixels(int count) {
-        View requested = null;
+    private void group(View view,View target,int index) {
+        if (index == params.length) params = Arrays.copyOf(params,index*2);
+        params[index] = (FrameLayout.LayoutParams)view.getLayoutParams();
+        if (groups == 0 || targets[groups-1] != target) {
+            if (groups == targets.length) {
+                targets = Arrays.copyOf(targets,groups*2);
+                ends = Arrays.copyOf(ends,groups*2);
+            }
+            targets[groups++] = target;
+        }
+        ends[groups-1] = index+1;
+    }
+
+    private void placePixels() {
         int[] f = pixels;
-        for (int i=0; i<count; i++) {
-            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams)orderedViews.get(i).getLayoutParams();
-            int offset = i*4;
-            int left = f[offset], top = f[offset+1], width = f[offset+2], height = f[offset+3];
-            if (p.width == width && p.height == height && p.leftMargin == left && p.topMargin == top) continue;
-            p.width = width;
-            p.height = height;
-            p.leftMargin = left;
-            p.topMargin = top;
-            View target = layoutTargets.get(i);
-            if (target == requested) continue;
-            target.requestLayout();
-            requested = target;
+        FrameLayout.LayoutParams[] batch = params;
+        int i = 0;
+        for (int g=0; g<groups; g++) {
+            int end = ends[g];
+            boolean changed = false;
+            for (; i<end; i++) {
+                FrameLayout.LayoutParams p = batch[i];
+                int offset = i*4;
+                int left = f[offset], top = f[offset+1], width = f[offset+2], height = f[offset+3];
+                if (p.width == width && p.height == height && p.leftMargin == left && p.topMargin == top) continue;
+                p.width = width;
+                p.height = height;
+                p.leftMargin = left;
+                p.topMargin = top;
+                changed = true;
+            }
+            if (changed) targets[g].requestLayout();
         }
     }
 
@@ -593,7 +618,7 @@ final class Renderer {
                 long tree = 0;
                 try {
                     tree = build(n,root,next++);
-                    if (BloodLayout.layout(tree,root.getWidth()/density,root.getHeight()/density,layoutCache)) {
+                    if (solve(tree)) {
                         place(tree);
                         renderedWidth = root.getWidth();
                         renderedHeight = root.getHeight();
@@ -603,7 +628,11 @@ final class Renderer {
                     else android.util.Log.e("Plasma","Layout failed for root " + n.id);
                 } finally {
                     needsDetails = false;
-                    layoutTargets.clear();
+                    if (groups != 0) {
+                        Arrays.fill(params,0,ends[groups-1],null);
+                        Arrays.fill(targets,0,groups,null);
+                        groups = 0;
+                    }
                     layoutListeners.clear();
                     orderedViews.clear();
                     if (tree != 0) BloodLayout.free(tree);

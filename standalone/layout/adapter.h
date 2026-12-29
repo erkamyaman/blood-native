@@ -53,6 +53,7 @@ void *BNNodeGetContext(BNNodeConstRef);
 void BNNodeSetMeasureFunc(BNNodeRef, BNMeasureFunc);
 int BNNodeCalculateLayout(BNNodeRef, float, float, BNDirection);
 int BNNodeCalculateCached(BNNodeRef, float, float, BNDirection, unsigned char *, size_t);
+int BNNodeCalculateBatch(BNNodeRef, float, float, unsigned char *, size_t, float *, size_t);
 int BNNodeCopyFrames(BNNodeConstRef, float *, size_t count);
 float BNNodeLayoutGetLeft(BNNodeConstRef);
 float BNNodeLayoutGetTop(BNNodeConstRef);
