@@ -31,3 +31,27 @@ test('generate only available commands without replacing an installed pack', t =
   assert.match(read('full'),/replay-android/)
   assert.match(read('full'),/name = "verify"/)
 })
+
+test('Switchblade accepts the launcher and mobile packs', {skip: !process.env.SWITCHBLADE_BIN}, t => {
+  const root = mkdtempSync(join(tmpdir(), 'bn validation '))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const local = path => fileURLToPath(new URL(path, import.meta.url))
+  const pack = join(root, 'blood-native')
+  const app = local('../../packages/blood-native/tests/verify-navigation')
+  const result = spawnSync(process.execPath, [local('pack.mjs'), 'create', app, pack, 'device', 'emulator-5554'], {encoding: 'utf8'})
+  assert.equal(result.status, 0, result.stderr)
+  const validate = (path, slug, count) => {
+    const run = spawnSync(process.env.SWITCHBLADE_BIN, ['ext', 'validate', path, '--json'], {
+      encoding: 'utf8', env: {...process.env, HOME: root}
+    })
+    assert.ifError(run.error)
+    assert.equal(run.status, 0, run.stderr || run.stdout)
+    const report = JSON.parse(run.stdout)
+    assert.equal(report.ok, true)
+    assert.equal(report.slug, slug)
+    assert.equal(report.commands, count)
+    assert.deepEqual(report.warnings, [])
+  }
+  validate(join(pack, 'switchblade.toml'), 'blood-native', 10)
+  validate(local('../../examples/switchblade/switchblade.toml'), 'mobile', 4)
+})

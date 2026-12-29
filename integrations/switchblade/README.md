@@ -25,3 +25,13 @@ Copy packages/blood-native/tests/verify-navigation to a new directory and use it
 6. **Inspect iPhone trace** reads the recorded steps. The recorder leaves the expected text blank.
 
 Change `s.screen = 2` to `s.screen = 0` in the copy of src/main.blood. Keep the generated tests and run them again. Relaunch the normal build before replaying Maestro. The Android actions use the same workflow with a booted emulator. Run builds one at a time.
+
+## Check a Switchblade upgrade
+
+Set `SWITCHBLADE_BIN` to the Switchblade executable and run this from the repository root.
+
+```sh
+SWITCHBLADE_BIN=/Applications/Switchblade.app/Contents/MacOS/switchblade node --test integrations/switchblade/pack.test.mjs
+```
+
+This generates the launcher pack in a temporary folder and runs `ext validate` on both manifests. It checks the command counts and fails on warnings. It does not install a pack or run its commands. Without the variable, Node skips the external validator and still tests pack generation.
