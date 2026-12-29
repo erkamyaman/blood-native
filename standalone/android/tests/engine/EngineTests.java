@@ -29,9 +29,19 @@ public final class EngineTests extends Instrumentation {
                     check(scenario);
                 }
                 result.putInt("case", lastFailure);
+                int[] stops = {0};
+                Engine sibling = new Engine(() -> stops[0]++);
                 check(lastFailure);
                 require(Engine.requiresRelaunch(), "Expected a fresh process");
                 int steps = stepCount(), closes = closeCount();
+                View view = new View(getTargetContext());
+                view.layout(0, 0, 390, 800);
+                sibling.update(view);
+                sibling.close();
+                released(sibling);
+                require(stops[0] == 1 && stepCount() == steps && closeCount() == closes + 1,
+                        "Existing engine stepped after another engine trapped");
+                closes = closeCount();
                 for (int attempt = 0; attempt < 30; attempt++) {
                     int[] refused = {0};
                     Engine next = new Engine(() -> refused[0]++);

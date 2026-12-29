@@ -290,6 +290,10 @@ final class Engine {
         running = true
         defer { running = false }
         while !queue.isEmpty {
+            guard !Self.requiresRelaunch else {
+                stop()
+                return
+            }
             let time = UInt64(Date().timeIntervalSince1970 * 1000)
             let offset = TimeZone.current.secondsFromGMT() / 60
             let input = [UInt32(truncatingIfNeeded: time), UInt32(time >> 32), UInt32(truncatingIfNeeded: offset)] + queue

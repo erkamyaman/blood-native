@@ -300,6 +300,10 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         running = true;
         try {
             while (!closed && input.position() > HEADER) {
+                if (relaunch) {
+                    stopAfterFailure();
+                    return;
+                }
                 long now = System.currentTimeMillis();
                 input.putLong(0, now);
                 input.putInt(8, TimeZone.getDefault().getOffset(now) / 60000);
