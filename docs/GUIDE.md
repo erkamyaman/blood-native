@@ -306,12 +306,15 @@ pub fn drag_tray(mut s: Tray, drag: native.Drag) {
 v.field("name", s.name, native.Field { placeholder: "Your name", capitalize: .Words, return_key: .Done, autofocus: true, tint: BLOOD }, native.Style { height: 52.0, padding_x: 14.0, radius: 12.0, background: CARD }) { move t => .Name(move t) }
 v.accessibility_label("Your name")
 v.on_submit(.Save)
+v.field_message("help", "Enter your full name", false, native.Style {})
 
 v.switch("news", s.news, BLOOD) { on => .News(on) }
 v.accessibility_label("News by email")
 ```
 
 Place `v.accessibility_label` immediately after a field or switch to give it a name for screen readers.
+
+Call `v.field_message(key, text, invalid, style)` after the field, its label and any `v.on_submit`. It draws the message and gives the field the same hint on iOS and Android through Expo. The browser links the field to the message and marks it invalid when you pass `true`. Pass empty text to clear the message. Your app decides when to show an error and what to say.
 
 A field shows what is in the state. To limit or change what people type, change it in `on`. When the text changes this way, the cursor keeps its distance to the end on iOS and in the browser. The placeholder is a lighter shade of the text color, unless you set `placeholder_color`. `v.on_submit` belongs to the field right above it, and `v.focused("name")` says if the field has the keyboard. In the browser preview, the Enter that confirms a Japanese or Chinese word doesn't send `on_submit`, and the Escape that drops one doesn't send `on_back`.
 

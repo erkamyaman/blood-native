@@ -402,8 +402,12 @@ export class DomFabric {
         next.maskPosition = 'center'
         next.maskRepeat = 'no-repeat'
       }
+    } else if (family.view === 'Paragraph') {
+      say(element, 'id', props.nativeID)
     } else if (family.view === 'TextInput') {
       const input = element as HTMLInputElement
+      say(input, 'aria-describedby', props['aria-describedby'])
+      say(input, 'aria-invalid', props['aria-invalid']?.toString())
       input.placeholder = props.placeholder ?? ''
       input.readOnly = props.editable === false
       if (props.maxLength) input.maxLength = props.maxLength

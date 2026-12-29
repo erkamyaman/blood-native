@@ -919,6 +919,71 @@ test "the rows of a list follow the padding of each side" {
     }
 }
 
+priv fn draw_field_message(s: Form, mut v: View<FormMsg>) {
+    v.field("name", s.name, Field {}, Style {}) { move t => .Typed(move t) }
+    v.accessibility_label("Name")
+    v.on_submit(.Save)
+    let short = s.name.len() == 1
+    let text = if s.name == "" { "Two letters or more" } else if short { "Name too short" } else { "" }
+    v.field_message("help", text, short, Style {})
+}
+
+test "a field message changes from hint to error and goes away" {
+    for platform in [Platform.Ios, Platform.Android, Platform.Web] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_field_message, on_form)
+        assert t.text("help") == "Two letters or more"
+        let id = t.prop("help", "nativeID")
+        if platform is .Web {
+            assert id != "" && t.prop("name", "aria-describedby") == id
+            assert t.prop("name", "aria-invalid") == ""
+        } else {
+            assert t.prop("name", "accessibilityHint") == "Two letters or more"
+        }
+        t.type_text("name", "A")
+        assert t.text("help") == "Name too short"
+        assert t.prop("name", "accessibilityLabel") == "Name"
+        if platform is .Web {
+            assert t.prop("name", "aria-describedby") == id
+            assert t.prop("name", "aria-invalid") == "true"
+        } else {
+            assert t.prop("name", "accessibilityHint") == "Name too short"
+            assert t.prop("name", "aria-invalid") == ""
+        }
+        t.submit("name")
+        assert t.text("help") == "Two letters or more"
+        assert t.prop("name", "aria-invalid") == ""
+        t.type_text("name", "Ada")
+        assert !t.has("help")
+        assert t.prop("name", "accessibilityHint") == ""
+        assert t.prop("name", "aria-describedby") == ""
+        assert t.prop("name", "aria-invalid") == ""
+        assert t.prop("name", "accessibilityLabel") == "Name"
+    }
+}
+
+priv fn draw_scoped_messages(s: Form, mut v: View<FormMsg>) {
+    for key in ["first", "last"] {
+        v.col(key, Style {}) { v =>
+            v.field("name", s.name, Field {}, Style {}) { move t => .Typed(move t) }
+            v.field_message("help", "Optional", false, Style {})
+        }
+    }
+    v.col("other", Style {}) { v =>
+        v.field("name", s.name, Field {}, Style {}) { move t => .Typed(move t) }
+    }
+    v.field_message("outside", "Wrong field", true, Style {})
+}
+
+test "a field message belongs to its own form" {
+    let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform: .Web }, draw_scoped_messages, on_form)
+    let first = t.prop("first/help", "nativeID")
+    let last = t.prop("last/help", "nativeID")
+    assert first != "" && last != "" && first != last
+    assert t.prop("first/name", "aria-describedby") == first
+    assert t.prop("last/name", "aria-describedby") == last
+    assert !t.has("outside") && t.prop("other/name", "aria-describedby") == ""
+}
+
 priv fn draw_control_labels(s: Form, mut v: View<FormMsg>) {
     v.field("email", s.name, Field { placeholder: "Email" }, Style {}) { move t => .Typed(move t) }
     v.accessibility_label(if s.wifi { "Email for news" } else { "Email address" })

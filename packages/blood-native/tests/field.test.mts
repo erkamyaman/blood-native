@@ -25,7 +25,7 @@ class FakeElement {
     this.attributes.delete(name)
   }
   insertBefore(child: FakeElement) {
-    this.children = [child]
+    if (!this.children.includes(child)) this.children.push(child)
   }
   addEventListener(type: string, run: (event?: any) => void) {
     this.listeners.set(type, run)
@@ -73,6 +73,23 @@ const shown = (t: TestContext, name: string, given: Record<string, unknown>[]) =
 }
 
 const limits = (t: TestContext, given: (number | null)[]) => shown(t, 'maxlength', given.map((maxLength) => ({ maxLength })))
+
+test('a field points to its message until the error is cleared', (t) => {
+  const { dom, root, field } = preview(t)
+  const message = dom.createNode(2, 'Paragraph', 1, { nativeID: 'message' }, {})
+  const error = dom.cloneNodeWithNewProps(field, { 'aria-describedby': 'message', 'aria-invalid': true })
+  dom.completeRoot(1, [error, message])
+  const [input, help] = root.children
+  assert.equal(help.attributes.get('id'), 'message')
+  assert.equal(input.attributes.get('aria-describedby'), help.attributes.get('id'))
+  assert.equal(input.attributes.get('aria-invalid'), 'true')
+  const hint = dom.cloneNodeWithNewProps(error, { 'aria-invalid': null })
+  dom.completeRoot(1, [hint, message])
+  assert.equal(input.attributes.has('aria-invalid'), false)
+  assert.equal(input.attributes.get('aria-describedby'), 'message')
+  dom.completeRoot(1, [dom.cloneNodeWithNewProps(hint, { 'aria-describedby': null }), message])
+  assert.equal(input.attributes.has('aria-describedby'), false)
+})
 
 test('a field without a limit has none', (t) => {
   assert.deepEqual(limits(t, [null]), [undefined])

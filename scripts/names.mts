@@ -61,6 +61,7 @@ const groups: Record<string, Record<string, string>> = {
     .split(/\s+/).map((name) => [(/^\d/.test(name) ? 'W' : '') + name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/-/g, '_').toUpperCase(), ROLES[name] ?? name])),
   C: Object.fromEntries(`focus blur setTextAndSelection scrollTo scrollToEnd setValue setNativeValue setNativeRefreshing setRefreshing flashScrollIndicators`
     .split(/\s+/).map((name) => [name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase(), name])),
+  W: { DESCRIBED_BY: 'aria-describedby', INVALID: 'aria-invalid' },
 }
 
 const table: string[] = []

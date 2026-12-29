@@ -115,6 +115,23 @@ pub fn View.accessibility_label<Msg>(mut v: View<Msg>, text: str) {
     }
 }
 
+pub fn View.field_message<Msg>(mut v: View<Msg>, key: str, text: str, invalid: bool, s: Style) {
+    if text == "" { return }
+    let message = v.tree.nodes.len().to_u32()
+    let field = message - 1
+    let node = v.tree.nodes[field.to_u64()]
+    if node.flags & F_FIELD == 0 || node.parent != v.parent() { return }
+    v.text(key, text, s)
+    if v.env.platform is .Web {
+        let id = "bn-message-${v.id(key).bits}"
+        v.set_str(message, K_NATIVE_ID, id)
+        v.set_str(field, W_DESCRIBED_BY, id)
+        if invalid { v.set_bool(field, W_INVALID, true) }
+    } else {
+        v.set_str(field, K_ACCESSIBILITY_HINT, text)
+    }
+}
+
 pub fn View.on_submit<Msg>(mut v: View<Msg>, move msg: Msg) {
     let i = v.tree.nodes.len() - 1
     v.tree.nodes[i].signal = v.keep(move msg)
