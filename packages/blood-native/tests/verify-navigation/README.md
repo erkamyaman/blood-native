@@ -1,6 +1,6 @@
 # Back loses the inbox
 
-This app has a deliberate navigation bug. Open a message and tap Back. The tab still says Inbox, but the screen says Unavailable and the Open button is gone.
+This app has a deliberate navigation bug. Open a message and tap Back to Inbox. The tab still says Inbox, but the screen says Unavailable and the Open button is gone.
 
 The [rule](verify.json) checks that the title reads Inbox whenever the Inbox tab is active. It leaves the choice of taps to `blood-native verify`. The [Maestro flow](regression.yaml) checks the same bug independently on a native build.
 
@@ -13,4 +13,4 @@ standalone/plasma run "$platform" "$app" "$device"
 maestro --device "$device" test "$app/regression.yaml"
 ```
 
-Maestro should fail on the check for Open after Back. Change `s.screen = 2` to `s.screen = 0` in `$app/src/main.blood` and repeat the last two commands. Back should now return to the inbox.
+Maestro should fail on the check for Open after Back to Inbox. Change `s.screen = 2` to `s.screen = 0` in `$app/src/main.blood` and repeat the last two commands. Back should now return to the inbox.

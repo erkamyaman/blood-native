@@ -24,7 +24,7 @@ node "$cli" verify --project "$app"
 node "$cli" test --project "$app"
 ```
 
-The first command finds Open → Back. It checks that each generated test really fails on the final expectation before writing it to `src/verified_regression_tests.blood`. The second command runs both tests again. You should see Unavailable where you expected Inbox.
+The first command finds Open → Back to Inbox. It checks that each generated test really fails on the final expectation before writing it to `src/verified_regression_tests.blood`. The second command runs both tests again. You should see Unavailable where you expected Inbox.
 
 Change `s.screen = 2` to `s.screen = 0` in the copy's `src/main.blood`. Run both commands again. Keep the generated tests so a later change can't quietly bring back the bug. [Repeat the taps on the simulators](../packages/blood-native/tests/verify-navigation/README.md) to check the platform views too.
 

@@ -30,6 +30,20 @@ function commands(app, devices) {
   return rows
 }
 
+function failureScreen(folder) {
+  try {
+    const flow = join(folder,'regression')
+    const steps = JSON.parse(readFileSync(join(flow,'commands.json'),'utf8'))
+    const failed = steps.findLast(step => step.metadata?.status === 'FAILED')
+    if (!failed?.command?.assertConditionCommand) return
+    const image = failed.metadata.artifacts?.find(a => a.type === 'SCREENSHOT')
+    if (!image || !/^screenshots\/[^/]+\.png$/.test(image.path)) return
+    const path = join(flow,image.path)
+    if (realpathSync(path) !== join(realpathSync(folder),'regression',image.path)) return
+    if (readFileSync(path).subarray(0,8).toString('hex') === '89504e470d0a1a0a') return path
+  } catch {}
+}
+
 if (action === 'create' && input && dest) {
   const app = realpathSync(input)
   if (!existsSync(join(app,'src/main.blood'))) throw Error('Expected a Blood app with src/main.blood')
@@ -64,7 +78,10 @@ if (action === 'create' && input && dest) {
     console.log(row.label+' started')
     process.exit(0)
   }
-  const log = join(mkdtempSync(join(tmpdir(),'blood-native-')),'result.txt')
+  const folder = mkdtempSync(join(tmpdir(),'blood-native-'))
+  const log = join(folder,'result.txt')
+  const replay = action.startsWith('replay-')
+  if (replay) args.push('--debug-output',folder,'--flatten-debug-output')
   const run = spawnSync(bin,args,{cwd:repo,encoding:'utf8',env:{...process.env,...env},timeout:300000,maxBuffer:16777216})
   let summary = row.label + (run.status === 0 ? ' completed' : ' failed')
   let found = false
@@ -78,9 +95,13 @@ if (action === 'create' && input && dest) {
       }
     } catch {}
   }
-  const report = [summary,app,'Exit '+run.status,run.error?.message,run.stdout,run.stderr].filter(Boolean).join('\n')
+  const screen = replay && run.status === 1 && failureScreen(folder)
+  const report = [summary,app,screen && 'Screenshot: '+screen,'Exit '+run.status,run.error?.message,run.stdout,run.stderr].filter(Boolean).join('\n')
   writeFileSync(log,report,{mode:0o600})
   console.log(summary+'\n'+log)
-  if (!process.env.BN_NO_OPEN) spawnSync('/usr/bin/open',['-t',log])
+  if (!process.env.BN_NO_OPEN) {
+    spawnSync('/usr/bin/open',['-t',log])
+    if (screen) spawnSync('/usr/bin/open',['-a','Preview',screen])
+  }
   process.exitCode = found ? 0 : run.status ?? 2
 } else throw Error('Usage: node pack.mjs create APP NEW_FOLDER [IOS_UDID|-] [ANDROID_SERIAL]')
