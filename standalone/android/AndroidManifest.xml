@@ -16,7 +16,7 @@
   <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
   <application android:label="Blood Tour" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:extractNativeLibs="true" android:enableOnBackInvokedCallback="false">
     <receiver android:name=".DeviceServices$Alarm" android:exported="false"/>
-    <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|fontScale|uiMode">
+    <activity android:name=".MainActivity" android:launchMode="singleTop" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|fontScale|uiMode">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>

@@ -28,7 +28,7 @@ case "${1:-}" in
   doctor)
     check command -v git
     check command -v python3
-    check bash -c 'blood --version | grep -F "blood 0.0.25 "'
+    check bash -c 'blood --version | grep -F "blood 0.0.26 "'
     case "${2:-}" in
       ios)
         check xcrun --sdk iphoneos --show-sdk-path

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { constants, copyFileSync, linkSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
-import { generateModule } from './module.mjs'
+import { generateModule, sameSource } from './module.mjs'
 import { openProject } from './project.mjs'
 
 const recipes = new Map([
@@ -26,7 +26,7 @@ export function addBinding(key, folder, dryRun, say) {
   const label = relative(root, file)
   const check = () => {
     const existing = lstatSync(file, { throwIfNoEntry: false })
-    if (existing && (!existing.isFile() || readFileSync(file, 'utf8') !== source)) {
+    if (existing && (!existing.isFile() || !sameSource(readFileSync(file, 'utf8'), source))) {
       throw new Error('Keeping ' + label + '. Move it aside before adding ' + key + '.')
     }
     return existing

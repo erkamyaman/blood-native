@@ -29,6 +29,7 @@ def tap(items, label):
     time.sleep(0.5)
 
 adb('shell', 'am', 'start', '-W', '-S', '-n', component, '-d', scheme + '://broken')
+tap(screen('Listen'), 'Listen')
 def relaunch():
     pid = adb('shell', 'pidof', app)
     items = screen(failure, 'Settings', 'Close')
@@ -41,10 +42,23 @@ def relaunch():
     adb('shell', 'am', 'start', '-W', '-S', '-n', component)
     if not pid or adb('shell', 'pidof', app) == pid:
         raise AssertionError('Expected a fresh process')
+    tap(screen('Listen'), 'Listen')
     tap(screen('Count 0', 'More'), 'More')
     screen('Count 1')
 
 relaunch()
 tap(screen('Count 1', 'Ask'), 'Ask')
 relaunch()
+adb('shell', 'am', 'start', '-W', '-n', component, '-d', 'other://broken')
+screen('Count 1', 'More')
+for count in (2, 3):
+    adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', scheme + '://more', '-p', app)
+    screen(f'Count {count}', 'More')
+adb('shell', 'am', 'start', '-W', '-S', '-n', component, '-d', scheme + '://more')
+screen('Listen')
+adb('shell', 'am', 'start', '-W', '-n', component, '-d', scheme + '://broken')
+tap(screen('Listen'), 'Listen')
+screen('Count 1')
+print('Preserved the launch link and ignored a warm link before subscription')
+print('Two warm links reached the active screen exactly once each')
 print('Recovered in a fresh process after a launch link and a timer trap with an alert open')

@@ -10,5 +10,6 @@ printf '#include "blood_app.h"\nextern int mode, steps, closes;\n' > "$work/Brid
 xcrun --sdk iphonesimulator clang -isysroot "$sdk" -target "$target" -I"$headers" -c stub.c -o "$work/stub.o"
 xcrun --sdk iphonesimulator swiftc -sdk "$sdk" -target "$target" -I "$headers" \
     -import-objc-header "$work/Bridge.h" ../../Wire.swift main.swift "$work/stub.o" -o "$work/traps"
-xcrun simctl spawn "${1:-booted}" "$work/traps"
-xcrun simctl spawn "${1:-booted}" "$work/traps" malformed-close
+for failure in 1 2 3 18 19 20; do
+    xcrun simctl spawn "${1:-booted}" "$work/traps" "$failure"
+done

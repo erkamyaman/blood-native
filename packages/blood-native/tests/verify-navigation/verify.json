@@ -1,0 +1,5 @@
+{
+  "when": ["screen/tab", "Inbox"],
+  "expect": ["screen/title", "Inbox"],
+  "depth": 4
+}

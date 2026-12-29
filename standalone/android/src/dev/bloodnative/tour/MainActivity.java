@@ -21,6 +21,7 @@ public final class MainActivity extends Activity {
         try {
             Bundle metadata = getPackageManager().getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA).metaData;
             if (metadata == null || !metadata.containsKey("plasma.modules")) return;
+            shortcuts = java.util.Arrays.asList(metadata.getString("plasma.shortcuts","").split(","));
             disabled = new java.util.HashSet<>(java.util.Arrays.asList("audio","biometrics","ExpoCamera","location","notifications","sensors"));
             disabled.removeAll(java.util.Arrays.asList(metadata.getString("plasma.modules","").split(",")));
         } catch (PackageManager.NameNotFoundException error) {
@@ -88,7 +89,11 @@ public final class MainActivity extends Activity {
             if (profile != null && root.hasWindowFocus()) profile.measure(render);
             else render.run();
         };
-        engine.onCall = (token,name,method,args) -> handler.post(() -> call(token,name,method,args));
+        engine.onCall = (token,name,method,args) -> {
+            // Register immediately. Queue all deliveries in order behind the launch URL.
+            if ("linking".equals(name) && "url".equals(method)) links = token;
+            handler.post(() -> call(token,name,method,args));
+        };
         engine.onCancel = token -> {
             AlertDialog alert = alerts.remove(token);
             if (alert != null) alert.dismiss();
@@ -127,12 +132,14 @@ public final class MainActivity extends Activity {
         super.onStart();
         if (stopped && state != 0) engine.reply(state,true,200,"active",true);
         stopped = false;
+        renderer.foreground(true);
         audio.foreground(true);
         biometrics.foreground(true);
     }
 
     protected void onStop() {
         stopped = true;
+        renderer.foreground(false);
         audio.foreground(false);
         biometrics.foreground(false);
         if (state != 0) engine.reply(state,true,200,"background",true);
@@ -178,11 +185,39 @@ public final class MainActivity extends Activity {
         database.close();
         devices.close();
         pickers.close();
+        renderer.stopMedia();
         audio.close();
         imageOps.close();
         biometrics.close();
         engine.close();
         super.onDestroy();
+    }
+
+    private java.util.List<String> shortcuts = java.util.Collections.emptyList();
+
+    @Override public boolean onKeyShortcut(int code, android.view.KeyEvent event) {
+        int token = links;
+        if (token != 0 && event.hasModifiers(android.view.KeyEvent.META_CTRL_ON) &&
+                code >= android.view.KeyEvent.KEYCODE_A && code <= android.view.KeyEvent.KEYCODE_Z) {
+            String key = Character.toString((char) ('a' + code - android.view.KeyEvent.KEYCODE_A));
+            if (shortcuts.contains(key)) {
+                handler.post(() -> {
+                    if (links == token) engine.reply(token, true, 200, "plasma-key://" + key, true);
+                });
+                return true;
+            }
+        }
+        return super.onKeyShortcut(code, event);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        Uri url = intent.getData();
+        if (url == null || !linkScheme().equals(url.getScheme())) return;
+        int token = links;
+        if (token != 0) handler.post(() -> {
+            if (links == token) engine.reply(token, true, 200, url.toString(), true);
+        });
     }
 
     protected void onActivityResult(int request,int result,Intent data) {
@@ -237,8 +272,9 @@ public final class MainActivity extends Activity {
                     engine.reply(token,true,200,"[{\"uri\":\"android.resource://"+getPackageName()+"/raw/"+asset+"\"},false]");
                     return;
                 case "linking.url":
-                    links = token;
+                    if (links != token) return;
                     Uri url = getIntent().getData();
+                    getIntent().setData(null);
                     if (url != null && linkScheme().equals(url.getScheme()) && args.optBoolean(0))
                         engine.reply(token,true,200,url.toString(),true);
                     return;

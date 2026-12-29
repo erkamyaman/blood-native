@@ -1,13 +1,14 @@
 namespace app
 
 @derive(Eq, std.Json)
-pub struct State { count: u64 = 0, waiting: bool = false }
+pub struct State { listening: bool = false, count: u64 = 0, waiting: bool = false }
 
 @derive(Eq)
-pub enum Msg { More, Ask, Trap }
+pub enum Msg { Listen, More, Ask, Trap }
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match msg {
+        .Listen => { s.listening = true }
         .More => { s.count += 1 }
         .Ask => {
             s.waiting = true
@@ -21,10 +22,11 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
 }
 
 pub fn draw(s: State, mut v: native.View<Msg>) {
-    v.on_link { move url => .Trap }
+    if s.listening { v.on_link { move url => if url.ends_with("://more") { .More } else { .Trap } } }
     if s.waiting { v.after("trap", 500.0, .Trap) }
     v.col("screen", native.Style { flex: 1.0, align: .Center, justify: .Center, gap: 32.0 }) { v =>
         v.text("count", "Count ${s.count}", native.Style { font_size: 28.0 })
+        if !s.listening { v.button("listen", "Listen", .Listen, native.Style { padding: 20.0 }) }
         v.button("more", "More", .More, native.Style { padding: 20.0 })
         v.button("ask", "Ask", .Ask, native.Style { padding: 20.0 })
     }

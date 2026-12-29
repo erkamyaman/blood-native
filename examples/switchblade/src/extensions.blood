@@ -1,0 +1,8 @@
+namespace app
+
+priv fn extensions(mut rows: Vec<Command>, terms: Vec<str>, recent: str) {
+    offer(mut rows, terms, recent, "mobile.docs", "Blood Native docs", "github.com", "↗", "https://github.com/erkamyaman/blood-native#readme")
+    offer(mut rows, terms, recent, "mobile.blood", "Blood language", "blood-lang.org", "↗", "https://blood-lang.org/")
+    offer(mut rows, terms, recent, "mobile.switch", "Switchblade source", "github.com", "↗", "https://github.com/anomalyco/switchblade")
+    offer(mut rows, terms, recent, "mobile.issues", "Search issues", "github.com", "?", "https://github.com/erkamyaman/blood-native/issues?q=")
+}
