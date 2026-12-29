@@ -325,9 +325,13 @@ public final class RenderTests extends Instrumentation {
             renderer.render();
             FrameLayout view = (FrameLayout)root.getChildAt(0);
             int spec = View.MeasureSpec.makeMeasureSpec(200,View.MeasureSpec.EXACTLY);
+            // An empty content box still reserves scroll space for trailing
+            // padding, e.g. the navigation bar inset or virtualized rows.
+            View content = view.getChildAt(0);
+            content.setLayoutParams(new FrameLayout.LayoutParams(horizontal ? 900 : 200,horizontal ? 200 : 900));
             view.measure(spec,spec);
             view.layout(0,0,200,200);
-            view.getChildAt(0).layout(0,0,900,900);
+            require((horizontal ? content.getWidth() : content.getHeight())==900,"lost scroll content extent");
             engine.drags = 0;
             view.scrollTo(60,60);
             require(engine.drags==0,"programmatic scroll");

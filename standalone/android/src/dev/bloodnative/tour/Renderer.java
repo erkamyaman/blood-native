@@ -194,9 +194,23 @@ final class Renderer {
         }
     }
 
+    // Android measures scroll content with an unbounded spec in the scroll
+    // direction. That drops empty space after the last child, including the
+    // system bar inset and spacers reserved for offscreen list items.
+    private static boolean measureContent(View child) {
+        ViewGroup.LayoutParams p = child.getLayoutParams();
+        if (p.width < 0 || p.height < 0) return false;
+        child.measure(View.MeasureSpec.makeMeasureSpec(p.width,View.MeasureSpec.EXACTLY),
+                      View.MeasureSpec.makeMeasureSpec(p.height,View.MeasureSpec.EXACTLY));
+        return true;
+    }
+
     private FrameLayout scrollView(Context context,Node n) {
         DragStart drag = new DragStart(n);
         if (n.kind.equals("ScrollView")) return new ScrollView(context) {
+            @Override protected void measureChildWithMargins(View child,int w,int usedW,int h,int usedH) {
+                if (!measureContent(child)) super.measureChildWithMargins(child,w,usedW,h,usedH);
+            }
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
                 boolean handled = super.onInterceptTouchEvent(e);
                 if (handled || e.getActionMasked() == MotionEvent.ACTION_DOWN) drag.track(e,e.getY(),true);
@@ -208,6 +222,9 @@ final class Renderer {
             }
         };
         return new HorizontalScrollView(context) {
+            @Override protected void measureChildWithMargins(View child,int w,int usedW,int h,int usedH) {
+                if (!measureContent(child)) super.measureChildWithMargins(child,w,usedW,h,usedH);
+            }
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
                 boolean handled = super.onInterceptTouchEvent(e);
                 if (handled || e.getActionMasked() == MotionEvent.ACTION_DOWN) drag.track(e,e.getX(),true);
