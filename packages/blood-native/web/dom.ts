@@ -564,6 +564,7 @@ export class DomFabric {
 
   private touch(type: string, event: PointerEvent): void {
     if (type === 'topTouchStart') {
+      if (event.button) return
       let at = event.target as Element | null
       while (at && !owner.has(at)) at = at.parentElement
       const touched = at && owner.get(at)
