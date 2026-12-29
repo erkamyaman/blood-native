@@ -34,6 +34,8 @@ static int64_t trial(int preload, int large, int fail, uint32_t *closed) {
         memcpy(&reply[8], "lg", 2);
         uint32_t size = bn_step(handle[0], handle[1], (uint8_t *)reply, sizeof(reply), output, sizeof(output));
         assert(size > 1048576 && size <= sizeof(big));
+        memset(big, 0xa5, sizeof(big));
+        memset(again, 0x5a, sizeof(again));
         assert(bn_rest(handle[0], handle[1], output, sizeof(output)) == size);
         assert(bn_rest(handle[0], handle[1], big, sizeof(big)) == size);
         assert(bn_rest(handle[0], handle[1], again, sizeof(again)) == size);
