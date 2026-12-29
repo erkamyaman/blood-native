@@ -206,6 +206,8 @@ final class Engine {
         stopped = true
         closeRuntime()
         out.buffer = []
+        out.at = 0
+        out.end = 0
         out.names.removeAll()
         nodes.removeAll()
         listeners.removeAll()
