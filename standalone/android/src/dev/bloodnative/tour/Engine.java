@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.WeakHashMap;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -91,6 +92,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     private static final int MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
     private ByteBuffer input = buffer(4096);
     private ByteBuffer output = buffer(131072);
+    private static final Set<Engine> live = Collections.newSetFromMap(new WeakHashMap<>());
     private static boolean relaunch;
     static boolean requiresRelaunch() { return relaunch; }
     private final long lo, hi;
@@ -119,6 +121,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         }
         lo = output.getInt() & 0xffffffffL;
         hi = output.getInt() & 0xffffffffL;
+        live.add(this);
         input.position(HEADER);
     }
 
@@ -130,6 +133,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     private void halt() {
         if (closed) return;
         closed = true;
+        live.remove(this);
         clock.removeFrameCallback(this);
         handler.removeCallbacksAndMessages(null);
         timers.clear();
@@ -150,7 +154,12 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     }
 
     private void reportTrap(String operation) {
-        relaunch = true;
+        if (!relaunch) {
+            relaunch = true;
+            for (Engine engine : live) {
+                if (engine != this) engine.handler.post(engine::stopAfterFailure);
+            }
+        }
         android.util.Log.e("Plasma", "Blood trapped during " + operation + ": " + trap());
     }
 
@@ -160,6 +169,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     }
 
     private void stopAfterFailure() {
+        if (closed) return;
         halt();
         onTrap.run();
     }

@@ -22,6 +22,8 @@ public final class EngineTests extends Instrumentation {
 
     @Override public void onStart() {
         Bundle result = new Bundle();
+        Engine[] idle = {null};
+        int[] stops = {0}, idleStops = {0}, beforeIdle = {0}, finalSteps = {0};
         runOnMainSync(() -> {
             try {
                 for (int scenario = 5; scenario <= 21; scenario++) {
@@ -29,8 +31,8 @@ public final class EngineTests extends Instrumentation {
                     check(scenario);
                 }
                 result.putInt("case", lastFailure);
-                int[] stops = {0};
                 Engine sibling = new Engine(() -> stops[0]++);
+                idle[0] = new Engine(() -> idleStops[0]++);
                 check(lastFailure);
                 require(Engine.requiresRelaunch(), "Expected a fresh process");
                 int steps = stepCount(), closes = closeCount();
@@ -41,7 +43,10 @@ public final class EngineTests extends Instrumentation {
                 released(sibling);
                 require(stops[0] == 1 && stepCount() == steps && closeCount() == closes + 1,
                         "Existing engine stepped after another engine trapped");
+                require(idleStops[0] == 0, "Sibling teardown reentered the failing engine");
                 closes = closeCount();
+                beforeIdle[0] = closes;
+                finalSteps[0] = steps;
                 for (int attempt = 0; attempt < 30; attempt++) {
                     int[] refused = {0};
                     Engine next = new Engine(() -> refused[0]++);
@@ -49,6 +54,16 @@ public final class EngineTests extends Instrumentation {
                     require(refused[0] == 1 && stepCount() == steps && closeCount() == closes,
                             "Reopened after a trap");
                 }
+            } catch (Throwable error) { result.putString("error",android.util.Log.getStackTraceString(error)); }
+        });
+        if (!result.containsKey("error")) runOnMainSync(() -> {
+            try {
+                require(idleStops[0] == 1 && closeCount() == beforeIdle[0] + 1 && stepCount() == finalSteps[0],
+                        "Idle engine did not close after another engine trapped");
+                require(stops[0] == 1, "Sibling notified twice");
+                released(idle[0]);
+                idle[0].close();
+                require(closeCount() == beforeIdle[0] + 1, "Idle engine closed twice");
             } catch (Throwable error) { result.putString("error",android.util.Log.getStackTraceString(error)); }
         });
         finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
