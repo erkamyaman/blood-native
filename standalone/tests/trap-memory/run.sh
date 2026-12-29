@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mode=
 if [[ "${1:-}" == --preload ]]; then mode=preload; shift; fi
+if (( $# > 1 )); then echo "Usage: $0 [--preload] [emulator-serial]" >&2; exit 2; fi
 serial="${1:-}"
 if [[ -n "$serial" ]]; then
     [[ "$serial" =~ ^emulator-[0-9]+$ ]] || { echo "Specify an Android emulator serial" >&2; exit 2; }
