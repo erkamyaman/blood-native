@@ -669,7 +669,7 @@ final class Renderer {
     }
 
     interface Playback {
-        void prepare(Context context, Uri uri, Surface surface, Runnable ready, Runnable failed) throws Exception;
+        void prepare(Context context, Uri uri, Surface surface, Runnable ready, Runnable failed, Runnable ended) throws Exception;
         void loop(boolean enabled);
         void play(boolean enabled);
         void release();
@@ -678,7 +678,7 @@ final class Renderer {
     private static final class SystemPlayback implements Playback {
         private final MediaPlayer player = new MediaPlayer();
 
-        public void prepare(Context context, Uri uri, Surface surface, Runnable ready, Runnable failed) throws Exception {
+        public void prepare(Context context, Uri uri, Surface surface, Runnable ready, Runnable failed, Runnable ended) throws Exception {
             player.setSurface(surface);
             if ("android.resource".equals(uri.getScheme())) {
                 int id = context.getResources().getIdentifier(uri.getLastPathSegment(),"raw",context.getPackageName());
@@ -690,6 +690,7 @@ final class Renderer {
                 p.seekTo(0);
                 ready.run();
             });
+            player.setOnCompletionListener(p -> ended.run());
             player.setOnErrorListener((p,what,extra) -> {
                 android.util.Log.w("BloodTour","Player failed: "+what+" "+extra);
                 failed.run();
@@ -705,6 +706,7 @@ final class Renderer {
         }
         public void release() {
             player.setOnPreparedListener(null);
+            player.setOnCompletionListener(null);
             player.setOnErrorListener(null);
             player.release();
         }
@@ -750,6 +752,10 @@ final class Renderer {
             surface = null;
         }
 
+        void ended(int attempt) {
+            if (generation == attempt) playing = false;
+        }
+
         void failed(int attempt) {
             if (generation != attempt) return;
             prepared = false;
@@ -775,7 +781,7 @@ final class Renderer {
                     player.loop(looping);
                     if (playing) updatePlayback();
                     send(node,"topFirstFrameRender");
-                },() -> failed(attempt));
+                },() -> failed(attempt),() -> ended(attempt));
             } catch (Exception err) {
                 android.util.Log.w("BloodTour","Could not play video",err);
                 failed(attempt);

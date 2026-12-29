@@ -110,7 +110,7 @@ public final class RenderTests extends Instrumentation {
     private static class Player implements Renderer.Playback {
         int operations;
         boolean playing, looping, released;
-        public void prepare(Context context,android.net.Uri uri,Surface surface,Runnable ready,Runnable failed) {}
+        public void prepare(Context context,android.net.Uri uri,Surface surface,Runnable ready,Runnable failed,Runnable ended) {}
         public void play(boolean enabled) { operations++; playing = enabled; }
         public void loop(boolean enabled) { operations++; looping = enabled; }
         public void release() { released = true; }
@@ -365,6 +365,15 @@ public final class RenderTests extends Instrumentation {
         require(!player.playing,"player continued in background");
         renderer.foreground(true);
         require(player.playing,"active playback did not resume");
+        engine.onCommand.command(10,"player.loop",new JSONArray().put(false));
+        film.ended(film.generation - 1);
+        require(film.playing,"old completion stopped the current video");
+        film.ended(film.generation);
+        renderer.foreground(false);
+        renderer.foreground(true);
+        require(!player.playing,"completed video restarted on return");
+        engine.onCommand.command(10,"player.play",new JSONArray());
+        require(player.playing,"explicit replay ignored after completion");
         engine.onCommand.command(10,"player.pause",new JSONArray());
         engine.onCommand.command(10,"player.loop",new JSONArray().put(true));
         renderer.foreground(false);

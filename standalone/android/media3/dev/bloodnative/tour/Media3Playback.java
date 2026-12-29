@@ -11,10 +11,13 @@ import androidx.media3.exoplayer.ExoPlayer;
 final class Media3Playback implements Renderer.Playback {
     private ExoPlayer player;
 
-    public void prepare(Context context, Uri uri, Surface surface, Runnable ready, Runnable failed) {
+    public void prepare(Context context, Uri uri, Surface surface, Runnable ready, Runnable failed, Runnable ended) {
         player = new ExoPlayer.Builder(context).build();
         player.addListener(new Player.Listener() {
             @Override public void onRenderedFirstFrame() { ready.run(); }
+            @Override public void onPlaybackStateChanged(int state) {
+                if (state == Player.STATE_ENDED) ended.run();
+            }
             @Override public void onPlayerError(PlaybackException error) {
                 android.util.Log.w("BloodTour","ExoPlayer failed: " + error.getErrorCodeName(),error);
                 failed.run();
