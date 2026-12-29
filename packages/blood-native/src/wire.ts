@@ -34,8 +34,16 @@ export function encodeUtf8(text: string): number[] {
       out.push(point)
       continue
     }
-    if (point >= 0xd800 && point < 0xdc00 && i + 1 < text.length) {
-      point = 0x10000 + ((point - 0xd800) << 10) + (text.charCodeAt(++i) - 0xdc00)
+    if (point >= 0xd800 && point < 0xdc00) {
+      const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0
+      if (next >= 0xdc00 && next < 0xe000) {
+        point = 0x10000 + ((point - 0xd800) << 10) + (next - 0xdc00)
+        i++
+      } else {
+        point = 0xfffd
+      }
+    } else if (point >= 0xdc00 && point < 0xe000) {
+      point = 0xfffd
     }
     if (point < 0x800) out.push(192 | (point >> 6), 128 | (point & 63))
     else if (point < 0x10000) out.push(224 | (point >> 12), 128 | ((point >> 6) & 63), 128 | (point & 63))
