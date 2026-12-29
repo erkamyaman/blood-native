@@ -4,7 +4,9 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.graphics.RectF;
-import android.media.MediaPlayer;
+import android.graphics.SurfaceTexture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import android.os.Bundle;
 import android.text.InputType;
 import android.text.method.PasswordTransformationMethod;
@@ -31,8 +33,11 @@ final class Engine {
     List<Node> paintChanges;
     Set<Node> updates;
     int drags;
+    final CountDownLatch frame = new CountDownLatch(1), missing = new CountDownLatch(1);
     boolean back() { return false; }
     void step(String event, int id, Map<String,Object> args) {
+        if ("topFirstFrameRender".equals(event)) frame.countDown();
+        if ("topMissing".equals(event) && Boolean.TRUE.equals(args.get("retry"))) missing.countDown();
         if ("topScrollBeginDrag".equals(event)) drags++;
     }
 }
@@ -90,6 +95,11 @@ public final class RenderTests extends Instrumentation {
             try { check(); }
             catch (Throwable error) { result.putString("error",android.util.Log.getStackTraceString(error)); }
         });
+        Context context = getTargetContext();
+        if (!result.containsKey("error") && context.getResources().getIdentifier("drip","raw",context.getPackageName()) != 0) {
+            try { checkMedia3(context); result.putString("media","ExoPlayer rendered drip.mp4 and reported missing media"); }
+            catch (Throwable error) { result.putString("error",android.util.Log.getStackTraceString(error)); }
+        }
         finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK,result);
     }
 
@@ -97,12 +107,51 @@ public final class RenderTests extends Instrumentation {
         if (!condition) throw new AssertionError(label);
     }
 
-    private static class Player extends MediaPlayer {
+    private static class Player implements Renderer.Playback {
         int operations;
-        public void start() { operations++; }
-        public void pause() { operations++; }
-        public boolean isPlaying() { operations++; return true; }
-        public void setLooping(boolean looping) { operations++; }
+        boolean playing, looping, released;
+        public void prepare(Context context,android.net.Uri uri,Surface surface,Runnable ready,Runnable failed) {}
+        public void play(boolean enabled) { operations++; playing = enabled; }
+        public void loop(boolean enabled) { operations++; looping = enabled; }
+        public void release() { released = true; }
+    }
+
+    private void checkMedia3(Context context) throws InterruptedException {
+        Engine engine = new Engine();
+        Node video = new Node(1,"ExpoVideo");
+        engine.roots.add(video);
+        String raw = "android.resource://" + context.getPackageName() + "/raw/";
+        video.props.put("player","[[{\"uri\":\""+raw+"drip\"}]]");
+        Renderer.Film[] current = new Renderer.Film[1];
+        SurfaceTexture texture = new SurfaceTexture(false);
+        try {
+            runOnMainSync(() -> {
+                FrameLayout host = new FrameLayout(context);
+                Renderer renderer = new Renderer(host,engine);
+                renderer.render();
+                Renderer.Film film = (Renderer.Film)host.getChildAt(0);
+                current[0] = film;
+                engine.onCommand.command(1,"player.loop",new JSONArray().put(true));
+                engine.onCommand.command(1,"player.play",new JSONArray());
+                film.onSurfaceTextureAvailable(texture,100,100);
+            });
+            require(engine.frame.await(15,TimeUnit.SECONDS),"ExoPlayer did not render the first frame");
+            boolean[] selected = new boolean[1];
+            runOnMainSync(() -> {
+                Renderer.Film film = current[0];
+                selected[0] = film.player != null && film.player.getClass().getSimpleName().equals("Media3Playback");
+                engine.onCommand.command(1,"player.pause",new JSONArray());
+                film.onSurfaceTextureDestroyed(texture);
+                film.load("[[{\"uri\":\""+raw+"missing\"}]]");
+                film.onSurfaceTextureAvailable(texture,100,100);
+            });
+            require(selected[0],"Media3 build fell back to system playback");
+            require(engine.missing.await(15,TimeUnit.SECONDS),"missing media did not offer retry");
+            require(current[0].player == null,"failed player retained");
+        } finally {
+            runOnMainSync(() -> { if (current[0] != null) current[0].release(); });
+            texture.release();
+        }
     }
 
     private void checkLeafLayout() {
@@ -298,19 +347,28 @@ public final class RenderTests extends Instrumentation {
         engine.roots.clear();
         engine.roots.add(new Node(10,"ExpoVideo"));
         renderer.render();
-        View film = root.getChildAt(0);
+        Renderer.Film film = (Renderer.Film)root.getChildAt(0);
         Player player = new Player();
-        film.getClass().getDeclaredField("player").set(film,player);
+        film.player = player;
         engine.onCommand.command(10,"player.play",new JSONArray());
         engine.onCommand.command(10,"player.pause",new JSONArray());
         engine.onCommand.command(10,"player.loop",new JSONArray().put(true));
         require(player.operations==0,"player preparing");
-        film.getClass().getDeclaredField("prepared").setBoolean(film,true);
+        film.prepared = true;
         engine.onCommand.command(10,"player.play",new JSONArray());
-        require(player.operations==1,"player prepared");
+        require(player.operations==1 && player.playing,"player prepared");
+        renderer.foreground(false);
+        require(!player.playing,"player continued in background");
+        renderer.foreground(true);
+        require(player.playing,"active playback did not resume");
+        engine.onCommand.command(10,"player.pause",new JSONArray());
+        engine.onCommand.command(10,"player.loop",new JSONArray().put(true));
+        renderer.foreground(false);
+        renderer.foreground(true);
+        require(!player.playing && player.looping,"paused loop resumed");
         renderer.stopMedia();
         renderer.stopMedia();
-        require(film.getClass().getDeclaredField("player").get(film) == null, "video survived engine failure");
+        require(film.player == null && player.released, "video survived engine failure");
         require(((TextureView) film).getSurfaceTextureListener() == null, "video restart after failure");
         engine.roots.clear();
         engine.roots.add(new Node(11,"ExpoCamera"));

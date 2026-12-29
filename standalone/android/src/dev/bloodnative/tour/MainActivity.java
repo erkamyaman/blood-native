@@ -132,12 +132,14 @@ public final class MainActivity extends Activity {
         super.onStart();
         if (stopped && state != 0) engine.reply(state,true,200,"active",true);
         stopped = false;
+        renderer.foreground(true);
         audio.foreground(true);
         biometrics.foreground(true);
     }
 
     protected void onStop() {
         stopped = true;
+        renderer.foreground(false);
         audio.foreground(false);
         biometrics.foreground(false);
         if (state != 0) engine.reply(state,true,200,"background",true);
@@ -183,6 +185,7 @@ public final class MainActivity extends Activity {
         database.close();
         devices.close();
         pickers.close();
+        renderer.stopMedia();
         audio.close();
         imageOps.close();
         biometrics.close();

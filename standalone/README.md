@@ -47,6 +47,20 @@ If multiple simulators are running, use `plasma run ios examples/tour "$IOS_UDID
 
 Use a unique `plasma.name` for each app to keep its identity stable. Outside Tour, an unnamed app gets its own development identifier and URL scheme based on its resolved folder path. Moving the folder changes both. Unnamed apps use `plasmalocal-<hash>`. Regenerate development links that used `plasmalocal<hash>` before the separator was added. The app ID stays the same. Data from the old shared Tour container stays there and is not migrated.
 
+## Android video with ExoPlayer
+
+Plasma uses Android MediaPlayer by default. Set `PLASMA_MEDIA3=1` when building or running to include AndroidX Media3 ExoPlayer instead.
+
+```sh
+PLASMA_MEDIA3=1 plasma run android examples/tour emulator-5580
+```
+
+Tour's intro plays a bundled MP4. Open Video to try a remote MP4, pause it, then resume it. Both players use the [same Blood view and commands](../examples/tour/src/video.blood). The view name `ExpoVideo` is shared with the Expo host. On Plasma, a native Android player draws onto a `TextureView`. Playback pauses in the background and a manually paused clip stays paused when you return.
+
+This build includes progressive playback. HLS and DASH modules are not bundled. The first build downloads [pinned dependencies](android/media3.sha256) and verifies their SHA-256 checksums. Omit the flag to build without them. The iOS and Expo hosts are unchanged.
+
+To check local playback and the missing-file retry event without a network stream, run `PLASMA_MEDIA3=1 standalone/android/tests/render/run.sh emulator-5580`.
+
 ## App permissions and version
 
 New projects start with an empty `plasma.json`. This excludes Tour media and fonts, keeps Android internet and network status access, and disables six sensitive module groups. Existing projects without this file still use the Tour configuration. Add `{}` beside `plasma.name` to start with the minimal profile. Python 3 reads the file during the build.

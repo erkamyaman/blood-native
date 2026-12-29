@@ -56,6 +56,13 @@ final class Renderer {
         engine.onCommand = this::command;
     }
 
+    private boolean foreground = true;
+
+    void foreground(boolean active) {
+        foreground = active;
+        for (View view : views.values()) if (view instanceof Film) ((Film)view).updatePlayback();
+    }
+
     void stopMedia() {
         for (View view : views.values()) {
             if (view instanceof CameraView) ((CameraView) view).close();
@@ -644,10 +651,62 @@ final class Renderer {
         }
     }
 
-    private final class Film extends TextureView implements TextureView.SurfaceTextureListener {
+    interface Playback {
+        void prepare(Context context, Uri uri, Surface surface, Runnable ready, Runnable failed) throws Exception;
+        void loop(boolean enabled);
+        void play(boolean enabled);
+        void release();
+    }
+
+    private static final class SystemPlayback implements Playback {
+        private final MediaPlayer player = new MediaPlayer();
+
+        public void prepare(Context context, Uri uri, Surface surface, Runnable ready, Runnable failed) throws Exception {
+            player.setSurface(surface);
+            if ("android.resource".equals(uri.getScheme())) {
+                int id = context.getResources().getIdentifier(uri.getLastPathSegment(),"raw",context.getPackageName());
+                try (android.content.res.AssetFileDescriptor fd = context.getResources().openRawResourceFd(id)) {
+                    player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
+                }
+            } else player.setDataSource(context,uri);
+            player.setOnPreparedListener(p -> {
+                p.seekTo(0);
+                ready.run();
+            });
+            player.setOnErrorListener((p,what,extra) -> {
+                android.util.Log.w("BloodTour","Player failed: "+what+" "+extra);
+                failed.run();
+                return true;
+            });
+            player.prepareAsync();
+        }
+
+        public void loop(boolean enabled) { player.setLooping(enabled); }
+        public void play(boolean enabled) {
+            if (enabled) player.start();
+            else if (player.isPlaying()) player.pause();
+        }
+        public void release() {
+            player.setOnPreparedListener(null);
+            player.setOnErrorListener(null);
+            player.release();
+        }
+    }
+
+    private static Playback playback() throws ReflectiveOperationException {
+        try {
+            return Class.forName("dev.bloodnative.tour.Media3Playback").asSubclass(Playback.class)
+                .getDeclaredConstructor().newInstance();
+        } catch (ClassNotFoundException absent) {
+            return new SystemPlayback();
+        }
+    }
+
+    final class Film extends TextureView implements TextureView.SurfaceTextureListener {
         final Node node;
         String source = "";
-        MediaPlayer player;
+        Playback player;
+        int generation;
         Surface surface;
         boolean looping, playing, prepared;
 
@@ -665,58 +724,61 @@ final class Renderer {
         }
 
         void release() {
+            generation++;
             prepared = false;
-            if (player != null) player.release();
-            if (surface != null) surface.release();
+            Playback old = player;
             player = null;
+            if (old != null) old.release();
+            if (surface != null) surface.release();
             surface = null;
+        }
+
+        void failed(int attempt) {
+            if (generation != attempt) return;
+            prepared = false;
+            new android.os.Handler(getContext().getMainLooper()).post(() -> {
+                if (generation != attempt) return;
+                release();
+                send(node,"topMissing","retry",true);
+            });
         }
 
         void start(SurfaceTexture texture) {
             release();
+            int attempt = generation;
+            if (source.isEmpty()) return;
             try {
                 JSONArray spec = new JSONArray(source);
                 Uri uri = Uri.parse(spec.getJSONArray(spec.length()-1).getJSONObject(0).getString("uri"));
                 surface = new Surface(texture);
-                player = new MediaPlayer();
-                player.setSurface(surface);
-                if ("android.resource".equals(uri.getScheme())) {
-                    int id = getResources().getIdentifier(uri.getLastPathSegment(),"raw",getContext().getPackageName());
-                    try (android.content.res.AssetFileDescriptor fd = getResources().openRawResourceFd(id)) {
-                        player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
-                    }
-                } else player.setDataSource(getContext(),uri);
-                player.setOnPreparedListener(p -> {
-                    if (player != p) return;
+                player = playback();
+                player.prepare(getContext(),uri,surface,() -> {
+                    if (generation != attempt || prepared) return;
                     prepared = true;
-                    p.setLooping(looping);
-                    p.seekTo(0);
+                    player.loop(looping);
+                    if (playing) updatePlayback();
                     send(node,"topFirstFrameRender");
-                    if (playing && player == p) p.start();
-                });
-                player.setOnErrorListener((p,what,extra) -> {
-                    if (player != p) return true;
-                    prepared = false;
-                    android.util.Log.w("BloodTour","Player failed: "+what+" "+extra);
-                    post(() -> send(node,"topMissing","retry",true));
-                    return true;
-                });
-                player.prepareAsync();
+                },() -> failed(attempt));
             } catch (Exception err) {
                 android.util.Log.w("BloodTour","Could not play video",err);
-                release();
-                post(() -> send(node,"topMissing","retry",true));
+                failed(attempt);
             }
         }
 
+        void updatePlayback() {
+            if (prepared) player.play(playing && foreground);
+        }
+
         void command(String method,JSONArray args) {
-            if (method.equals("player.loop")) looping = args.optBoolean(0);
-            else if (method.equals("player.play")) playing = true;
+            if (method.equals("player.loop")) {
+                looping = args.optBoolean(0);
+                if (prepared) player.loop(looping);
+                return;
+            }
+            if (method.equals("player.play")) playing = true;
             else if (method.equals("player.pause")) playing = false;
-            if (player == null || !prepared) return;
-            if (method.equals("player.loop")) player.setLooping(looping);
-            else if (playing) player.start();
-            else if (player.isPlaying()) player.pause();
+            else return;
+            updatePlayback();
         }
 
         public void onSurfaceTextureAvailable(SurfaceTexture texture,int w,int h) { start(texture); }
