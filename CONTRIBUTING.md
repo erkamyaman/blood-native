@@ -7,7 +7,7 @@ Thanks for looking inside. The project is young, so a short issue before a big c
 You need:
 
 - Node 22.18, 24.3 or newer.
-- [Blood](https://blood-lang.org) 0.0.27.
+- [Blood](https://blood-lang.org) 0.0.28.
 - A clang that can write WebAssembly: `brew install llvm lld` on a Mac, `sudo apt-get install clang lld` on Ubuntu, or the NDK from Android Studio.
 - On Windows, also LLVM and the Visual Studio Build Tools for the tests. [The README](README.md#on-windows) says which parts, and has the installer for Blood. Use it instead of the first line below.
 - `brew install binaryen`, if you want hot reload to be faster.
@@ -20,7 +20,7 @@ installer=$(mktemp)
 trap 'rm -f "$installer"' EXIT
 curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/aca318dd3399d2e5fd63f1c4ac201eb34419c615/tools/install/install.sh -o "$installer"
 echo "2e2c0e901fda87443130bc45e69678974c581a466e645b441b3dc0d0dfe44ab8  $installer" | shasum -a 256 -c -
-sh "$installer" --version 0.0.27
+sh "$installer" --version 0.0.28
 npm ci
 node packages/blood-native/bin/blood-native.mjs doctor
 npm test
@@ -35,7 +35,7 @@ npm run check
 ### Blood scanner findings
 
 - `SHELL_WRAPPER` — The test and daily workflows download the installer from a fixed commit and check its SHA-256 before running it. When changing that commit, review the installer and update the checksum in both workflows and the instructions above.
-- `TOOLCHAIN_UNPINNED` — The examples are members of generated workspaces. [The project tool](packages/blood-native/tools/project.mjs) checks the exact compiler version and writes it to `workspace.blood`. Regular CI tests Blood 0.0.27. The daily job deliberately tests the latest release to find compatibility problems early.
+- `TOOLCHAIN_UNPINNED` — The examples are members of generated workspaces. [The project tool](packages/blood-native/tools/project.mjs) checks the exact compiler version and writes it to `workspace.blood`. Regular CI tests Blood 0.0.28. The daily job deliberately tests the latest release to find compatibility problems early.
 
 
 ## Trying a change

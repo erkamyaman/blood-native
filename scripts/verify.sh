@@ -10,7 +10,7 @@ elif (( $# != 0 )); then
 fi
 
 REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-export BLOOD_TOOLCHAIN="${BLOOD_TOOLCHAIN:-0.0.27}"
+export BLOOD_TOOLCHAIN="${BLOOD_TOOLCHAIN:-0.0.28}"
 
 if [[ -n "${HOME:-}" && -d "$HOME/.blood/bin" ]]; then
   export PATH="$HOME/.blood/bin:$PATH"
