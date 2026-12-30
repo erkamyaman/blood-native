@@ -63,3 +63,35 @@ test "a timer storm cannot certify an incomplete wait" {
     assert verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_loop, verify_toggle, goal, 1, 2, 1000, []) == "complete 2 2"
     assert verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_loop, verify_toggle, goal, 1, 2, 2000, []) == "limited 2 1"
 }
+
+priv fn verify_stack(s: VerifyTimer, mut v: View<VerifyEvent>) {
+    v.record_interactions()
+    v.stack("nav") { v =>
+        v.screen("home", Screen {}) { v => v.button("open", "Open", .Fire, Style {}) }
+        if s.done { v.text("oops", "Private title", Style {}) }
+    }
+}
+
+test "navigation checks run even when the text rule does not match" {
+    for platform in [Platform.Ios, .Android] {
+        let goal = TraceGoal { path: "title", text: "Ready", require_path: "missing", platform }
+        let first = verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_stack, verify_fire, goal, 0, 8, 0, [])
+        assert first == "complete 1 0"
+        let result = verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_stack, verify_fire, goal, 1, 8, 0, [])
+        assert result.starts_with("invalid 2 0 ")
+        assert result.contains("nav/oops")
+        assert !result.contains("Private title")
+    }
+}
+
+priv fn verify_broken_timer(s: VerifyTimer, mut v: View<VerifyEvent>) {
+    verify_loop(s, mut v)
+    if s.done { v.text("title", "Again", Style {}) }
+}
+
+test "a timer limit does not hide a duplicate key on an earlier frame" {
+    let goal = TraceGoal { path: "title", text: "Waiting", platform: .Android }
+    let result = verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_broken_timer, verify_toggle, goal, 1, 2, 2000, [])
+    assert result.starts_with("invalid 2 1 ")
+    assert result.contains("Duplicate")
+}

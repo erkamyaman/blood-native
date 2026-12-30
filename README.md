@@ -12,7 +12,7 @@
 <p align="center">
 <a href="https://www.npmjs.com/package/blood-native"><img src="assets/badges/npm.svg" alt="Version on npm"></a>
 <a href="#license"><img src="assets/badges/license.svg" alt="MIT license"></a>
-<a href="https://blood-lang.org"><img src="assets/badges/blood.svg" alt="Blood 0.0.26"></a>
+<a href="https://blood-lang.org"><img src="assets/badges/blood.svg" alt="Blood 0.0.27"></a>
 <a href="https://docs.expo.dev"><img src="assets/badges/expo.svg" alt="Expo SDK 58"></a>
 <a href="#where-it-runs"><img src="assets/badges/platforms.svg" alt="iOS 17 and later, Android 9 and later"></a>
 <a href="#limits"><img src="assets/badges/status.svg" alt="Early alpha"></a>
@@ -73,7 +73,7 @@ The sheet, the text field, the switches and the alert are the phone's own.<br>
 
 ### Edit Blood in the browser
 
-Install Node 22.18, 24.3 or newer, Blood 0.0.26 and the [WebAssembly build tools](#start-with-expo). Clone this repository and run these commands from its root.
+Install Node 22.18, 24.3 or newer, Blood 0.0.27 and the [WebAssembly build tools](#start-with-expo). Clone this repository and run these commands from its root.
 
 ```sh
 npm ci
@@ -84,7 +84,7 @@ Open the local address printed in the terminal. Click **More** once, change the 
 
 ### Start with Expo
 
-You need [Node](https://nodejs.org) 22.18, 24.3 or newer, [Blood](https://blood-lang.org) 0.0.26, and a clang that can write WebAssembly (`brew install llvm lld` on a Mac, `sudo apt-get install clang lld` on Ubuntu, or the NDK from Android Studio).
+You need [Node](https://nodejs.org) 22.18, 24.3 or newer, [Blood](https://blood-lang.org) 0.0.27, and a clang that can write WebAssembly (`brew install llvm lld` on a Mac, `sudo apt-get install clang lld` on Ubuntu, or the NDK from Android Studio).
 
 ```sh
 npx blood-native doctor
@@ -93,7 +93,7 @@ cd my-app
 npx expo start
 ```
 
-If you have another version of Blood, it downloads 0.0.26 the first time you build an app. [The guide](docs/GUIDE.md#the-version-of-blood) says how to choose another one.
+If you have another version of Blood, it downloads 0.0.27 the first time you build an app. [The guide](docs/GUIDE.md#the-version-of-blood) says how to choose another one.
 
 `doctor` checks your tools and says what is missing. `new` writes the app and installs its packages. Then scan the QR code with Expo Go, or press `i` or `a` for a simulator. The app is `src/main.blood`.
 
@@ -103,7 +103,7 @@ To build your own copy of the app instead of using Expo Go, you also need Xcode 
 
 It works in PowerShell on 64-bit Windows 11, for the browser and for Android. iOS builds need a Mac. You need:
 
-- Blood 0.0.26, from [its installer for Windows](https://github.com/anomalyco/blood/blob/v0.0.26/docs/windows-bootstrap.md#install-it). There, Blood doesn't download another version by itself.
+- Blood 0.0.27, from [its installer for Windows](https://github.com/anomalyco/blood/blob/v0.0.27/docs/windows-bootstrap.md#install-it). There, Blood doesn't download another version by itself.
 - The NDK from Android Studio. Its clang compiles the app for the browser and for Android.
 - For `npx blood-native test`: [LLVM](https://github.com/llvm/llvm-project/releases), and the Visual Studio Build Tools with the C++ desktop workload and a Windows SDK. The clang of LLVM-MinGW can't link the tests. If you have both, put `C:\Program Files\LLVM\bin` first in `PATH`. LLVM can also compile the app for the browser, without the NDK.
 - For `npx expo run:android`: a JDK. The build can fail because Windows limits a path to 260 characters. [Expo's guide](https://docs.expo.dev/troubleshooting/windows-long-paths/) says how to fix it.
@@ -112,7 +112,7 @@ It works in PowerShell on 64-bit Windows 11, for the browser and for Android. iO
 
 ### Try Plasma
 
-Clone this repository and install Blood 0.0.26. Boot one arm64 iPhone simulator or Android emulator. Replace `emulator-5580` with the serial shown by `adb devices`. From the repository root, run the pair of commands for your platform.
+Clone this repository and install Blood 0.0.27. Boot one arm64 iPhone simulator or Android emulator. Replace `emulator-5580` with the serial shown by `adb devices`. From the repository root, run the pair of commands for your platform.
 
 | Target | Check the tools | Build and open Tour |
 | --- | --- | --- |
@@ -210,6 +210,8 @@ On an iOS simulator or Android emulator, [record a Plasma app](standalone/README
 Call [`v.record_interactions()`](docs/RECORDER.md) in your development build to capture supported actions. Try the [tap meter](examples/automatic) to copy a trace. The recorder skips typed text and arbitrary drag coordinates.
 
 In a test, rewind the trace and call [`t.travel`](docs/DEVTOOLS.md#inspect-a-recorded-interaction-in-blood) to inspect the app state at that step. Use [`v.recorded.test_source`](docs/DEVTOOLS.md#export-a-test-from-the-app) with the expected result to generate a regression test for CI.
+
+Run `npx blood-native verify --structure` before building to catch duplicate keys and invalid children in navigation stacks and tabs.
 
 [Find a bug with `blood-native verify`](docs/VERIFY.md). Describe what should stay true on screen. The command tries taps and waits, then saves a failing Blood test for the shortest path it finds.
 

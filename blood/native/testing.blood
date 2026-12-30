@@ -196,6 +196,8 @@ pub struct Test<S, Msg> {
     finger_x: f32 = 1.0
     finger_y: f32 = 1.0
     lost: str = ""
+    inspecting: bool = false
+    issue: str = ""
     pub now: i64 = 1_767_258_000_000
     zone: Vec<ZoneChange> = []
 }
@@ -212,7 +214,26 @@ pub fn Test.open_in<S: std.Storable, Msg: std.Clone + std.Storable>(
     draw: fn(S, mut View<Msg>) -> (),
     on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
 ) -> Test<S, Msg> {
-    let t = Test<S, Msg> { app: Runtime.new<S, Msg>(move state), draw, on, screen: Mirror {} }
+    Test.start_in(move state, env, draw, on, false)
+}
+
+pub fn Test.inspect_in<S: std.Storable, Msg: std.Clone + std.Storable>(
+    move state: S,
+    env: Env,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+) -> Test<S, Msg> {
+    Test.start_in(move state, env, draw, on, true)
+}
+
+priv fn Test.start_in<S: std.Storable, Msg: std.Clone + std.Storable>(
+    move state: S,
+    env: Env,
+    draw: fn(S, mut View<Msg>) -> (),
+    on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+    inspecting: bool,
+) -> Test<S, Msg> {
+    let t = Test<S, Msg> { app: Runtime.new<S, Msg>(move state), draw, on, screen: Mirror {}, inspecting }
     let w = Wire {}
     w.word(EV_START)
     env.write(mut w)
@@ -255,6 +276,13 @@ pub fn Env.write(e: Env, mut w: Wire) {
 pub fn Test.feed<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, input: Wire) {
     t.step(input)
     t.measure_rows()
+    if t.inspecting {
+        if t.issue.is_empty() {
+            let problem = t.check_structure()
+            t.issue = move problem
+        }
+        return
+    }
     let same = t.same_key()
     if same.len() > 0 { let _ = dbg(same.clone()) }
     assert same == ""
@@ -286,6 +314,10 @@ pub fn Test.same_key<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, 
         let id = t.app.view.tree.nodes[i].id
         if !views.insert(id.bits) { return "${t.about(t.app.view.tree.find(id).to_u64())} and ${t.about(i)} have the same key" }
     }
+    t.same_task_key()
+}
+
+priv fn Test.same_task_key<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>) -> str {
     for i in 0..t.app.view.tasks.len() {
         for j in 0..i {
             if t.app.view.tasks[i].id == t.app.view.tasks[j].id && t.app.view.tasks[i].kind == t.app.view.tasks[j].kind {
@@ -951,6 +983,37 @@ pub fn Test.taps<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>
     move paths
 }
 
+pub fn Test.structure_error<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>) -> str {
+    if t.inspecting { return t.issue.clone() }
+    t.check_structure()
+}
+
+priv fn Test.check_structure<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>) -> str {
+    if !t.lost.is_empty() { return "Command targets a missing view." }
+    if !t.app.view.problem.is_empty() { return "Invalid view configuration." }
+    let seen = Set.new<u64>()
+    for i in 0..t.app.view.tree.nodes.len() {
+        let node = t.app.view.tree.nodes[i]
+        let duplicate = !seen.insert(node.id.bits)
+        if i == 0 { continue }
+        let parent = t.app.view.tree.nodes[node.parent.to_u64()].view
+        let problem = if parent == V_STACK && node.view != V_SCREEN {
+            "v.stack only accepts v.screen children. Use v.col for layout."
+        } else if (parent == V_TABS && node.view != V_TAB) || (parent == V_TABS_ANDROID && node.view != V_TAB_ANDROID) {
+            "v.tabs only accepts v.tab children."
+        } else if duplicate {
+            "Duplicate view key. Give siblings distinct keys."
+        } else { "" }
+        if !problem.is_empty() {
+            let path = t.app.view.recorded_path(i.to_u32())
+            if path.is_empty() { return "Node $i: $problem" }
+            return "$path: $problem"
+        }
+    }
+    if !t.same_task_key().is_empty() { return "Duplicate task key." }
+    ""
+}
+
 pub fn verify_paths<S: std.Storable, Msg: std.Clone + std.Storable>(
     initial: fn() -> S, draw: fn(S, mut View<Msg>) -> (), on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
     goal: TraceGoal, depth: u64, limit: u64, wait_ms: u64, taps: Vec<str>,
@@ -962,13 +1025,23 @@ pub fn verify_paths<S: std.Storable, Msg: std.Clone + std.Storable>(
     let limited = false
     let missing = taps.clone()
     while checked < queue.len() {
-        let t = Test.open_in<S, Msg>(initial(), Env { platform: goal.platform }, draw, on)
         let r = queue[checked].clone()
+        if goal.log_paths { let _ = dbg("bn_path $checked $matched ${r.trace(goal)}") }
+        let t = Test.inspect_in<S, Msg>(initial(), Env { platform: goal.platform }, draw, on)
         checked += 1
         for i in 0..r.cursor {
-            if !t.play_recorded(r.steps[i]) { return "limited $checked $matched" }
+            if !t.play_recorded(r.steps[i]) {
+                if t.issue.is_empty() { return "limited $checked $matched" }
+                break
+            }
         }
-        if goal.require_path.is_empty() || (t.has(goal.require_path) && t.text(goal.require_path) == goal.require_text) {
+        let problem = t.structure_error()
+        if !problem.is_empty() {
+            return "invalid $checked $matched [${r.trace(goal)},${std.json.encode(problem)}]"
+        }
+        if goal.structure_only {
+            matched += 1
+        } else if goal.require_path.is_empty() || (t.has(goal.require_path) && t.text(goal.require_path) == goal.require_text) {
             matched += 1
             if !t.has(goal.path) || t.text(goal.path) != goal.text {
                 return "found $checked $matched ${r.trace(goal)}"

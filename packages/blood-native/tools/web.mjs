@@ -5,6 +5,7 @@ import { extname, isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BloodError, buildWasm } from './compile.mjs'
 import { inRepository, syncProject, webAssetFiles } from './project.mjs'
+import { watchFolder } from './watch.mjs'
 
 const own = fileURLToPath(new URL('..', import.meta.url))
 const packed = join(own, 'web/runtime.js')
@@ -153,15 +154,15 @@ export async function serveWeb(project, port, say) {
   building = build()
 
   let timer
-  const sourceWatcher = watch(project.app, { recursive: true }, (_, name) => {
+  const stopSources = watchFolder(project.app, (name) => {
     if (!name?.endsWith('.blood')) return
     clearTimeout(timer)
     timer = setTimeout(() => (building = building.then(build)), 40)
-  })
+  }, report)
   const stopPictures = watchPictures(project, scan, report)
   scan()
   server.once('close', () => {
-    sourceWatcher.close()
+    stopSources()
     clearTimeout(timer)
     stopPictures()
   })
@@ -174,7 +175,7 @@ function pictureEvent({ files, version }) {
 
 function watchPictures(project, changed, report) {
   const assets = join(project.root, 'assets')
-  let watcher
+  let stop
   let timer
   let retry
   let closed = false
@@ -192,20 +193,19 @@ function watchPictures(project, changed, report) {
   }
   const follow = () => {
     clearTimeout(retry)
-    watcher?.close()
-    watcher = undefined
+    stop?.()
+    stop = undefined
     if (!existsSync(assets)) return
     try {
-      const next = watch(assets, { recursive: true }, later)
-      watcher = next
-      next.on('error', (error) => {
-        if (closed || watcher !== next) return
+      const next = watchFolder(assets, later, (error) => {
+        if (closed || stop !== next) return
         if (!['ENOENT', 'ENOTDIR'].includes(error.code)) report(error)
-        watcher.close()
-        watcher = undefined
+        stop()
+        stop = undefined
         again()
         later()
       })
+      stop = next
     } catch (error) {
       if (!['ENOENT', 'ENOTDIR'].includes(error.code)) {
         report(error)
@@ -223,7 +223,7 @@ function watchPictures(project, changed, report) {
   return () => {
     closed = true
     root.close()
-    watcher?.close()
+    stop?.()
     clearTimeout(timer)
     clearTimeout(retry)
   }

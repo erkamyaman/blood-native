@@ -16,7 +16,7 @@ test "recorder rewinds, branches and exports only the active prefix" {
     r.next()
     assert r.cursor == 2 && r.steps.len() == 2
     assert r.steps[1] is .Back
-    let restored = std.json.decode<Recorder>(std.json.encode(r)) catch { _ => Recorder {} }
+    let restored = std.json.decode<Recorder>(std.json.encode(r))?
     assert restored == r
 }
 

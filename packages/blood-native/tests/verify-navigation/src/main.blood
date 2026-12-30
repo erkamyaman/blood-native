@@ -22,7 +22,7 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
         if s.screen == 0 {
             v.button("open", "Open", .Open, button)
         } else if s.screen == 1 {
-            v.button("back", "Back", .Back, button)
+            v.button("back", "Back to Inbox", .Back, button)
         }
     }
 }

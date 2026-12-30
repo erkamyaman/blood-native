@@ -120,8 +120,8 @@ priv fn guests(count: u64) -> Guests {
 
 priv fn on_guests(mut s: Guests, move msg: GuestMsg, mut cmds: Cmds<GuestMsg>) {
     match move msg {
-        .Remove(i) => { let _ = s.names.remove(i) catch { _ => "" } }
-        .Add(i, name) => { s.names.insert(i, move name) catch { _ => () } }
+        .Remove(i) => { let _ = s.names.remove(i) catch { _ => { assert false; return } } }
+        .Add(i, name) => { s.names.insert(i, move name) catch { _ => { assert false; return } } }
         .Swap(a, b) => {
             let first = s.names[a].clone()
             s.names[a] = s.names[b].clone()
@@ -377,7 +377,7 @@ enum LineMsg { Remove(u64), Write(u64, str) }
 
 priv fn on_lines(mut s: Vec<str>, move msg: LineMsg, mut _: Cmds<LineMsg>) {
     match move msg {
-        .Remove(i) => { let _ = s.remove(i) catch { _ => "" } }
+        .Remove(i) => { let _ = s.remove(i) catch { _ => { assert false; return } } }
         .Write(i, text) => { s[i] = move text }
     }
 }
@@ -415,7 +415,7 @@ priv fn draw_mixed(s: Guests, mut v: View<GuestMsg>) {
     v.list("rows", s.names.len(), 50.0, Style {}) { v, i =>
         v.row("guest", Style {}) { v =>
             v.text("name", s.names[i], Style {})
-            if i % 2 == 0 { v.switch("mark", true, WHITE) { on => .Again } } else { v.space("mark", Style { width: 20.0 }) }
+            if i % 2 == 0 { v.switch("mark", true, WHITE) { _ => .Again } } else { v.space("mark", Style { width: 20.0 }) }
             v.col("a", Style { padding: 4.0 }) { v =>
                 if i % 3 == 0 { v.col("b", Style { padding: 4.0 }) { v => v.on_press(.Again) } }
             }

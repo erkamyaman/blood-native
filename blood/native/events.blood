@@ -67,7 +67,7 @@ pub fn Runtime.open_link<S: std.Storable, Msg: std.Clone + std.Storable>(
 
 priv fn app_link(url: str) -> str {
     if !url.starts_with("exp://") && !url.starts_with("exps://") { return url.clone() }
-    let at = url.find("/--/") catch { _ => return "" }
+    let .Ok(at) = try url.find("/--/") else { return "" }
     let path = url[at + 4..url.len()]
     if path.is_empty() { "" } else { "exp://$path" }
 }

@@ -1,5 +1,5 @@
 const { execFileSync } = require('node:child_process')
-const { existsSync, mkdirSync, watch, writeFileSync } = require('node:fs')
+const { existsSync, mkdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 
 const REACT_EVENTS = 'react-native/Libraries/ReactNative/FabricUIManager'
@@ -61,6 +61,7 @@ async function start(root, output, options) {
   const { paint } = await import('./tools/color.mjs')
   const { openProject, syncProject, bloodFiles, inRepository, libraryRoot } = await import('./tools/project.mjs')
   const { buildScript, errorModule, replaceFile, BloodError } = await import('./tools/compile.mjs')
+  const { watchFolder } = await import('./tools/watch.mjs')
   const project = openProject(root)
   const say = (line) => console.log(`${paint('red', 'blood')} ${line}`)
 
@@ -93,11 +94,11 @@ async function start(root, output, options) {
   if (process.env.CI || options.watch === false) return
   let timer
   for (const folder of inRepository ? [project.app, libraryRoot()] : [project.app]) {
-    watch(folder, { recursive: true }, (_, name) => {
-      if (!name || !name.endsWith('.blood')) return
+    watchFolder(folder, (name) => {
+      if (!name?.endsWith('.blood')) return
       clearTimeout(timer)
       timer = setTimeout(build, 40)
-    })
+    }, (error) => say(String(error?.stack ?? error)))
   }
   say(`watching ${bloodFiles(project.app).length} files in ${project.options.app}/`)
 }

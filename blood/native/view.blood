@@ -241,7 +241,8 @@ pub fn View.begin<Msg>(mut v: View<Msg>, key: str, view: u32, s: Style) -> u32 {
 }
 
 pub fn View.close<Msg>(mut v: View<Msg>) {
-    let i = (v.open.pop() catch { _ => 0 }).to_u64()
+    let .Ok(index) = try v.open.pop() else { v.problem = "close without an open view"; return }
+    let i = index.to_u64()
     v.tree.nodes[i].end = v.tree.nodes.len().to_u32()
     if v.tree.nodes[i].flags & F_PRESS != 0 { v.press_style(i) }
     if v.tree.nodes[i].flags & (F_LABEL | F_ACTION) != 0 && v.tree.nodes[i].flags & F_PRESS == 0 && v.tree.nodes[i].view == V_VIEW && !v.fills_scroll(i) && !v.holds_controls(i) { v.set_bool(i.to_u32(), K_ACCESSIBLE, true) }

@@ -111,7 +111,7 @@ pub fn Tree.attr_str(t: Tree, node: u32, key: u32) -> str {
     if at == NONE { return "" }
     let from = t.attrs[at.to_u64()].from.to_u64()
     let len = t.attrs[at.to_u64()].len.to_u64()
-    std.bytes.to_str(t.text.view_range(from, from + len)) catch { _ => "" }
+    std.bytes.to_str(t.text.view_range(from, from + len)) ?? ""
 }
 
 pub struct Slots {
@@ -120,7 +120,7 @@ pub struct Slots {
 }
 
 priv fn Slots.take(mut s: Slots) -> u32 {
-    let reused = try { s.free.pop()? } catch { _ => NONE }
+    let reused = s.free.pop() ?? NONE
     if reused != NONE { return reused }
     s.next += 1
     s.next - 1

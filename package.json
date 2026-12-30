@@ -8,6 +8,8 @@
   ],
   "scripts": {
     "test": "npm run test:blood && npm run test:host && npm run test:examples && npm run test:docs",
+    "lint:blood": "node scripts/test-library.mts --lint",
+    "verify": "bash scripts/verify.sh",
     "test:blood": "node scripts/test-library.mts",
     "test:host": "node --expose-gc --test \"packages/blood-native/tests/*.test.mts\"",
     "test:examples": "node scripts/test-examples.mts",

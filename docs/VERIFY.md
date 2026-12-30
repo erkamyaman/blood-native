@@ -2,6 +2,16 @@
 
 Write one thing that should stay true. The verifier draws your app, finds buttons by their stable paths and tries shorter sequences first. You don't have to record the bug.
 
+## Check navigation before building
+
+Run `npx blood-native verify --structure` from the app directory. It tries both platforms without a rule file. Add `--platform android` to check only Android.
+
+A navigation stack accepts screens. Putting an image or a row directly inside `v.stack` can crash Android. Wrap each page in `v.screen`, or use `v.col` for a vertical layout. Native tab containers need `v.tab` children. Give each sibling a distinct key.
+
+The verifier checks the rendered tree at launch and along the paths it explores. It reports the first problem for each platform and saves a regression test. These checks also run with a text rule, even when its `when` condition is false. They cannot check unvisited screens or infer app rules such as the expected length of a login code.
+
+If app code traps during the search, for example when a sort overflows an integer, the verifier repeats the search with path logging. It saves a test only if the same trap occurs at the same app source line during replay. Keep input data deterministic. A trap in the compiler or library may only produce a diagnostic.
+
 ## Try it
 
 The [inbox fixture](../packages/blood-native/tests/verify-navigation) deliberately loses its message list after you return from a message. Its rule says that whenever the tab reads Inbox the title should also read Inbox.
@@ -24,7 +34,7 @@ node "$cli" verify --project "$app"
 node "$cli" test --project "$app"
 ```
 
-The first command finds Open → Back. It checks that each generated test really fails on the final expectation before writing it to `src/verified_regression_tests.blood`. The second command runs both tests again. You should see Unavailable where you expected Inbox.
+The first command finds Open → Back to Inbox. It checks that each generated test really fails on the final expectation before writing it to `src/verified_regression_tests.blood`. The second command runs both tests again. You should see Unavailable where you expected Inbox.
 
 Change `s.screen = 2` to `s.screen = 0` in the copy's `src/main.blood`. Run both commands again. Keep the generated tests so a later change can't quietly bring back the bug. [Repeat the taps on the simulators](../packages/blood-native/tests/verify-navigation/README.md) to check the platform views too.
 

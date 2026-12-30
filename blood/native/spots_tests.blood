@@ -52,7 +52,7 @@ priv fn reopened(t: Test<SpotState, SpotMsg>, move state: SpotState, platform: P
 }
 
 priv fn restarted(t: Test<SpotState, SpotMsg>, move state: SpotState, platform: Platform) -> Test<SpotState, SpotMsg> {
-    let spots = std.json.decode<Vec<Spot>>(std.json.encode(t.app.spots())) catch { _ => [] }
+    let spots: Vec<Spot> = std.json.decode<Vec<Spot>>(std.json.encode(t.app.spots())) catch { _ => { assert false; [] } }
     let next = Test<SpotState, SpotMsg> { app: Runtime.new<SpotState, SpotMsg>(SpotState {}), draw: draw_spot, on: on_spot, screen: Mirror {} }
     next.app.load(move state)
     next.app.return_to(spots)
