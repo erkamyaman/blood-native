@@ -45,10 +45,18 @@ if(location.pathname==='/' && location.hash) {
 const toggle = button => {
   if(!button) return
   const panel = document.getElementById(button.getAttribute('aria-controls'))
+  const anchor = button === menu ? button.closest('header') : button
+  const position = () => {
+    if(panel.classList.contains('open'))
+      panel.style.setProperty('--menu-top', anchor.getBoundingClientRect().bottom + 'px')
+  }
+  window.addEventListener('scroll',position,{passive:true})
+  window.addEventListener('resize',position)
   button.onclick = () => {
     const other = button === menu ? one('#topics') : menu
     if(other?.getAttribute('aria-expanded')==='true' && !panel.classList.contains('open')) other.click()
     button.setAttribute('aria-expanded',panel.classList.toggle('open'))
+    position()
   }
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape' && panel.classList.contains('open')) button.click()

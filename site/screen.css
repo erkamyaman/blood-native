@@ -99,11 +99,11 @@ input{flex:1;min-width:0}
 .bar{gap:17px;font-size:14px}.brand img{width:136px}
 #menu,#topics{display:block}
 .links,nav{display:none}
-.links.open,nav.open{display:grid;position:fixed;inset:var(--bar) 0 auto;max-height:calc(100dvh - var(--bar));overflow:auto;background:var(--bg);padding:22px;box-shadow:0 18px 35px #0002;z-index:8;gap:8px}
+.links.open,nav.open{display:grid;position:fixed;inset:var(--menu-top,var(--bar)) 0 auto;max-height:calc(100dvh - var(--menu-top,var(--bar)));overflow:auto;background:var(--bg);padding:22px;box-shadow:0 18px 35px #0002;z-index:8;gap:8px}
 #topics{position:sticky;top:var(--bar);background:var(--bg);height:48px;z-index:7;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}
 #topics span{float:right}
 #topics[aria-expanded=true] span{transform:rotate(45deg)}
-nav.open{top:calc(var(--bar) + 48px);max-height:calc(100dvh - var(--bar) - 48px);overscroll-behavior:contain}
+nav.open{overscroll-behavior:contain}
 .docs main,.feature,.gallery{display:block}
 .feature,.gallery{padding:40px 0}
 .gallery aside{margin-top:32px}
