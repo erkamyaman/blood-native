@@ -16,7 +16,7 @@ Choose the computer you develop on. These are early alpha builds.
 
 Use macOS 15 or later on Apple silicon. Unzip the app and move it to Applications. The build is ad hoc signed. If macOS blocks it, you can build Studio locally from the source above.
 
-The Mac download includes Blood 0.0.27 and the Blood Native runtime. Install Node.js 24 and Python 3. For an iPhone preview, install Xcode and start an iPhone simulator. For Android, follow the [emulator setup](https://github.com/erkamyaman/blood-native-studio#android-setup).
+The Mac download includes the Blood Native runtime. Install [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27) in `~/.blood/bin`, Node.js 24 and Python 3. For an iPhone preview, install Xcode and start an iPhone simulator. For Android, follow the [emulator setup](https://github.com/erkamyaman/blood-native-studio#android-setup).
 
 1. Select the target and click **Doctor** to check your tools.
 2. Click **+** to create a project named `firstapp`. Open `src/main.blood`.
