@@ -1,0 +1,131 @@
+namespace native
+
+@derive(Eq)
+enum CutMsg { Lines(TextLayout), Listen(bool), Font(bool) }
+
+struct CutState {
+    count: u32 = 0
+    first: str = ""
+    width: f32 = 0.0
+    changes: u32 = 0
+    listen: bool = true
+    big: bool = false
+}
+
+priv fn draw_cut(s: CutState, mut v: View<CutMsg>) {
+    v.row("bar", Style {}) { v =>
+        v.button("toggle", "Listen", .Listen(!s.listen), Style {})
+        v.button("font", "Font", .Font(!s.big), Style {})
+    }
+    if s.listen {
+        let size = if s.big { 30.0 } else { 15.0 }
+        v.lines("text", "one two three four five six", 2, Style { font_size: size })
+        v.on_text_layout { move l => .Lines(l) }
+    } else {
+        v.lines("text", "one two three four five six", 2, Style { font_size: 15.0 })
+    }
+}
+
+priv fn on_cut(mut s: CutState, move msg: CutMsg, mut _: Cmds<CutMsg>) {
+    match move msg {
+        .Lines(l) => {
+            s.count = l.lines.len().to_u32()
+            let first = l.lines[0]
+            s.first = first.text.clone()
+            s.width = first.width
+            s.changes += 1
+        }
+        .Listen(v) => { s.listen = v }
+        .Font(v) => { s.big = v }
+    }
+}
+
+const WRAPPED: str = "[{\"text\":\"one two\",\"x\":0,\"y\":0,\"width\":100,\"height\":18,\"descender\":4,\"capHeight\":10,\"ascender\":14,\"xHeight\":7},{\"text\":\"three\",\"x\":0,\"y\":18,\"width\":40,\"height\":18,\"descender\":4,\"capHeight\":10,\"ascender\":14,\"xHeight\":7}]"
+const TRUNCATED: str = "[{\"text\":\"one two\",\"x\":0,\"y\":0,\"width\":200,\"height\":36,\"descender\":8,\"capHeight\":20,\"ascender\":28,\"xHeight\":14},{\"text\":\"three…\",\"x\":0,\"y\":36,\"width\":90,\"height\":36,\"descender\":8,\"capHeight\":20,\"ascender\":28,\"xHeight\":14}]"
+
+test "a label reports wrapped and cut lines at normal and doubled size" {
+    let t = Test.open<CutState, CutMsg>(CutState {}, draw_cut, on_cut)
+    assert t.prop("text", "onTextLayout") == "true"
+    assert t.prop("text", "numberOfLines") == "2.0"
+    assert t.prop("text", "fontSize") == "15.0"
+    t.layout_lines("text", WRAPPED)
+    assert t.app.state.count == 2
+    assert t.app.state.first == "one two"
+    assert t.app.state.width == 100.0
+    t.tap("bar/font")
+    assert t.prop("text", "fontSize") == "30.0"
+    t.layout_lines("text", TRUNCATED)
+    assert t.app.state.count == 2
+    assert t.app.state.first == "one two"
+    assert t.app.state.width == 200.0
+    assert t.app.state.changes == 2
+}
+
+test "a label only asks for its lines while a screen listens" {
+    let t = Test.open<CutState, CutMsg>(CutState { listen: false }, draw_cut, on_cut)
+    assert t.app.listening & N_TEXT_LAYOUT == 0
+    assert t.prop("text", "onTextLayout") == ""
+    t.tap("bar/toggle")
+    assert t.app.listening & N_TEXT_LAYOUT != 0
+    assert t.prop("text", "onTextLayout") == "true"
+    t.tap("bar/toggle")
+    assert t.prop("text", "onTextLayout") == ""
+    let slot = t.app.view.tree.nodes[t.app.view.tree.find(Id.of("text")).to_u64()].slot
+    let late = Wire { words: [EV_NATIVE, E_TEXT_LAYOUT, slot, 1, 2] }
+    late.str(WRAPPED)
+    t.feed(late)
+    assert t.app.state.changes == 0
+    t.tap("bar/toggle")
+    assert t.prop("text", "onTextLayout") == "true"
+    t.layout_lines("text", WRAPPED)
+    assert t.app.state.changes == 1
+}
+
+test "the same layout does not notify twice" {
+    let t = Test.open<CutState, CutMsg>(CutState {}, draw_cut, on_cut)
+    t.layout_lines("text", WRAPPED)
+    assert t.app.state.changes == 1
+    t.layout_lines("text", WRAPPED)
+    assert t.app.state.changes == 1
+    t.layout_lines("text", TRUNCATED)
+    assert t.app.state.changes == 2
+}
+
+@derive(Eq)
+enum PairMsg { First(TextLayout), Second(TextLayout) }
+
+struct PairState {
+    who: str = ""
+    first: str = ""
+}
+
+priv fn draw_pair(_: PairState, mut v: View<PairMsg>) {
+    v.col("one", Style {}) { v =>
+        v.text("a", "first", Style {})
+    }
+    v.on_text_layout { move l => .First(l) }
+    v.col("two", Style {}) { v =>
+        v.text("b", "second", Style {})
+    }
+    v.on_text_layout { move l => .Second(l) }
+}
+
+priv fn on_pair(mut s: PairState, move msg: PairMsg, mut _: Cmds<PairMsg>) {
+    match move msg {
+        .First(l) => {
+            s.who = "first"
+            s.first = l.lines[0].text.clone()
+        }
+        .Second(l) => {
+            s.who = "second"
+            s.first = l.lines[0].text.clone()
+        }
+    }
+}
+
+test "a second column listener does not replace the first label reply" {
+    let t = Test.open<PairState, PairMsg>(PairState {}, draw_pair, on_pair)
+    t.layout_lines("one/a", WRAPPED)
+    assert t.app.state.who == "first"
+    assert t.app.state.first == "one two"
+}

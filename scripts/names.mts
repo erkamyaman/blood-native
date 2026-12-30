@@ -36,7 +36,7 @@ const groups: Record<string, Record<string, string>> = {
     hitSlop needsOffscreenAlphaCompositing renderToHardwareTextureAndroid removeClippedSubviews nestedScrollEnabled lineBreakStrategyIOS
     includeFontPadding textAlignVertical keyboardAppearance clearButtonMode enabled colors on thumbColor trackColorForTrue trackColorForFalse
     trackTintColor url uri selectable blurEffect largeTitleHideShadow topInsetEnabled progressViewOffset gestureResponseDistance nativeBackButtonDismissalEnabled preventNativeDismiss consumeTopInset type
-    largeTitleBackgroundColor backButtonDisplayMode sheetLargestUndimmedDetent onLayout cursorColor selectionHandleColor statusBarStyle edges scrollToOverflowEnabled
+    largeTitleBackgroundColor backButtonDisplayMode sheetLargestUndimmedDetent onLayout onTextLayout cursorColor selectionHandleColor statusBarStyle edges scrollToOverflowEnabled
     bbWidth bbHeight minX minY vbWidth vbHeight align meetOrSlice d cx cy r x y rx ry x1 y1 x2 y2
     fill fillOpacity fillRule stroke strokeOpacity strokeWidth strokeLinecap strokeLinejoin strokeMiterlimit propList
     navStateRequest rejectStaleNavStateUpdates tabBarTintColor screenKey isTitleUndefined badgeValue iconType iconResourceName iconImageSource

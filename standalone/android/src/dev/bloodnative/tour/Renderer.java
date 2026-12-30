@@ -34,6 +34,7 @@ final class Renderer {
     private float[] geometry = new float[0];
     private final Map<Integer,RectF> frames = new HashMap<>();
     private final Map<Integer,Accessibility> readers = new HashMap<>();
+    private final Map<Integer,String> textLayouts = new HashMap<>();
     private int provenance;
     private boolean rendering;
 
@@ -362,6 +363,7 @@ final class Renderer {
                 if(!label.contentEquals(text.getText())) text.setText(label);
                 int lines = num(n,"numberOfLines",0);
                 text.setMaxLines(lines == 0 ? Integer.MAX_VALUE : lines);
+                text.setEllipsize(lines == 0 ? null : TextUtils.TruncateAt.END);
                 int line = px(dp(n,"lineHeight",0));
                 text.setLineSpacing(0,1);
                 if (line > 0) text.setLineHeight(line);
@@ -417,7 +419,8 @@ final class Renderer {
 
     private long populate(Node n,View view,long box,boolean retained) {
         mounted.add(n.id);
-        Node listener = Boolean.TRUE.equals(n.props.get("onLayout")) ? n : null;
+        Node listener = Boolean.TRUE.equals(n.props.get("onLayout"))
+                || ("Paragraph".equals(n.kind) && (Boolean.TRUE.equals(n.props.get("onTextLayout")) || textLayouts.containsKey(n.id))) ? n : null;
         layoutListeners.add(listener);
         needsDetails |= listener != null || view instanceof TextView;
         boolean plainLeaf = view.getClass()==FrameLayout.class && n.children.isEmpty()
@@ -595,7 +598,19 @@ final class Renderer {
                 v.setPadding(l,t,r,b);
             }
         }
-        if (n != null) {
+        if (n != null && v instanceof TextView && !(v instanceof Switch) && "Paragraph".equals(n.kind)) {
+            TextView text = (TextView) v;
+            if (Boolean.TRUE.equals(n.props.get("onTextLayout"))) {
+                JSONArray lines = paragraphLines(text, n, f, offset);
+                String key = lines.toString();
+                if (!key.equals(textLayouts.put(n.id, key))) root.post(() -> {
+                    if (key.equals(textLayouts.get(n.id))) send(n,"topTextLayout","lines",lines);
+                });
+            } else {
+                textLayouts.remove(n.id);
+            }
+        }
+        if (n != null && Boolean.TRUE.equals(n.props.get("onLayout"))) {
             float x=f[offset+0], y=f[offset+1], w=f[offset+2], h=f[offset+3];
             RectF rect = new RectF(x,y,x+w,y+h);
             if (!rect.equals(frames.put(n.id,rect))) root.post(() -> {
@@ -605,6 +620,62 @@ final class Renderer {
         }
     }
 
+    private JSONArray paragraphLines(TextView text, Node n, float[] f, int offset) {
+        JSONArray lines = new JSONArray();
+        CharSequence label = text.getText();
+        int width = px(f[offset+2]) - px(f[offset+4]) - px(f[offset+6]);
+        int height = px(f[offset+3] - f[offset+5] - f[offset+7]);
+        if (width <= 0 || height <= 0) return lines;
+        int max = num(n,"numberOfLines",0);
+        String align = str(n, "textAlign");
+        Layout.Alignment alignment = "center".equals(align) ? Layout.Alignment.ALIGN_CENTER :
+                                     "right".equals(align) ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL;
+        try {
+            StaticLayout.Builder builder = StaticLayout.Builder.obtain(label, 0, label.length(), text.getPaint(), width)
+                .setAlignment(alignment)
+                .setIncludePad(false)
+                .setLineSpacing(text.getLineSpacingExtra(), text.getLineSpacingMultiplier())
+                .setUseLineSpacingFromFallbacks(text.isFallbackLineSpacing())
+                .setBreakStrategy(text.getBreakStrategy())
+                .setHyphenationFrequency(text.getHyphenationFrequency())
+                .setMaxLines(max == 0 ? Integer.MAX_VALUE : max)
+                .setEllipsize(max == 0 ? null : TextUtils.TruncateAt.END);
+            if (android.os.Build.VERSION.SDK_INT >= 35) {
+                try {
+                    Object useBounds = TextView.class.getMethod("getUseBoundsForWidth").invoke(text);
+                    StaticLayout.Builder.class.getMethod("setUseBoundsForWidth", boolean.class).invoke(builder, useBounds);
+                } catch (ReflectiveOperationException ignored) {
+                }
+            }
+            StaticLayout layout = builder.build();
+            Paint.FontMetrics metrics = text.getPaint().getFontMetrics();
+            int topOffset = Math.max(0, (height - layout.getHeight()) / 2);
+            for (int i = 0; i < layout.getLineCount(); i++) {
+                if (layout.getLineBottom(i) > height) break;
+                JSONObject line = new JSONObject();
+                int start = layout.getLineStart(i);
+                int end = layout.getLineEnd(i);
+                int ellipsis = layout.getEllipsisCount(i);
+                String visible = ellipsis > 0
+                    ? label.subSequence(start, Math.max(start, Math.min(end, start + layout.getEllipsisStart(i)))).toString() + "…"
+                    : label.subSequence(start, end).toString();
+                line.put("text", visible);
+                line.put("x", (f[offset+4] + layout.getLineLeft(i) / density));
+                line.put("y", (f[offset+5] + (topOffset + layout.getLineTop(i)) / density));
+                line.put("width", (layout.getLineRight(i) - layout.getLineLeft(i)) / density);
+                line.put("height", (layout.getLineBottom(i) - layout.getLineTop(i)) / density);
+                line.put("descender", metrics.descent / density);
+                line.put("capHeight", -metrics.ascent * 0.7 / density);
+                line.put("ascender", -metrics.ascent / density);
+                line.put("xHeight", -metrics.ascent * 0.5 / density);
+                lines.put(line);
+            }
+        } catch (JSONException error) {
+            return new JSONArray();
+        }
+        return lines;
+    }
+
     private void discard(int id) {
         View view = views.remove(id);
         if (view instanceof Film) ((Film)view).release();
@@ -612,6 +683,7 @@ final class Renderer {
         live.remove(id);
         frames.remove(id);
         readers.remove(id);
+        textLayouts.remove(id);
     }
 
     private int renderedWidth = -1, renderedHeight = -1, renderedTop, renderedBottom;

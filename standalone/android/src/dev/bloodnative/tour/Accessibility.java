@@ -102,6 +102,8 @@ final class Accessibility extends View.AccessibilityDelegate {
         List<String> parts = new ArrayList<>();
         Object label = node.props.get("accessibilityLabel");
         if (label instanceof String) parts.add((String)label);
+        JSONObject state = object(STATE);
+        if (state != null && "mixed".equals(state.optString("checked"))) parts.add("mixed");
         JSONObject value = object(VALUE);
         if (value != null && value.has("text")) parts.add(value.optString("text"));
         return parts.isEmpty() ? null : TextUtils.join(", ",parts);
@@ -157,7 +159,7 @@ final class Accessibility extends View.AccessibilityDelegate {
         if (state != null) {
             if (state.has("selected")) info.setSelected(state.optBoolean("selected"));
             if (state.has("disabled")) info.setEnabled(!state.optBoolean("disabled"));
-            if (state.has("checked")) {
+            if (state.has("checked") && !"mixed".equals(state.optString("checked"))) {
                 info.setCheckable(true);
                 info.setChecked(state.optBoolean("checked"));
             }
@@ -174,10 +176,11 @@ final class Accessibility extends View.AccessibilityDelegate {
 
     @Override public void onInitializeAccessibilityEvent(View host, AccessibilityEvent event) {
         super.onInitializeAccessibilityEvent(host,event);
-        RangeInfo range = range();
-        if (range == null) return;
-        event.setItemCount((int)(range.getMax() - range.getMin()));
-        event.setCurrentItemIndex((int)range.getCurrent());
+        JSONObject value = object(VALUE);
+        if (value == null || range() == null) return;
+        long span = (long)value.optInt("max") - value.optInt("min");
+        event.setItemCount((int)Math.min(Integer.MAX_VALUE,span));
+        event.setCurrentItemIndex(value.optInt("now"));
     }
 
     @Override public boolean performAccessibilityAction(View host, int id, Bundle args) {

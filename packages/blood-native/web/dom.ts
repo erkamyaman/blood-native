@@ -14,6 +14,7 @@ interface Family {
   style: Props
   count: number
   imageRequest?: object
+  textLayout?: string
 }
 
 interface Node {
@@ -123,7 +124,11 @@ export class DomFabric {
     addEventListener('pointermove', touch('topTouchMove'))
     addEventListener('pointerup', touch('topTouchEnd'))
     addEventListener('pointercancel', touch('topTouchCancel'))
-    addEventListener('resize', () => this.measure())
+    addEventListener('resize', () => {
+      this.measure()
+      this.measureText()
+    })
+    addEventListener('blood-native:text', () => this.measureText())
     root.addEventListener('keydown', (event) => this.key(event))
     addEventListener('keyup', (event) => {
       if (event.key === this.keyed?.key) this.touchKeyed('topTouchEnd')
@@ -199,6 +204,7 @@ export class DomFabric {
       this.quiet = false
       this.measure()
     }
+    this.measureText()
   }
 
   configureNextLayoutAnimation(config: Props, done: () => void): void {
@@ -535,6 +541,31 @@ export class DomFabric {
     })
   }
 
+  private measureText(): void {
+    if (typeof this.root.querySelectorAll !== 'function') return
+    for (const element of this.root.querySelectorAll<HTMLElement>('.bn-text')) {
+      const node = owner.get(element)
+      if (node?.family.view === 'Paragraph') this.textLayout(node, element)
+    }
+  }
+
+  private textLayout(node: Node, element: HTMLElement): void {
+    const { family, props } = node
+    if (props.onTextLayout !== true) {
+      family.textLayout = undefined
+      return
+    }
+    if (!element.isConnected || typeof document.createRange !== 'function') {
+      family.textLayout = undefined
+      return
+    }
+    const lines = paragraphLines(element, props.numberOfLines ?? 0, this.zoom())
+    const text = JSON.stringify(lines)
+    if (family.textLayout === text) return
+    family.textLayout = text
+    this.send(family.handle, 'topTextLayout', { lines })
+  }
+
   private scrolled(family: Family, element: HTMLElement): void {
     const screen = element.closest('.bn-screen') as HTMLElement | null
     if (screen) screen.classList.toggle('bn-scrolled', element.scrollTop > 36)
@@ -648,6 +679,73 @@ export class DomFabric {
       element.animate([{ translate: `${x - px}px ${y - py}px` }, { translate: '0px 0px' }], { duration: config.duration, easing })
     }
   }
+}
+
+function paragraphLines(element: HTMLElement, max: number, zoom = 1): Props[] {
+  const origin = element.getBoundingClientRect()
+  const style = typeof getComputedStyle === 'function' ? getComputedStyle(element as unknown as Element) : element.style
+  const clipsX = style.overflowX === 'hidden' || style.overflowX === 'clip' || style.overflow === 'hidden' || style.overflow === 'clip'
+  const clipsY = style.overflowY === 'hidden' || style.overflowY === 'clip' || style.overflow === 'hidden' || style.overflow === 'clip'
+  const range = document.createRange()
+  const pieces: { text: string; left: number; top: number; right: number; bottom: number }[][] = []
+  const nodes: Text[] = []
+  const gather = (at: HTMLElement) => {
+    for (const child of Array.from(at.childNodes)) {
+      if (child.nodeType === 3) nodes.push(child as unknown as Text)
+      else if (child.nodeType === 1) gather(child as unknown as HTMLElement)
+    }
+  }
+  gather(element)
+  for (const node of nodes) {
+    const value = node.textContent ?? ''
+    for (let i = 0; i < value.length; i++) {
+      range.setStart(node, i)
+      range.setEnd(node, i + 1)
+      const rect = range.getBoundingClientRect()
+      if (!rect.height && !rect.width) continue
+      const left = (rect.left - origin.left) / zoom
+      const top = (rect.top - origin.top) / zoom
+      const right = (rect.right - origin.left) / zoom
+      const bottom = (rect.bottom - origin.top) / zoom
+      if (clipsX && (left < -0.5 || right > origin.width / zoom + 0.5)) continue
+      if (clipsY && (top < -0.5 || bottom > origin.height / zoom + 0.5)) continue
+      const tol = Math.max(1, (rect.height / zoom) * 0.5)
+      let lo = 0
+      let hi = pieces.length
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (pieces[mid][0].top < top) lo = mid + 1
+        else hi = mid
+      }
+      let line: (typeof pieces)[number] | undefined
+      if (lo > 0 && Math.abs(pieces[lo - 1][0].top - top) < tol) line = pieces[lo - 1]
+      else if (lo < pieces.length && Math.abs(pieces[lo][0].top - top) < tol) line = pieces[lo]
+      if (!line) pieces.splice(lo, 0, (line = []))
+      line.push({ text: value[i], left, top, right, bottom })
+    }
+  }
+  const limit = max > 0 ? Math.min(max, pieces.length) : pieces.length
+  const lines: Props[] = []
+  for (let at = 0; at < limit; at++) {
+    const part = pieces[at]
+    const left = Math.min(...part.map((glyph) => glyph.left))
+    const top = Math.min(...part.map((glyph) => glyph.top))
+    const right = Math.max(...part.map((glyph) => glyph.right))
+    const bottom = Math.max(...part.map((glyph) => glyph.bottom))
+    const height = bottom - top
+    lines.push({
+      text: part.map((glyph) => glyph.text).join(''),
+      x: left,
+      y: top,
+      width: right - left,
+      height,
+      descender: height * 0.2,
+      capHeight: height * 0.7,
+      ascender: height * 0.8,
+      xHeight: height * 0.5,
+    })
+  }
+  return lines
 }
 
 const below = (scroll: Element, row: Element): number => row.getBoundingClientRect().top - scroll.getBoundingClientRect().top

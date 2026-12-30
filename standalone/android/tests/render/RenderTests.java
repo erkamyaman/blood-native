@@ -513,6 +513,9 @@ public final class RenderTests extends Instrumentation {
             down.recycle();
             require(engine.touches == 1,"touch reaches Blood when disabled is " + on);
         }
+        card.props.put("accessibilityState",new JSONObject().put("checked","mixed"));
+        renderer.render();
+        require(view.getContentDescription().toString().contains("mixed"),"mixed state is spoken");
         card.props.put("accessibilityState",new JSONObject().put("selected",true));
         renderer.render();
         require(!view.createAccessibilityNodeInfo().isCheckable(),"only the states that were sent");
@@ -532,6 +535,10 @@ public final class RenderTests extends Instrumentation {
         AccessibilityEvent event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_SELECTED);
         view.onInitializeAccessibilityEvent(event);
         require(event.getItemCount() == 60 && event.getCurrentItemIndex() == 5,"range in events");
+        card.props.put("accessibilityValue",new JSONObject().put("min",0).put("max",20000001).put("now",16777217));
+        renderer.render();
+        view.onInitializeAccessibilityEvent(event);
+        require(event.getItemCount() == 20000001 && event.getCurrentItemIndex() == 16777217,"integer range precision");
         card.props.put("accessibilityValue",new JSONObject().put("min",0).put("max",10).put("now",3).put("text","3 stars"));
         renderer.render();
         require("Volume, 3 stars".contentEquals(view.getContentDescription()),"value words follow the label");

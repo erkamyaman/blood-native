@@ -39,6 +39,7 @@ pub enum Msg {
     Power(str)
     Pressed(str)
     Ready
+    Lines(native.TextLayout)
     Found(bool, str)
     Open(u64)
     Share(u64)
@@ -146,6 +147,13 @@ v.row("card", native.Style { gap: 12.0, padding: 16.0, radius: 16.0, background:
         }
     }
 }
+```
+
+A screen can listen for a label's lines after it draws the label with `v.text`, `v.lines` or `v.rich`. The message carries `lines`, each with `text`, `x`, `y`, `width`, `height`, `descender`, `capHeight`, `ascender` and `xHeight`. Check `lines.len()` or join their `text` to see if the label was cut off. The phone only measures while a listener is attached; leaving the call out takes `onTextLayout` away. The same lines are not reported twice, so it does not draw in a loop:
+
+```blood
+v.lines("about", s.name, 2, native.Style { font_size: 15.0 })
+v.on_text_layout { move lines => .Lines(lines) }
 ```
 
 People can't select a text, unless its style says `selectable: true`. Then holding a finger on it offers to copy, which suits an address, an order number or an error message. Leave it out in a view with `v.on_long_press`, because both wait for the same finger:

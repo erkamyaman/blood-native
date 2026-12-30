@@ -96,6 +96,53 @@ private final class Words: UILabel {
         sizes[width] = result
         return result
     }
+
+    func lineLayout(size: CGSize) -> [[String: Any]] {
+        let innerWidth = size.width - padding.left - padding.right
+        let innerHeight = size.height - padding.top - padding.bottom
+        guard let attributed = attributedText, innerWidth > 0, innerHeight > 0 else { return [] }
+        let font = self.font ?? UIFont.systemFont(ofSize: 14)
+        let styled = NSMutableAttributedString(attributedString: attributed)
+        styled.addAttribute(.font, value: font, range: NSRange(location: 0, length: styled.length))
+        let storage = NSTextStorage(attributedString: styled)
+        let manager = NSLayoutManager()
+        let room = CGSize(width: innerWidth, height: innerHeight)
+        let container = NSTextContainer(size: room)
+        container.lineFragmentPadding = 0
+        container.maximumNumberOfLines = numberOfLines > 0 ? numberOfLines : 0
+        container.lineBreakMode = numberOfLines > 0 ? .byTruncatingTail : .byWordWrapping
+        manager.addTextContainer(container)
+        storage.addLayoutManager(manager)
+        manager.ensureLayout(for: container)
+        let glyphs = manager.glyphRange(for: container)
+        let text = attributed.string as NSString
+        var lines: [[String: Any]] = []
+        let drawn = textRect(forBounds: CGRect(origin: .zero, size: size).inset(by: padding), limitedToNumberOfLines: numberOfLines)
+        manager.enumerateLineFragments(forGlyphRange: glyphs) { rect, usedRect, _, glyph, _ in
+            var visible = glyph
+            if self.numberOfLines > 0, glyph.length > 0 {
+                let truncated = manager.truncatedGlyphRange(inLineFragmentForGlyphAt: glyph.location)
+                if truncated.location != NSNotFound, truncated.location >= glyph.location {
+                    visible = NSRange(location: glyph.location, length: min(glyph.length, truncated.location - glyph.location))
+                }
+            }
+            let chars = manager.characterRange(forGlyphRange: visible, actualGlyphRange: nil)
+            let start = min(chars.location, text.length)
+            let length = min(chars.length, text.length - start)
+            lines.append([
+                "text": text.substring(with: NSRange(location: start, length: length)),
+                "x": self.padding.left + usedRect.minX,
+                "y": drawn.minY + rect.minY,
+                "width": usedRect.width,
+                "height": rect.height,
+                "descender": abs(font.descender),
+                "capHeight": font.capHeight,
+                "ascender": font.ascender,
+                "xHeight": font.xHeight,
+            ])
+        }
+        return lines
+    }
 }
 
 private final class Field: UITextField {
@@ -303,6 +350,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
     private var accessibilityDefaults: [Int: (element: Bool, traits: UIAccessibilityTraits)] = [:]
     private var live: [Int: Node] = [:]
     private var layouts: [Int: CGRect] = [:]
+    private var textLayouts: [Int: String] = [:]
     private var viewsNeedRefresh = true
     private var renderedSize: CGSize?
     private var renderedInsets: UIEdgeInsets?
@@ -682,6 +730,20 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         if let label = view as? Words {
             label.padding = UIEdgeInsets(top: CGFloat(geometry[offset + 5]), left: CGFloat(geometry[offset + 4]),
                                          bottom: CGFloat(geometry[offset + 7]), right: CGFloat(geometry[offset + 6]))
+            if node.props.flag("onTextLayout") {
+                let lines = label.lineLayout(size: rect.size)
+                if JSONSerialization.isValidJSONObject(lines),
+                   let data = try? JSONSerialization.data(withJSONObject: lines, options: [.sortedKeys]),
+                   let key = String(data: data, encoding: .utf8), textLayouts[id] != key {
+                    textLayouts[id] = key
+                    DispatchQueue.main.async { [weak self, weak node] in
+                        guard let self, let node, self.live[id] === node, self.textLayouts[id] == key else { return }
+                        self.engine.step("topTextLayout", id, ["lines": lines])
+                    }
+                }
+            } else {
+                textLayouts[id] = nil
+            }
         }
         if view.bounds.size != rect.size { view.bounds.size = rect.size }
         let center = CGPoint(x: rect.midX, y: rect.midY)
@@ -742,6 +804,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
                 spareLabels.append(label)
             }
             layouts[id] = nil
+            textLayouts[id] = nil
         }
         func check(_ node: Node) {
             if let prior = old[node.id], prior !== node { discard(node.id) }

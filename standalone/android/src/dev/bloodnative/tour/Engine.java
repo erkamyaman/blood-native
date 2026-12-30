@@ -281,6 +281,18 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
                 else if (value instanceof String) {
                     write(2);
                     writeString((String) value);
+                } else if (value instanceof JSONArray) {
+                    write(2);
+                    writeString(value.toString());
+                } else if (value instanceof JSONObject) {
+                    write(2);
+                    writeString(value.toString());
+                } else if (value instanceof List) {
+                    write(2);
+                    writeString(new JSONArray((List<?>) value).toString());
+                } else if (value instanceof Map) {
+                    write(2);
+                    writeString(new JSONObject((Map<?, ?>) value).toString());
                 } else write(0);
             }
         }
