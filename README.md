@@ -211,7 +211,7 @@ Call [`v.record_interactions()`](docs/RECORDER.md) in your development build to 
 
 In a test, rewind the trace and call [`t.travel`](docs/DEVTOOLS.md#inspect-a-recorded-interaction-in-blood) to inspect the app state at that step. Use [`v.recorded.test_source`](docs/DEVTOOLS.md#export-a-test-from-the-app) with the expected result to generate a regression test for CI.
 
-Run `blood-native verify --structure` before building to catch duplicate keys and invalid children in navigation stacks and tabs.
+Run `npx blood-native verify --structure` before building to catch duplicate keys and invalid children in navigation stacks and tabs.
 
 [Find a bug with `blood-native verify`](docs/VERIFY.md). Describe what should stay true on screen. The command tries taps and waits, then saves a failing Blood test for the shortest path it finds.
 

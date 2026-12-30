@@ -83,3 +83,15 @@ test "navigation checks run even when the text rule does not match" {
         assert !result.contains("Private title")
     }
 }
+
+priv fn verify_broken_timer(s: VerifyTimer, mut v: View<VerifyEvent>) {
+    verify_loop(s, mut v)
+    if s.done { v.text("title", "Again", Style {}) }
+}
+
+test "a timer limit does not hide a duplicate key on an earlier frame" {
+    let goal = TraceGoal { path: "title", text: "Waiting", platform: .Android }
+    let result = verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_broken_timer, verify_toggle, goal, 1, 2, 2000, [])
+    assert result.starts_with("invalid 2 1 ")
+    assert result.contains("Duplicate")
+}

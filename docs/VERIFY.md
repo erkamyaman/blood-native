@@ -4,7 +4,7 @@ Write one thing that should stay true. The verifier draws your app, finds button
 
 ## Check navigation before building
 
-Run `blood-native verify --structure` from the app directory. It tries both platforms without a rule file. Add `--platform android` to check only Android.
+Run `npx blood-native verify --structure` from the app directory. It tries both platforms without a rule file. Add `--platform android` to check only Android.
 
 A navigation stack accepts screens. Putting an image or a row directly inside `v.stack` can crash Android. Wrap each page in `v.screen`, or use `v.col` for a vertical layout. Native tab containers need `v.tab` children. Give each sibling a distinct key.
 
