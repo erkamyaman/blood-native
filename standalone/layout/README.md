@@ -14,7 +14,7 @@ Both hosts copy frames in a single call per root. On Android, a tree without tex
 
 ## Checks
 
-Run these commands from this directory with Blood 0.0.26.
+Run these commands from this directory with Blood 0.0.27.
 
 ```sh
 blood test

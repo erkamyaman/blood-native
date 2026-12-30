@@ -97,7 +97,7 @@ From the repository root, with the Expo workspace installed, check which package
 (cd examples/tour && node -e 'for (const name of Object.keys(require("./package.json").dependencies)) console.log(name, require(name + "/package.json").version)')
 ```
 
-With Blood 0.0.26, Xcode and a booted Apple silicon iPhone simulator, run the standalone app and the module checks separately.
+With Blood 0.0.27, Xcode and a booted Apple silicon iPhone simulator, run the standalone app and the module checks separately.
 
 ```sh
 bash standalone/ios/run.sh booted
