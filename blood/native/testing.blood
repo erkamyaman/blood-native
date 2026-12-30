@@ -720,10 +720,13 @@ pub fn Test.called<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Ms
 }
 
 pub fn Test.wait<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, ms: f32) {
+    let _ = t.try_wait(ms)
+}
+
+priv fn Test.try_wait<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, ms: f32) -> bool {
     let left = ms
     let turns: u32 = 0
-    while turns < 1000 {
-        turns += 1
+    while turns <= 1000 {
         let best: f32 = left
         let token: u32 = 0
         for a in t.screen.alarms {
@@ -732,9 +735,12 @@ pub fn Test.wait<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, 
                 token = a.token
             }
         }
+        // Finishing an idle interval does not consume a callback.
+        if token != 0 && turns == 1000 { return false }
+        turns += 1
         for i in 0..t.screen.alarms.len() { t.screen.alarms[i].ms -= best }
         t.now += best.to_i64()
-        if token == 0 { break }
+        if token == 0 { return true }
         left -= best
         t.screen.alarms.retain { a => a.token != token }
         let w = Wire {}
@@ -742,6 +748,7 @@ pub fn Test.wait<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, 
         w.word(token)
         t.feed(w)
     }
+    false
 }
 
 pub fn Test.settle<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>) {
@@ -866,7 +873,7 @@ priv fn Test.play_recorded<S: std.Storable, Msg: std.Clone + std.Storable>(mut t
         .OpenTab(p) => { if !t.has(p) { return false }; t.open_tab(p) }
         .Focus(p) => { if !t.has(p) { return false }; t.focus(p) }
         .Blur(p) => { if !t.has(p) { return false }; t.blur(p) }
-        .Wait(ms) => { t.wait(ms.to_f32()) }
+        .Wait(ms) => { if !t.try_wait(ms.to_f32()) { return false } }
         .Back => { t.back() }
         .Leave => { t.leave() }
         .ComeBack => { t.come_back() }
@@ -923,4 +930,67 @@ pub fn Test.machine<S: std.Storable, Msg: std.Clone + std.Storable>(
         start = end
     }
     .Some(move m)
+}
+
+pub fn Test.taps<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>) -> Vec<str> {
+    let paths: Vec<str> = []
+    let sheet = t.active_sheet()
+    let i = 1u64
+    while i < t.app.view.tree.nodes.len() {
+        let node = t.app.view.tree.nodes[i]
+        if node.flags & F_CLOSED != 0 || t.is_screen(i) && t.is_covered(i) {
+            i = node.end.to_u64()
+            continue
+        }
+        if node.press != NONE && node.slot != NONE && !t.blocks(sheet, i.to_u32()) {
+            let path = t.app.view.recorded_path(i.to_u32())
+            if !path.is_empty() { paths.push(move path) }
+        }
+        i += 1
+    }
+    move paths
+}
+
+pub fn verify_paths<S: std.Storable, Msg: std.Clone + std.Storable>(
+    initial: fn() -> S, draw: fn(S, mut View<Msg>) -> (), on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+    goal: TraceGoal, depth: u64, limit: u64, wait_ms: u64, taps: Vec<str>,
+) -> str {
+    assert goal.valid() && depth <= 64 && limit > 0 && limit <= 4096 && wait_ms <= 5000
+    let queue: Vec<Recorder> = [Recorder {}]
+    let checked = 0u64
+    let matched = 0u64
+    let limited = false
+    let missing = taps.clone()
+    while checked < queue.len() {
+        let t = Test.open_in<S, Msg>(initial(), Env { platform: goal.platform }, draw, on)
+        let r = queue[checked].clone()
+        checked += 1
+        for i in 0..r.cursor {
+            if !t.play_recorded(r.steps[i]) { return "limited $checked $matched" }
+        }
+        if goal.require_path.is_empty() || (t.has(goal.require_path) && t.text(goal.require_path) == goal.require_text) {
+            matched += 1
+            if !t.has(goal.path) || t.text(goal.path) != goal.text {
+                return "found $checked $matched ${r.trace(goal)}"
+            }
+        }
+        if r.cursor == depth { continue }
+        let next: Vec<Recorded> = []
+        for path in t.taps() {
+            if taps.is_empty() || taps.contains(path) {
+                if !missing.is_empty() { missing.retain { key => key != path } }
+                next.push(.Tap(path.clone()))
+            }
+        }
+        if wait_ms > 0 { next.push(.Wait(wait_ms)) }
+        for step in next {
+            if queue.len() >= limit { limited = true; break }
+            let child = r.clone()
+            assert child.record(step.clone())
+            queue.push(move child)
+        }
+    }
+    if limited { return "limited $checked $matched" }
+    if !missing.is_empty() { return "unreached $checked $matched ${std.json.encode(missing)}" }
+    "complete $checked $matched"
 }

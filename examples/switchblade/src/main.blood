@@ -1,0 +1,172 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State {
+    query: str = ""
+    status: str = ""
+    index: u64 = 0
+    recent: str = ""
+    prefix: str = ""
+}
+
+@derive(Eq)
+pub enum Msg { Query(str), Run, Select(u64), Clear, Previous, Next, Link(str), Swipe(native.Drag) }
+
+struct Command { id: str, title: str, detail: str, kind: str, value: str, score: i64 = 0 }
+
+priv fn offer(mut rows: Vec<Command>, terms: Vec<str>, recent: str, id: str, title: str, detail: str, kind: str, value: str) {
+    let score: i64 = if id == recent { 40 } else { 0 }
+    let low = std.text.lower(title)
+    let starts = compute_word_starts(title)
+    for term in terms {
+        let m = match_sw_full(title, low, starts, term, false)
+        if m.lexical_cb > 0 { score += m.lexical_cb }
+        else if term.len() >= 4 && match_typo_swap(low, term).lexical_cb > 0 { score += 1 }
+        else { return }
+    }
+    rows.push(Command { id: id.clone(), title: title.clone(), detail: detail.clone(), kind: kind.clone(), value: value.clone(), score })
+}
+
+priv fn encoded(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let hex = "0123456789ABCDEF"
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if std.text.is_ascii_lower(b) || std.text.is_ascii_upper(b) || std.text.is_ascii_digit(b) || b == '-' || b == '.' || b == '_' || b == '~' {
+            out.push_byte(b)
+        } else {
+            out.push_byte('%')
+            out.push_byte(hex.byte((b >> 4).to_u64()))
+            out.push_byte(hex.byte((b & 15).to_u64()))
+        }
+    }
+    bytes_into_str(out)
+}
+
+priv fn results(s: State) -> Vec<Command> {
+    let rows: Vec<Command> = []
+    if s.prefix.len() > 0 {
+        if std.text.trim(s.query).len() > 0 {
+            let value = s.prefix.clone()
+            value.push(encoded(s.query))
+            rows.push(Command { id: "submit", title: "Open in browser", detail: "Send search terms", kind: "↗", value })
+        }
+        return rows
+    }
+    let terms = split_query_terms(s.query)
+    if s.query.len() > 0 && s.query.len() <= 96 {
+        if eval_calc(s.query) is .Some(ans) {
+            rows.push(Command { id: "answer", title: ans.formatted.clone(), detail: "Copy result", kind: "=", value: ans.formatted.clone(), score: 100000 })
+        }
+    }
+    offer(mut rows, terms, s.recent, "calc", "Calculator", "Try 15% of 240", "=", "15% of 240")
+    offer(mut rows, terms, s.recent, "buzz", "Haptic feedback", "Play a light tap", "~", "")
+    offer(mut rows, terms, s.recent, "share", "Share Blood Native", "System share sheet", "+", "https://github.com/erkamyaman/blood-native")
+    extensions(mut rows, terms, s.recent)
+    rows.sort_by { a, b => if a.score > b.score { std.Ordering.Less } else if a.score < b.score { std.Ordering.Greater } else { std.Ordering.Equal } }
+    rows
+}
+
+priv fn query(mut s: State, text: str) {
+    s.query = text.clone()
+    s.status = ""
+    s.index = 0
+}
+
+priv fn run(mut s: State, index: u64, mut cmds: native.Cmds<Msg>) {
+    let rows = results(s)
+    if index >= rows.len() { return }
+    let row = rows[index]
+    if row.kind == "?" {
+        s.prefix = row.value.clone()
+        query(mut s, "")
+        cmds.focus("root/bar/search")
+        return
+    }
+    if row.id == "calc" {
+        query(mut s, row.value)
+        cmds.focus("root/bar/search")
+        return
+    }
+    if row.kind == "=" || row.kind == "C" {
+        cmds.copy_text(row.value)
+        s.status = "Copied"
+    } else if row.kind == "~" {
+        cmds.haptic(.Light)
+        s.status = "Haptic requested"
+    } else if row.kind == "+" {
+        cmds.share(row.value)
+    } else {
+        cmds.open_url(row.value)
+    }
+    s.recent = row.id.clone()
+    s.index = 0
+}
+
+priv fn cycle(mut s: State, forward: bool) {
+    let n = results(s).len()
+    if n > 0 { s.index = (s.index + if forward { 1 } else { n - 1 }) % n }
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .Query(q) => { query(mut s, q) }
+        .Clear => { s.prefix = ""; query(mut s, ""); cmds.focus("root/bar/search") }
+        .Select(i) => { run(mut s, i, mut cmds) }
+        .Run => { run(mut s, s.index, mut cmds) }
+        .Next => { cycle(mut s, true) }
+        .Previous => { cycle(mut s, false) }
+        .Swipe(d) => { if d.phase is .Lift && d.x.abs() > 36.0 { cycle(mut s, d.x < 0.0) } }
+        .Link(url) => {
+            if url == "plasma-key://k" { s.prefix = ""; query(mut s, ""); cmds.focus("root/bar/search") }
+            if url == "plasma-key://j" { cycle(mut s, true) }
+            if url == "plasma-key://p" { cycle(mut s, false) }
+        }
+    }
+}
+
+const INK: native.Color = native.rgb(0xF6F5F2)
+const MUTED: native.Color = native.rgb(0xABA9AF)
+const RED: native.Color = native.rgb(0xFF4353)
+const KEY: native.Style = native.Style { height: 46.0, width: 48.0, radius: 14.0, color: INK, background: native.rgb(0x25252A), font_size: 21.0 }
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let rows = results(s)
+    let count = rows.len()
+    let bottom = std.num.max(v.env.bottom, v.env.keyboard)
+    v.on_link { move url => .Link(move url) }
+    v.col("root", native.Style { flex: 1.0, padding_top: v.env.top + 16.0, padding_bottom: bottom + 10.0, padding_x: 18.0, gap: 14.0, background: native.rgb(0x0D0D10) }) { v =>
+        v.row("brand", native.Style { align: .Center, gap: 9.0 }) { v =>
+            v.on_drag { drag => .Swipe(drag) }
+            v.text("blade", "//", native.Style { color: RED, font_size: 27.0, weight: .Bold })
+            v.text("title", "Switchblade", native.Style { flex: 1.0, color: INK, font_size: 25.0, weight: .Bold })
+            v.text("host", "PLASMA", native.Style { color: MUTED, font: .Mono, font_size: 12.0, letter_spacing: 1.4 })
+        }
+        v.row("bar", native.Style { height: 58.0, align: .Center, background: native.rgb(0x222226), padding_x: 14.0, radius: 16.0 }) { v =>
+            v.field("search", s.query, native.Field { placeholder: if s.prefix.len() > 0 { "Enter search terms" } else { "Search or calculate" }, placeholder_color: MUTED, capitalize: .None, return_key: .Go, autocorrect: false, max_length: 96, tint: RED }, native.Style { flex: 1.0, height: 54.0, color: INK, font_size: 19.0 }) { move q => .Query(move q) }
+            v.on_submit(.Run)
+            if s.query.len() > 0 || s.prefix.len() > 0 { v.button("clear", "Clear", .Clear, native.Style { color: RED, font_size: 15.0, width: 54.0, height: 44.0 }) }
+        }
+        v.text("summary", if s.status.len() > 0 { s.status.clone() } else if s.prefix.len() > 0 { "Search in browser" } else if count == 0 { "No matches. Try Calculator." } else if count == 1 { "1 command" } else { "$count commands" }, native.Style { color: MUTED, font_size: 15.0, padding_x: 5.0 })
+        v.scroll("list", native.Style { flex: 1.0, gap: 5.0 }) { v =>
+            for i in 0..count {
+                let row = rows[i]
+                let active = i == s.index
+                v.row(row.id, native.Style { height: 69.0, radius: 16.0, padding_x: 12.0, align: .Center, gap: 14.0, background: if active { native.rgb(0x321C22) } else { native.rgb(0x151519) } }) { v =>
+                    v.on_press(.Select(i))
+                    v.text("icon", row.kind, native.Style { color: if active { INK } else { RED }, text_align: .Center, font_size: 19.0, font: .Mono, width: 38.0, padding_y: 8.0, radius: 11.0, background: if active { native.rgb(0xD62540) } else { native.rgb(0x29252B) } })
+                    v.col("copy", native.Style { flex: 1.0, gap: 4.0 }) { v =>
+                        v.text("title", row.title, native.Style { color: INK, font_size: 17.0, weight: .Semibold })
+                        v.text("detail", row.detail, native.Style { color: MUTED, font_size: 13.0 })
+                    }
+                    v.text("go", if active { "↵" } else { "›" }, native.Style { color: if active { RED } else { MUTED }, font_size: 21.0 })
+                }
+            }
+        }
+        v.row("keys", native.Style { gap: 8.0 }) { v =>
+            v.button("up", "↑", .Previous, KEY)
+            v.button("down", "↓", .Next, KEY)
+            if count > 0 { v.button("run", if rows[s.index].id == "answer" { "Copy result" } else { "Run command" }, .Run, native.Style { flex: 1.0, height: 46.0, radius: 14.0, color: INK, background: native.rgb(0xCC2039), font_size: 16.0, weight: .Semibold }) }
+        }
+    }
+}

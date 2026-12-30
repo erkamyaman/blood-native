@@ -5,6 +5,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { printModule } from '../tools/module.mjs'
 import { androidTools, bloodEnvironment, findBlood, findJdk, findNdk, findWasmTools, wasmEnvironment } from '../tools/toolchain.mjs'
 
 function windows(t: TestContext, env: Record<string, string | undefined>) {
@@ -84,6 +85,31 @@ test('Windows finds clang.exe and wasm-ld.exe in the NDK, and starts clang witho
   assert.equal(wasmEnvironment().BLOOD_CC, clang)
 })
 
+test('Windows finds clang.exe and wasm-ld.exe where LLVM installs them, after the NDK', (t) => {
+  const root = folder()
+  const bin = join(root, 'LLVM/bin')
+  const clang = file(join(bin, 'clang.exe'))
+  const linker = file(join(bin, 'wasm-ld.exe'))
+  const ndk = join(root, 'ndk')
+  const ndkClang = file(join(ndk, 'toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe'))
+  const ndkLinker = file(join(ndk, 'toolchains/llvm/prebuilt/windows-x86_64/bin/wasm-ld.exe'))
+  answers(t, root, 'wasm32')
+  windows(t, {
+    ProgramFiles: root,
+    ANDROID_NDK_HOME: undefined,
+    ANDROID_HOME: undefined,
+    ANDROID_SDK_ROOT: undefined,
+    BLOOD_CC: undefined,
+    BLOOD_WASM_LD: undefined,
+    HOME: root,
+    USERPROFILE: root,
+    PATH: '',
+  })
+  assert.deepEqual(findWasmTools(), { clang, linker })
+  process.env.ANDROID_NDK_HOME = ndk
+  assert.deepEqual(findWasmTools(), { clang: ndkClang, linker: ndkLinker })
+})
+
 function androidStudio(t: TestContext) {
   const home = folder()
   const ndk = join(home, 'AppData/Local/Android/Sdk/ndk/27.1.12297006')
@@ -120,4 +146,12 @@ test('Windows links the Android library with clang.exe for Android 28', async (t
   assert.equal(link.command, clang)
   assert.ok(link.args.includes('--target=aarch64-linux-android28'))
   assert.equal(link.args.at(-1), join(home, 'libbloodnative.so'))
+})
+
+test('Windows writes generated bindings as text that Blood reads', (t) => {
+  const contract = join(folder(), "it's.json")
+  writeFileSync(contract, JSON.stringify({ module: 'ExpoBattery', bindings: [{ method: 'read', as: 'read', returns: 'f64' }] }))
+  windows(t, {})
+  const advice = `blood-native module -- '${contract.replace("'", "''")}' | Out-File -Encoding ascii -LiteralPath 'battery[1].blood'`
+  assert.throws(() => printModule([contract, '--check', 'battery[1].blood']), (error: Error) => error.message.endsWith(advice))
 })

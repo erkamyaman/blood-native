@@ -74,6 +74,10 @@ export function generateModule(spec) {
   return `namespace ${namespace}\n\n${body.join('\n\n')}\n`
 }
 
+export function sameSource(written, generated) {
+  return written.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n') === generated
+}
+
 export function printModule(args) {
   const { values, positionals } = parseArgs({
     args: args.length === 1 ? ['--', ...args] : args,
@@ -110,9 +114,11 @@ export function printModule(args) {
       closeSync(fd)
     }
   }
-  if (current?.equals(Buffer.from(generated))) return
+  if (current && sameSource(current.toString(), generated)) return
 
-  const quote = (path) => "'" + path.replaceAll("'", process.platform === 'win32' ? "''" : "'\\''") + "'"
+  const windows = process.platform === 'win32'
+  const quote = (path) => "'" + path.replaceAll("'", windows ? "''" : "'\\''") + "'"
+  const into = windows ? '| Out-File -Encoding ascii -LiteralPath' : '>'
   const status = current ? 'stale.' : 'missing. Create any missing parent directories first.'
-  throw new Error(`${output} is ${status} Regenerate with:\n  blood-native module -- ${quote(contract)} > ${quote(output)}`)
+  throw new Error(`${output} is ${status} Regenerate with:\n  blood-native module -- ${quote(contract)} ${into} ${quote(output)}`)
 }

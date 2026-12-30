@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const TESTED_BLOOD = '0.0.25'
+export const TESTED_BLOOD = '0.0.26'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const onWindows = () => process.platform === 'win32'
@@ -116,11 +116,16 @@ export function findWasmTools() {
     [onPath('clang'), onPath('wasm-ld')],
   ]
   if (ndk && ndkBin(ndk)) pairs.push([program(join(ndkBin(ndk), 'clang')), program(join(ndkBin(ndk), 'wasm-ld'))])
+  if (onWindows() && process.env.ProgramFiles) {
+    const llvm = join(process.env.ProgramFiles, 'LLVM/bin')
+    pairs.push([program(join(llvm, 'clang')), program(join(llvm, 'wasm-ld'))])
+  }
   for (const [clang, linker] of pairs) {
     if (clang && linker && existsSync(clang) && existsSync(linker) && targetsWasm(clang)) return { clang, linker }
   }
   const command = installCommand('llvm lld', 'clang lld')
-  const how = command ? `Install one with \`${command}\`, or install` : 'Install'
+  const llvm = onWindows() ? 'Install LLVM from https://github.com/llvm/llvm-project/releases, or' : 'Install'
+  const how = command ? `Install one with \`${command}\`, or install` : llvm
   throw new Error(`No clang that can write WebAssembly was found. ${how} the Android NDK from Android Studio.`)
 }
 

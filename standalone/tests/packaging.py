@@ -41,6 +41,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert info['NSFaceIDUsageDescription'] == 'Unlock notes.'
     assert 'CAMERA' in permissions(manifest) and 'POST_NOTIFICATIONS' in permissions(manifest)
     assert manifest.find('application/receiver') is not None
-    for bad in [{'permissions':{'camra':'scan'}}, {'permissions':{'camera':' '}}, {'build':True}, {'build':0}, {'version':'abc'}, {'name':'oops'}, []]:
+    assert 'PlasmaShortcuts' not in info
+    info, manifest = generate({'shortcuts': {'k': 'Search'}})
+    assert info['PlasmaShortcuts'] == {'k': 'Search'}
+    assert any(item.get(android+'name') == 'plasma.shortcuts' and item.get(android+'value') == 'k'
+               for item in manifest.findall('application/meta-data'))
+    for bad in [{'shortcuts': {'cmd': 'Search'}}, {'shortcuts': {'k': ''}}, {'shortcuts': []}, {'permissions':{'camra':'scan'}}, {'permissions':{'camera':' '}}, {'build':True}, {'build':0}, {'version':'abc'}, {'name':'oops'}, []]:
         generate(bad, False)
     print('Passed profile validation, versions and permission isolation')

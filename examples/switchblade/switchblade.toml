@@ -1,0 +1,24 @@
+schema = 1
+slug = "mobile"
+title = "Mobile"
+
+[[commands]]
+name = "docs"
+title = "Blood Native docs"
+url = "https://github.com/erkamyaman/blood-native#readme"
+
+[[commands]]
+name = "blood"
+title = "Blood language"
+url = "https://blood-lang.org/"
+
+[[commands]]
+name = "switch"
+title = "Switchblade source"
+url = "https://github.com/anomalyco/switchblade"
+
+[[commands]]
+name = "issues"
+title = "Search issues"
+url = "https://github.com/erkamyaman/blood-native/issues?q={arg}"
+arg = "Search terms"

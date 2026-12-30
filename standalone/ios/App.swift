@@ -46,6 +46,20 @@ final class TourController: UIViewController {
     private let profile = ProcessInfo.processInfo.environment["PLASMA_PROFILE"] == "1" ? RenderSample() : nil
     private var visible = false
 
+    override var keyCommands: [UIKeyCommand]? {
+        guard let keys = Bundle.main.infoDictionary?["PlasmaShortcuts"] as? [String: String] else { return super.keyCommands }
+        return (super.keyCommands ?? []) + keys.sorted { $0.key < $1.key }.map { key, title in
+            let command = UIKeyCommand(input: key, modifierFlags: .command, action: #selector(shortcut(_:)))
+            command.discoverabilityTitle = title
+            return command
+        }
+    }
+
+    @objc private func shortcut(_ sender: UIKeyCommand) {
+        guard let key = sender.input, let url = URL(string: "plasma-key://\(key)") else { return }
+        open(url, launch: false)
+    }
+
     func open(_ url: URL, launch: Bool) {
         loadViewIfNeeded()
         modules.open(url, launch: launch)
