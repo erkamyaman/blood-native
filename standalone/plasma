@@ -2,7 +2,7 @@
 set -euo pipefail
 base="$(cd "$(dirname "$0")" && pwd)"
 usage() {
-  printf '%s\n' 'Blood Native Plasma' '  plasma playground' '  plasma record ios|android app-directory view-path device' '  plasma trace ios|android app-directory device' '  plasma create name' '  plasma doctor ios|android' '  plasma build ios|ios-sim|android [app-directory]' '  plasma run ios|android [app-directory] [device]'
+  printf '%s\n' 'Blood Native Plasma' '  plasma playground' '  plasma watch ios|android app-directory [device]' '  plasma record ios|android app-directory view-path device' '  plasma trace ios|android app-directory device' '  plasma create name' '  plasma doctor ios|android' '  plasma build ios|ios-sim|android [app-directory]' '  plasma run ios|android [app-directory] [device]'
 }
 unset PLASMA_TRACE_PATH
 missing=0
@@ -13,6 +13,7 @@ check() {
 case "${1:-}" in
   help|--help|-h|'') usage; exit 0 ;;
   record|trace) exec "$base/record" "$@" ;;
+  watch) shift; exec python3 "$base/watch.py" "$@" ;;
   playground) exec node "$base/playground.mjs" ;;
   create)
     if [ "$#" != 2 ] || [[ ! "$2" =~ ^[a-z][a-z0-9]{0,39}$ ]]; then
@@ -28,7 +29,7 @@ case "${1:-}" in
   doctor)
     check command -v git
     check command -v python3
-    check bash -c 'blood --version | grep -F "blood 0.0.25 "'
+    check bash -c 'blood --version | grep -F "blood 0.0.28 "'
     case "${2:-}" in
       ios)
         check xcrun --sdk iphoneos --show-sdk-path

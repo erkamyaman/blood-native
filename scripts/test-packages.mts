@@ -116,6 +116,15 @@ before(async () => {
 
 after(() => rmSync(work, { recursive: true, force: true }))
 
+test('the packed library runs the current Tour outside the workspace', () => {
+  const project = join(work, 'tour')
+  for (const name of ['package.json', 'app.json', 'src']) {
+    cpSync(join(repository, 'examples/tour', name), join(project, name), { recursive: true })
+  }
+  const cli = join(alone.starter, 'node_modules/blood-native/bin/blood-native.mjs')
+  execFileSync(process.execPath, [cli, 'test'], { cwd: project, stdio: 'inherit' })
+})
+
 for (const { name: place, apps } of places) {
   for (const system of SYSTEMS) {
     const of = (app: string) => linked.get(`${app} ${system.name}`)!

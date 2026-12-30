@@ -21,7 +21,7 @@ if [[ "$work" = *-record/project ]]; then
   cat standalone/recording/draw.blood.inc >> "$host"
   sed "s|TRACE_PATH|$PLASMA_TRACE_PATH|" standalone/recording/runtime.blood.inc > "$work/.blood-native/native/debug_trace.blood"
 fi
-echo 'Workspace { members: ["src", ".blood-native/native", ".blood-native/host"], toolchain: "0.0.25" }' > "$work/workspace.blood"
+echo 'Workspace { members: ["src", ".blood-native/native", ".blood-native/host"], toolchain: "0.0.28" }' > "$work/workspace.blood"
 layout="$(dirname "$work")/layout"
 mkdir -p "$layout"
 rm -rf "$layout/src"

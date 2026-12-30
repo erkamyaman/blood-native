@@ -1,0 +1,37 @@
+namespace app
+
+test "search, calculate and clear" {
+    for platform in [native.Platform.Ios, native.Platform.Android] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform }, draw, on)
+        t.type_text("root/bar/search", "bnd")
+        assert t.has("root/list/mobile.docs")
+        t.type_text("root/bar/search", "15% of 240")
+        assert t.text("root/list/answer/copy/title") == "36"
+        t.tap("root/keys/run")
+        assert t.text("root/summary") == "Copied"
+        t.tap("root/bar/clear")
+        t.tap("root/list/calc")
+        assert t.text("root/list/answer/copy/title") == "36"
+    }
+}
+
+test "no result has no run action" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.type_text("root/bar/search", "xxxxxxxxxxxxxxx")
+    t.tap("root/keys/down")
+    assert !t.has("root/keys/run")
+}
+
+test "shortcuts and extension arguments" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.open_link("plasma-key://j")
+    t.tap("root/keys/run")
+    assert t.text("root/summary") == "Haptic requested"
+    t.tap("root/list/mobile.issues")
+    assert !t.has("root/keys/run")
+    t.type_text("root/bar/search", "red & ö")
+    assert t.has("root/list/submit")
+    assert encoded("red & ö") == "red%20%26%20%C3%B6"
+    t.open_link("plasma-key://k")
+    assert t.has("root/list/calc")
+}

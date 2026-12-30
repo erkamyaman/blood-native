@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<link rel="canonical" href="{{url}}">
+<link rel="alternate" type="text/markdown" href="{{markdown}}">
+<meta name="description" content="{{description}}">
+<meta property="og:type" content="{{type}}">
+<meta property="og:site_name" content="Blood Native">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="https://blood-native.org/plasma-docs.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1774">
+<meta property="og:image:height" content="887">
+<meta name="twitter:image" content="https://blood-native.org/plasma-docs.png">
+<meta property="og:image:alt" content="Blood Native for iOS and Android with Plasma or, optionally, Expo. Two phones show Springs and Style.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{{schema}}</script>
+<script>try{document.documentElement.dataset.theme=localStorage.theme||'light'}catch{}</script>
+<link rel="icon" href="/mark-dark.svg">
+<link rel="preload" href="/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/screen.css">
+<script type="module" src="/reader.js"></script>
+</head>
+<body class="{{kind}}">
+<a class="skip" href="#main">Skip to content</a>
+{{banner}}
+<header><div class="bar">
+<a class="brand" href="/" aria-label="Blood Native home"><img src="/logo-drip.svg" alt="Blood Native"><img src="/logo-drip-dark.svg" alt="Blood Native"></a>
+<div class="links" id="links">
+<a href="/guide/getting-started/">Docs</a>
+<a href="/guide/the-shape-of-an-app/">Learn</a>
+<a href="/examples/">Examples</a>
+<a href="/guide/studio/">Studio</a>
+<a href="https://github.com/erkamyaman/blood-native" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+</div>
+<button id="search" aria-label="Search docs" title="Search docs (/)"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+<button id="theme" title="Switch theme" aria-label="Switch theme"><svg viewBox="0 0 24 24"><path d="M10 3A9 9 0 1 0 21 14 8 8 0 0 1 10 3Z"/></svg></button>
+<button id="menu" aria-controls="links" aria-expanded="false">Menu</button>
+</div></header>
+{{content}}
+<footer><a href="/">Blood Native</a><a href="/guide/questions/">FAQ</a><a href="https://blood-lang.org/" target="_blank" rel="noopener noreferrer">Blood language ↗</a><a href="/index.md">Markdown</a><a class="author" href="https://erkamyaman.dev/" target="_blank" rel="author noopener noreferrer">Built by Erkam Yaman ↗</a></footer>
+<dialog aria-label="Search docs"><form method="dialog"><input type="search" aria-label="Find a topic" placeholder="Search the documentation" autocomplete="off"><button>Close</button></form><div id="matches" aria-live="polite"></div></dialog>
+</body></html>

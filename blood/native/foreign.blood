@@ -23,7 +23,7 @@ priv fn View.spread<Msg>(mut v: View<Msg>, node: u32, props: str) fails { std.js
     }
 }
 
-priv fn text_of(bytes: [u8]) -> str { std.bytes.to_str(bytes) catch { _ => "" } }
+priv fn text_of(bytes: [u8]) -> str { std.bytes.to_str(bytes) ?? "" }
 
 pub fn View.prop_color<Msg>(mut v: View<Msg>, name: str, color: Color) {
     let key = v.name(name)

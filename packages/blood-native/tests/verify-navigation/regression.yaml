@@ -1,0 +1,12 @@
+appId: dev.bloodnative.plasma.verifynavigation
+---
+- launchApp
+- assertVisible: "Inbox"
+- tapOn: "Open"
+- assertVisible: "Trip details"
+- tapOn: "Back to Inbox"
+- assertVisible: "Open"
+- assertNotVisible: "Unavailable"
+- assertVisible:
+    text: "Inbox"
+    index: 1

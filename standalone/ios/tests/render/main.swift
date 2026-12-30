@@ -119,6 +119,36 @@ func checkOrder() {
     precondition(parent.moves == 0)
 }
 
+func checkMountedFrames() {
+    let parent = engine.roots[0]
+    let row = Node(id: 900021, kind: "View")
+    let child = Node(id: 900022, kind: "View")
+    let sibling = Node(id: 900023, kind: "View")
+    row.props = ["position": "absolute", "width": 150, "height": 88]
+    child.props = ["width": "50%", "height": 30]
+    sibling.props = ["position": "absolute", "width": 40, "height": 15]
+    row.children = [child]
+    parent.children.append(contentsOf: [row, sibling])
+    defer {
+        parent.children.removeLast(2)
+        renderer.render()
+    }
+    renderer.render()
+    let rowView = descendants(root).first { $0.accessibilityIdentifier == "bn-900021" }!
+    let childView = rowView.subviews.first!
+    let siblingView = descendants(root).first { $0.accessibilityIdentifier == "bn-900023" }!
+    precondition(!rowView.autoresizesSubviews)
+    for width in [150, 110, 150] {
+        row.props["width"] = width
+        child.props["transform"] = width == 110 ? CGAffineTransform(scaleX: 2, y: 2) : nil
+        renderer.render()
+        precondition(rowView.bounds.size == CGSize(width: width, height: 88))
+        precondition(childView.bounds.size == CGSize(width: width / 2, height: 30))
+        precondition(childView.transform.a == (width == 110 ? 2 : 1))
+        precondition(siblingView.bounds.size == CGSize(width: 40, height: 15))
+    }
+}
+
 func checkRepaint() {
     let node = engine.roots[0]
     let view = root.subviews.first!
@@ -174,7 +204,47 @@ func checkLabelReuse() {
     renderer.render()
 }
 
+func checkVoiceOver() {
+    let parent = engine.roots[0]
+    let choice = Node(id: 900041, kind: "View")
+    choice.props = ["accessible": true, "accessibilityRole": "button", "accessibilityLabel": "Ada",
+                    "accessibilityState": ["selected": true, "disabled": true]]
+    let caption = Node(id: 900042, kind: "Paragraph")
+    let text = Node(id: 900043, kind: "RawText")
+    text.props["text"] = "Choose"
+    caption.children = [text]
+    choice.children = [caption]
+    parent.children.append(choice)
+    defer {
+        parent.children.removeLast()
+        renderer.render()
+    }
+    renderer.render()
+    let view = descendants(root).first { $0.accessibilityIdentifier == "bn-900041" }!
+    precondition(view.isAccessibilityElement && view.accessibilityLabel == "Ada")
+    precondition(view.accessibilityTraits.contains([.button, .selected, .notEnabled]))
+    choice.props["accessibilityLabel"] = nil
+    renderer.render()
+    precondition(view.accessibilityLabel == "Choose")
+    text.props["text"] = "Chosen"
+    renderer.render()
+    precondition(view.accessibilityLabel == "Chosen")
+    choice.props["accessibilityState"] = ["disabled": false]
+    for (name, trait) in [("link", UIAccessibilityTraits.link), ("header", .header), ("image", .image)] {
+        choice.props["accessibilityRole"] = name
+        choice.needsUpdate = true
+        renderer.render()
+        precondition(view.accessibilityTraits == trait)
+    }
+    choice.props = [:]
+    choice.needsUpdate = true
+    renderer.render()
+    precondition(!view.isAccessibilityElement && view.accessibilityTraits.isEmpty)
+}
+
+checkVoiceOver()
 checkOrder()
+checkMountedFrames()
 checkRepaint()
 if !UIAccessibility.isVoiceOverRunning { checkLabelReuse() }
 checkCoverOverlay()

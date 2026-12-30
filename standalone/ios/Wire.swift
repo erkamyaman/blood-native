@@ -148,6 +148,16 @@ final class Engine {
     private let out = Output()
     private var running = false
     private(set) static var requiresRelaunch = false
+    private static let live = NSHashTable<Engine>(options: [.weakMemory, .objectPointerPersonality])
+
+    private static func requireRelaunch() {
+        guard !requiresRelaunch else { return }
+        requiresRelaunch = true
+        DispatchQueue.main.async {
+            for engine in live.allObjects where engine.opened { engine.stop() }
+        }
+    }
+
     private var opened = false
     private var stopped = false
     var onStop: (() -> Void)? {
@@ -162,32 +172,42 @@ final class Engine {
         }
         let result = handle.withUnsafeMutableBytes { bn_open($0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count) }
         opened = check(result)
+        if opened { Self.live.add(self) }
     }
 
     deinit {
         frame?.invalidate()
         for timer in timers.values { timer.cancel() }
-        if opened { _ = bn_close(handle[0], handle[1]) }
+        closeRuntime()
     }
 
     private func check(_ result: UInt32) -> Bool {
         guard result == 0 else { return true }
+        Self.requireRelaunch()
         let reason = blood_last_trap_msg().map { String(cString: $0) } ?? "unknown"
         Logger().error("Plasma stopped after a Blood trap: \(reason, privacy: .private)")
         stop()
         return false
     }
 
-    private func stop() {
-        stopped = true
+    private func closeRuntime() {
         if opened {
             opened = false
+            Self.live.remove(self)
             if bn_close(handle[0], handle[1]) == 0 {
-                Self.requiresRelaunch = true
+                Self.requireRelaunch()
                 Logger().error("Plasma could not release the failed runtime. Quit the app to reclaim its memory.")
             }
         }
+    }
+
+    private func stop() {
+        guard !stopped else { return }
+        stopped = true
+        closeRuntime()
         out.buffer = []
+        out.at = 0
+        out.end = 0
         out.names.removeAll()
         nodes.removeAll()
         listeners.removeAll()
@@ -285,6 +305,10 @@ final class Engine {
         running = true
         defer { running = false }
         while !queue.isEmpty {
+            guard !Self.requiresRelaunch else {
+                stop()
+                return
+            }
             let time = UInt64(Date().timeIntervalSince1970 * 1000)
             let offset = TimeZone.current.secondsFromGMT() / 60
             let input = [UInt32(truncatingIfNeeded: time), UInt32(time >> 32), UInt32(truncatingIfNeeded: offset)] + queue

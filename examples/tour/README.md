@@ -2,6 +2,8 @@
 
 From the repository root, run `npm ci` with the pinned Blood compiler on your PATH. Run `node packages/blood-native/bin/blood-native.mjs test --project examples/tour` for the app tests.
 
+Use the workspace package from the same checkout. The Pulse and Sheets screens need `scroll_y` and `accessibility_label`, which are missing from npm 0.2.2 and earlier.
+
 For a development preview, change to `examples/tour` and run `npm start -- --go --lan`. Use a compatible Expo Go installation on the same Wi-Fi network and follow [Expo’s device instructions](https://docs.expo.dev/get-started/start-developing/). The Video screen depends on a separate player and a remote clip.
 
 The first screen plays the launch title with a short chime once. The wordmark stays in place while the drop from the closing shot repeats with a soft sound from the Liquid synth. Reduce Motion and builds without Expo Video use the still mark. Tap **Explore demos** to open the menu. A link such as `tour://liquid` opens its demo directly. Going back returns to the menu.

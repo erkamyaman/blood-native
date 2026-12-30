@@ -232,6 +232,8 @@ v.row("close", native.Style { width: 20.0, height: 20.0, press_area: 12.0 }) { v
 
 Only count on the extra room inside the parent view. Where two views could take the finger, the one drawn later gets it.
 
+In the browser preview, only the main mouse button presses a view, so you can right-click one to inspect it.
+
 `press_opacity`, `press_scale` and `press_background` apply while a finger is on the view, and `v.pressed()` tells you the same thing for anything else. `v.role` and `v.label` are what a screen reader says. A view that can be pressed is a button to it, unless you give it another role. The roles are `.Button`, `.Link`, `.Header`, `.Image`, `.Switch`, `.Checkbox`, `.Tab`, `.Radio` and `.Progress`.
 
 A label is read instead of everything inside the view, which suits a chart or a rating:
@@ -306,6 +308,7 @@ pub fn drag_tray(mut s: Tray, drag: native.Drag) {
 v.field("name", s.name, native.Field { placeholder: "Your name", capitalize: .Words, return_key: .Done, autofocus: true, tint: BLOOD }, native.Style { height: 52.0, padding_x: 14.0, radius: 12.0, background: CARD }) { move t => .Name(move t) }
 v.accessibility_label("Your name")
 v.on_submit(.Save)
+v.field_message("help", "Enter your full name", false, native.Style {})
 
 v.switch("news", s.news, BLOOD) { on => .News(on) }
 v.accessibility_label("News by email")
@@ -313,7 +316,11 @@ v.accessibility_label("News by email")
 
 Place `v.accessibility_label` immediately after a field or switch to give it a name for screen readers.
 
+Call `v.field_message(key, text, invalid, style)` after the field, its label and any `v.on_submit`. It draws the message and gives the field the same hint on iOS and Android through Expo. The browser links the field to the message and marks it invalid when you pass `true`. Pass empty text to clear the message. Your app decides when to show an error and what to say.
+
 A field shows what is in the state. To limit or change what people type, change it in `on`. When the text changes this way, the cursor keeps its distance to the end on iOS and in the browser. The placeholder is a lighter shade of the text color, unless you set `placeholder_color`. `v.on_submit` belongs to the field right above it, and `v.focused("name")` says if the field has the keyboard. In the browser preview, the Enter that confirms a Japanese or Chinese word doesn't send `on_submit`, and the Escape that drops one doesn't send `on_back`.
+
+In the browser preview, a change to a Korean, Japanese or Chinese word waits while the word is being composed. It arrives when the word is confirmed or the field loses focus, unless its text has changed by then.
 
 `native.Field` has more:
 
@@ -404,6 +411,8 @@ v.refresh("pull", s.busy, BLOOD, .Refresh) { v =>
     }
 }
 ```
+
+Use `v.list_with` to pass scroll options after the style. For a chat, `v.list_with("chat", count, 64.0, native.Style {}, native.ScrollOptions { bars: false, dismiss_keyboard: false })` hides the scroll bar and keeps the keyboard open while you scroll. The row closure is the same as for `v.list`.
 
 A row's path has its number in it: `pull/people/3/person`. When a row goes away or a new one comes in, the rows below it still keep their native views and only move. [Lists and motion](LISTS_AND_MOTION.md) says how a row is recognized.
 
@@ -724,7 +733,7 @@ The browser preview runs `index.js` too, but it can't load packages. Get those w
 
 The optional `expo-calendar` package is used in [`examples/calendar`](../examples/calendar), which lists the events of one day and asks for access only there. Work out where a day begins and ends in a module of your own, in JavaScript, where the phone's time zone rules are known.
 
-Generate typed bindings with `blood-native module battery.json > src/battery.blood`. In CI, run `blood-native module battery.json --check src/battery.blood` to fail if the file is missing or differs from the generated bindings. The check leaves the file alone.
+Generate typed bindings with `blood-native module battery.json > src/battery.blood`. In PowerShell, use `blood-native module battery.json | Out-File -Encoding ascii src/battery.blood`, because `>` can write a file that Blood can't read. In CI, run `blood-native module battery.json --check src/battery.blood` to fail if the file is missing or differs from the generated bindings. The check leaves the file alone. Windows line endings are not a difference.
 
 ## Native views
 

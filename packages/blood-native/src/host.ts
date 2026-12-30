@@ -86,6 +86,7 @@ export interface Stats {
 export interface Root {
   node: FabricNode
   handle: Handle
+  props: Record<string, unknown>
 }
 
 export class Host {
@@ -108,6 +109,8 @@ export class Host {
   private zone = { minutes: NaN, name: '', read: 0 }
   private back: Subscription | null = null
   private shown: Root | null = null
+  private rootSlot = -1
+  private readonly rootProps: Record<string, unknown> = {}
 
   constructor(
     private readonly rootTag: number,
@@ -284,7 +287,8 @@ export class Host {
     return this.device.android ? argb | 0 : argb >>> 0
   }
 
-  private props(out: Output, foreign?: Foreign): Record<string, unknown> {
+  private props(out: Output, slot: number): Record<string, unknown> {
+    const foreign = this.foreign.get(slot)
     const props: Record<string, unknown> = {}
     const count = out.word()
     for (let i = 0; i < count; i++) {
@@ -294,6 +298,7 @@ export class Host {
       const value = this.value(out, kind)
       props[key] = foreign ? foreign.prop(key, head & 0xffff, value, kind === Kind.Object) : value
     }
+    if (slot === this.rootSlot) Object.assign(this.rootProps, props)
     return props
   }
 
@@ -398,10 +403,12 @@ export class Host {
         case Op.Create: {
           const slot = out.word()
           const view = this.names[out.word()]
-          const props = this.props(out)
+          if (view === ROOT_VIEW) this.rootSlot = slot
+          const props = this.props(out, slot)
           const kept = this.kept
           if (kept && view === ROOT_VIEW) {
             this.kept = null
+            for (const name in kept.props) props[name] ??= name === 'accessibilityActions' ? [] : null
             kept.handle.slot = slot
             kept.handle.receive = this.receive
             this.handles[slot] = kept.handle
@@ -418,7 +425,7 @@ export class Host {
         }
         case Op.Props: {
           const slot = out.word()
-          nodes[slot] = fabric.cloneNodeWithNewProps(nodes[slot]!, this.props(out, this.foreign.get(slot)))
+          nodes[slot] = fabric.cloneNodeWithNewProps(nodes[slot]!, this.props(out, slot))
           break
         }
         case Op.Children: {
@@ -435,7 +442,7 @@ export class Host {
         }
         case Op.Both: {
           const slot = out.word()
-          const props = this.props(out, this.foreign.get(slot))
+          const props = this.props(out, slot)
           const children = this.children(out)
           if (head & REORDER) {
             const node = fabric.cloneNodeWithNewChildrenAndProps(nodes[slot]!, [], props)
@@ -449,7 +456,7 @@ export class Host {
         case Op.Root: {
           const set = fabric.createChildSet(this.rootTag)
           const slot = out.word()
-          this.shown = { node: nodes[slot]!, handle: this.handles[slot]! }
+          this.shown = { node: nodes[slot]!, handle: this.handles[slot]!, props: this.rootProps }
           fabric.appendChildToSet(set, this.shown.node)
           fabric.completeRoot(this.rootTag, set)
           this.stats.commits++
@@ -575,7 +582,7 @@ export class Host {
           const handle = new Handle(slot, this.receive)
           this.foreign.set(slot, foreign)
           this.handles[slot] = handle
-          const node = fabric.createNode(tag, foreign.view, this.rootTag, this.props(out, foreign), handle)
+          const node = fabric.createNode(tag, foreign.view, this.rootTag, this.props(out, slot), handle)
           for (const child of this.children(out)) fabric.appendChild(node, child)
           nodes[slot] = node
           if (foreign.missing) this.receive(slot, 'topMissing', {})

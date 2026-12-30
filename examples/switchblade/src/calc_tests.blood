@@ -1,0 +1,385 @@
+namespace app
+
+priv fn calc_matches(query: str, expected_fmt: str, expected_expr: str) -> bool {
+    if eval_calc(query) is .Some(a) {
+        a.formatted == expected_fmt && a.expr == expected_expr
+    } else {
+        false
+    }
+}
+
+priv fn calc_is_none(query: str) -> bool {
+    eval_calc(query) is .None
+}
+
+test "basic arithmetic, precedence, parentheses, and unary signs" {
+    assert calc_matches("12*8+3", "99", "12*8+3")
+    assert calc_matches("1 + 2 * 3", "7", "1 + 2 * 3")
+    assert calc_matches("(1 + 2) * 3", "9", "(1 + 2) * 3")
+    assert calc_matches("  24 * 60  ", "1440", "24 * 60")
+    assert calc_matches("-2^2", "-4", "-2^2")
+    assert calc_matches("(-2)^2", "4", "(-2)^2")
+    assert calc_matches("(-2)^3", "-8", "(-2)^3")
+    assert calc_matches("+3 + +4", "7", "+3 + +4")
+    assert calc_matches("--5", "5", "--5")
+    assert calc_matches("2 * -3", "-6", "2 * -3")
+    assert calc_matches("(42)", "42", "(42)")
+    assert calc_matches("10 - 3 - 2", "5", "10 - 3 - 2")
+    assert calc_matches("20 / 5 / 2", "2", "20 / 5 / 2")
+    assert calc_matches("((2 + 3) * (4 + 1)) - 10", "15", "((2 + 3) * (4 + 1)) - 10")
+}
+
+test "right-associative power, negative and fractional exponents" {
+    assert calc_matches("2^3^2", "512", "2^3^2")
+    assert calc_matches("2^-1", "0.5", "2^-1")
+    assert calc_matches("2^-3", "0.125", "2^-3")
+    assert calc_matches("10^-3", "0.001", "10^-3")
+    assert calc_matches("0^0", "1", "0^0")
+    assert calc_matches("5^0", "1", "5^0")
+    assert calc_matches("0^5", "0", "0^5")
+    assert calc_matches("4^0.5", "2", "4^0.5")
+    assert calc_matches("9^-0.5", "0.3333333333", "9^-0.5")
+    assert calc_matches("8^(1/3)", "2", "8^(1/3)")
+    assert calc_matches("27^(2/3)", "9", "27^(2/3)")
+    assert calc_matches("2^1.5", "2.8284271247", "2^1.5")
+    assert calc_matches("2^-3^2", "0.001953125", "2^-3^2")
+    assert calc_matches("(-2)^-3", "-0.125", "(-2)^-3")
+    assert calc_matches("10^-300", "0", "10^-300")
+    assert eval_calc("2^1000") is .Some(_)
+    assert eval_calc("10^308") is .Some(_)
+}
+
+test "modulo, unicode operators, x multiplier, and thousands separators" {
+    assert calc_matches("10 % 4", "2", "10 % 4")
+    assert calc_matches("17 mod 5", "2", "17 mod 5")
+    assert calc_matches("17 MOD 5", "2", "17 MOD 5")
+    assert calc_matches("10.5 % 3", "1.5", "10.5 % 3")
+    assert calc_matches("-10 % 4", "-2", "-10 % 4")
+    assert calc_matches("10 % -4", "2", "10 % -4")
+    assert calc_matches("(1 + 2) × 3", "9", "(1 + 2) × 3")
+    assert calc_matches("7 ÷ 2", "3.5", "7 ÷ 2")
+    assert calc_matches("3x4", "12", "3x4")
+    assert calc_matches("1,000 / 8", "125", "1,000 / 8")
+    assert calc_matches("1_000_000 / 1_000", "1000", "1_000_000 / 1_000")
+    assert calc_matches("1,234,567 + 0.5", "1234567.5", "1,234,567 + 0.5")
+    assert calc_matches(".5 + .25", "0.75", ".5 + .25")
+    assert calc_matches("5. + 2.", "7", "5. + 2.")
+    assert calc_matches("0 * -5", "0", "0 * -5")
+}
+
+test "bare numbers, standalone e, invalid syntax, non-finite values, and deep nesting return None" {
+    assert calc_is_none("")
+    assert calc_is_none("   ")
+    assert calc_is_none("42")
+    assert calc_is_none(" 42 ")
+    assert calc_is_none("-5")
+    assert calc_is_none("+5")
+    assert calc_is_none("e")
+    assert calc_is_none("E")
+    assert calc_is_none("+e")
+    assert calc_is_none("-e")
+    assert calc_is_none("123.45")
+    assert calc_is_none("-123.45")
+    assert calc_is_none("1,000")
+    assert calc_is_none("-1,000")
+    assert calc_is_none("+1,000")
+    assert calc_is_none("-1_000")
+    assert calc_is_none("- 42")
+    assert calc_is_none("+ 42")
+    assert calc_is_none("safari")
+    assert calc_is_none("ghostty")
+    assert calc_is_none("vs code")
+    assert calc_is_none("sqrt")
+    assert calc_is_none("sin")
+    assert calc_is_none("half")
+    assert calc_is_none("17 mod")
+    assert calc_is_none("1 +")
+    assert calc_is_none("(1 + 2")
+    assert calc_is_none("1 + 2)")
+    assert calc_is_none("()")
+    assert calc_is_none("1 2")
+    assert calc_is_none("2 ** 3")
+    assert calc_is_none("x")
+    assert calc_is_none("3X4")
+    assert calc_is_none("1 / 0")
+    assert calc_is_none("1 / (2 - 2)")
+    assert calc_is_none("10 % 0")
+    assert calc_is_none("0 / 0")
+    assert calc_is_none("0 ^ -1")
+    assert calc_is_none("(-2) ^ 0.5")
+    assert calc_is_none("10 ^ 400")
+    assert calc_is_none("1.2.3 + 1")
+    assert calc_is_none(". + 1")
+    assert calc_is_none(",1 + 2")
+    assert calc_is_none("_1 + 2")
+    assert calc_is_none("1e5 + 1")
+    assert calc_is_none("1 + café")
+    assert calc_is_none("0x10")
+    assert calc_is_none("0XFF")
+    assert calc_is_none("0b1010")
+    assert calc_is_none("0o77")
+    assert calc_is_none("2024-11-25")
+    assert calc_is_none("1,5 + 1")
+    let deep: str = std.text.repeat("(", 140).concat("1+1").concat(std.text.repeat(")", 140))
+    assert calc_is_none(deep)
+}
+
+test "format_calc_number handles integers, decimals, trimming, and negative zero" {
+    assert format_calc_number(99.0) == "99"
+    assert format_calc_number(1440.0) == "1440"
+    assert format_calc_number(-42.0) == "-42"
+    assert format_calc_number(0.0) == "0"
+    assert format_calc_number(-0.0) == "0"
+    assert format_calc_number(-0.000000000001) == "0"
+    assert format_calc_number(0.1 + 0.2) == "0.3"
+    assert format_calc_number(1.0 / 3.0) == "0.3333333333"
+    assert format_calc_number(2.0 / 3.0) == "0.6666666667"
+    assert format_calc_number(-2.5) == "-2.5"
+    assert format_calc_number(1000000000000000.0) == "1000000000000000"
+    assert format_calc_number(-1000000000000000.0) == "-1000000000000000"
+}
+
+test "raw_value and struct equality match exact IEEE f64 result" {
+    let ans: Option<CalcAnswer> = eval_calc("  7 ÷ 2  ")
+    assert ans is .Some(_)
+    if ans is .Some(a) {
+        assert a.raw_value == 3.5
+        assert a.formatted == "3.5"
+        assert a.expr == "7 ÷ 2"
+        assert a == CalcAnswer { expr: "7 ÷ 2", formatted: "3.5", raw_value: 3.5 }
+    }
+}
+
+test "format_calc_number switches to scientific notation above 1e15" {
+    assert format_calc_number(10000000000000000.0) == "1e16"
+    assert format_calc_number(-250000000000000000000.0) == "-2.5e20"
+    let big: Option<CalcAnswer> = eval_calc("2^1000")
+    assert big is .Some(_)
+    if big is .Some(a) {
+        assert a.formatted.contains("e")
+        assert a.formatted.len() < 24
+        assert a.formatted == "1.071509e301"
+        assert a.expr == "2^1000"
+    }
+}
+
+test "base literals, base conversions, dates, and malformed thousands separators" {
+    assert calc_is_none("0x0")
+    assert calc_is_none("0x + 1")
+    assert calc_is_none("0x1g + 1")
+    assert calc_is_none("0b102 + 1")
+    assert calc_is_none("0o78 + 1")
+    assert calc_matches("0xff + 1", "256", "0xff + 1")
+    assert calc_matches("0X10 + 1", "17", "0X10 + 1")
+    assert calc_matches("0b1010 + 5", "15", "0b1010 + 5")
+    assert calc_matches("0o377 - 255", "0", "0o377 - 255")
+    assert calc_matches("255 in hex", "0xFF", "255 in hex")
+    assert calc_matches("255 to hexadecimal", "0xFF", "255 to hexadecimal")
+    assert calc_matches("42 in bin", "0b101010", "42 in bin")
+    assert calc_matches("255 to binary", "0b11111111", "255 to binary")
+    assert calc_matches("255 in oct", "0o377", "255 in oct")
+    assert calc_matches("255 to octal", "0o377", "255 to octal")
+    assert calc_matches("0xff in dec", "255", "0xff in dec")
+    assert calc_matches("0b101010 to decimal", "42", "0b101010 to decimal")
+    assert calc_matches("(200 + 55) in hex", "0xFF", "(200 + 55) in hex")
+    assert calc_is_none("2.5 in hex")
+    assert calc_is_none("2026-11-25")
+    assert calc_is_none("2026-12-25 - 2026-11-25")
+    assert calc_is_none("2024-11 - 2024-05")
+    assert calc_is_none("2026-1-5")
+    assert calc_is_none("1,23 + 1")
+    assert calc_is_none("1.2,345 + 1")
+    assert calc_matches("1,000,000 + 1", "1000001", "1,000,000 + 1")
+    assert calc_matches("0 x 5", "0", "0 x 5")
+    assert calc_matches("2026 - 11 - 25", "1990", "2026 - 11 - 25")
+}
+
+test "postfix percent, N% of/off/on M, and Raycast percentage phrases" {
+    assert calc_matches("15%", "0.15", "15%")
+    assert calc_matches("200 * 15%", "30", "200 * 15%")
+    assert calc_matches("15% * 200", "30", "15% * 200")
+    assert calc_matches("100 + 15%", "115", "100 + 15%")
+    assert calc_matches("100 - 15%", "85", "100 - 15%")
+    assert calc_matches("100 + 20%", "120", "100 + 20%")
+    assert calc_matches("100 - 20%", "80", "100 - 20%")
+    assert calc_matches("50% + 25%", "0.75", "50% + 25%")
+    assert calc_matches("50% - 25%", "0.25", "50% - 25%")
+    assert calc_matches("(10 + 5)%", "0.15", "(10 + 5)%")
+    assert calc_matches("20% of 150", "30", "20% of 150")
+    assert calc_matches("20% off 150", "120", "20% off 150")
+    assert calc_matches("15% on 80", "92", "15% on 80")
+    assert calc_matches("15% of 80", "12", "15% of 80")
+    assert calc_matches("15% OF 80", "12", "15% OF 80")
+    assert calc_matches("(10 + 5)% of (40 + 40)", "12", "(10 + 5)% of (40 + 40)")
+    assert calc_matches("10 + 15% of 80", "22", "10 + 15% of 80")
+    assert calc_matches("20% of 50% of 200", "20", "20% of 50% of 200")
+    assert calc_matches("25 is what % of 200", "12.5%", "25 is what % of 200")
+    assert calc_matches("25 is what percent of 200", "12.5%", "25 is what percent of 200")
+    assert calc_matches("25 as % of 200", "12.5%", "25 as % of 200")
+    assert calc_matches("% change from 80 to 100", "+25%", "% change from 80 to 100")
+    assert calc_matches("percent change from 80 to 100", "+25%", "percent change from 80 to 100")
+    assert calc_matches("% increase from 80 to 100", "+25%", "% increase from 80 to 100")
+    assert calc_matches("% change from 100 to 80", "-20%", "% change from 100 to 80")
+    assert calc_matches("increase 80 by 25%", "100", "increase 80 by 25%")
+    assert calc_matches("decrease 100 by 20%", "80", "decrease 100 by 20%")
+    assert calc_matches("10 % 3", "1", "10 % 3")
+    assert calc_matches("10 % -4", "2", "10 % -4")
+    assert calc_is_none("1 + 2 of 3")
+    assert calc_is_none("15% of")
+    assert calc_is_none("15% offset")
+    assert calc_is_none("25 is what % of 0")
+}
+
+test "math functions, constants, factorials, squared/cubed, and prefix words" {
+    assert calc_matches("sqrt(144)", "12", "sqrt(144)")
+    assert calc_matches("sqrt 144", "12", "sqrt 144")
+    assert calc_matches("cbrt(27)", "3", "cbrt(27)")
+    assert calc_matches("cbrt(-8)", "-2", "cbrt(-8)")
+    assert calc_matches("abs(-42)", "42", "abs(-42)")
+    assert calc_matches("abs -42", "42", "abs -42")
+    assert calc_matches("sin(0)", "0", "sin(0)")
+    assert calc_matches("cos(0)", "1", "cos(0)")
+    assert calc_matches("tan(0)", "0", "tan(0)")
+    assert calc_matches("sin(pi / 2)", "1", "sin(pi / 2)")
+    assert calc_matches("cos(π)", "-1", "cos(π)")
+    assert calc_matches("sin(tau)", "0", "sin(tau)")
+    assert calc_matches("tan(pi / 4)", "1", "tan(pi / 4)")
+    assert calc_matches("asin(0)", "0", "asin(0)")
+    assert calc_matches("acos(1)", "0", "acos(1)")
+    assert calc_matches("atan(1) * 4", "3.1415926536", "atan(1) * 4")
+    assert calc_matches("log10(1000)", "3", "log10(1000)")
+    assert calc_matches("log(100)", "2", "log(100)")
+    assert calc_matches("log2(1024)", "10", "log2(1024)")
+    assert calc_matches("ln(1)", "0", "ln(1)")
+    assert calc_matches("ln(e)", "1", "ln(e)")
+    assert calc_matches("exp(0)", "1", "exp(0)")
+    assert calc_matches("floor(3.9)", "3", "floor(3.9)")
+    assert calc_matches("ceil(3.1)", "4", "ceil(3.1)")
+    assert calc_matches("round(3.5)", "4", "round(3.5)")
+    assert calc_matches("min(10, 3, 7)", "3", "min(10, 3, 7)")
+    assert calc_matches("max(2, 9)", "9", "max(2, 9)")
+    assert calc_matches("pi", "3.1415926536", "pi")
+    assert calc_matches("π", "3.1415926536", "π")
+    assert calc_matches("2π", "6.2831853072", "2π")
+    assert calc_matches("tau", "6.2831853072", "tau")
+    assert calc_matches("0!", "1", "0!")
+    assert calc_matches("5!", "120", "5!")
+    assert calc_matches("(3 + 2)!", "120", "(3 + 2)!")
+    assert calc_matches("12 squared", "144", "12 squared")
+    assert calc_matches("3 cubed", "27", "3 cubed")
+    assert calc_matches("half of 90", "45", "half of 90")
+    assert calc_matches("quarter of 100", "25", "quarter of 100")
+    assert calc_matches("third of 57", "19", "third of 57")
+    assert calc_matches("double 21", "42", "double 21")
+    assert calc_matches("double of 21", "42", "double of 21")
+    assert calc_matches("triple 15", "45", "triple 15")
+    assert calc_matches("triple of 15", "45", "triple of 15")
+    assert calc_is_none("sqrt(-4)")
+    assert calc_is_none("ln(0)")
+    assert calc_is_none("ln(-5)")
+    assert calc_is_none("asin(2)")
+    assert calc_is_none("acos(-2)")
+    assert calc_is_none("(-3)!")
+    assert calc_is_none("2.5!")
+    assert calc_is_none("171!")
+    assert calc_is_none("min(5)")
+}
+
+test "magnitude suffixes (k/m/b/t, words), currency prefix, and word operators evaluate smartly" {
+    assert calc_matches("50/350k", "0.0001428571", "50/350k")
+    assert calc_matches("50 / 350K", "0.0001428571", "50 / 350K")
+    assert calc_matches("50 divided by 350k", "0.0001428571", "50 divided by 350k")
+    assert calc_matches("50 / 350m", "1.428571e-7", "50 / 350m")
+    assert calc_matches("50/350B", "1.428571e-10", "50/350B")
+    assert calc_matches("350k + 50k", "400000", "350k + 50k")
+    assert calc_matches("1.5m * 2", "3000000", "1.5m * 2")
+    assert calc_matches("2.5b / 500m", "5", "2.5b / 500m")
+    assert calc_matches("1.2T / 400B", "3", "1.2T / 400B")
+    assert calc_matches("2 million divided by 500 thousand", "4", "2 million divided by 500 thousand")
+    assert calc_matches("1.5bn / 300mn", "5", "1.5bn / 300mn")
+    assert calc_matches("3 trillion over 1.5 billion", "2000", "3 trillion over 1.5 billion")
+    assert calc_matches("20% of 350k", "70000", "20% of 350k")
+    assert calc_matches("20% off $1.5m", "1200000", "20% off $1.5m")
+    assert calc_matches("$50k plus $25k minus $10k", "65000", "$50k plus $25k minus $10k")
+    assert calc_matches("12 times 350k", "4200000", "12 times 350k")
+    assert calc_is_none("350k")
+    assert calc_is_none("5km + 2")
+    assert calc_is_none("10mb / 2")
+    assert calc_is_none("$100 to eur")
+}
+
+test "magnitude, radix tail, what-percent, and percent-change keyword dispatch edge cases" {
+    assert calc_matches("2 thousands + 3 THOUSAND", "5000", "2 thousands + 3 THOUSAND")
+    assert calc_matches("2 millions / 4 mil", "0.5", "2 millions / 4 mil")
+    assert calc_matches("4 billions / 2 bil", "2", "4 billions / 2 bil")
+    assert calc_matches("3 trillions / 1.5 tril", "2", "3 trillions / 1.5 tril")
+    assert calc_matches("2 TN / 1 tn", "2", "2 TN / 1 tn")
+    assert calc_is_none("5thousandsx + 1")
+    assert calc_is_none("5thousandx + 1")
+    assert calc_matches("255 IN HEX", "0xFF", "255 IN HEX")
+    assert calc_matches("255 TO HEX", "0xFF", "255 TO HEX")
+    assert calc_matches("255 in HEXADECIMAL", "0xFF", "255 in HEXADECIMAL")
+    assert calc_matches("15 to bin", "0b1111", "15 to bin")
+    assert calc_matches("15 in binary", "0b1111", "15 in binary")
+    assert calc_matches("8 in octal", "0o10", "8 in octal")
+    assert calc_matches("8 to oct", "0o10", "8 to oct")
+    assert calc_matches("0x10 to dec", "16", "0x10 to dec")
+    assert calc_matches("0x10 in decimal", "16", "0x10 in decimal")
+    assert calc_is_none("1 in myhex")
+    assert calc_is_none("1 at hex")
+    assert calc_is_none("in hex")
+    assert calc_is_none("1 in  hex")
+    assert calc_matches("25 IS WHAT PERCENTAGE OF 200", "12.5%", "25 IS WHAT PERCENTAGE OF 200")
+    assert calc_matches("25   as   a   %   of   200", "12.5%", "25   as   a   %   of   200")
+    assert calc_matches("25 as percent of 200", "12.5%", "25 as percent of 200")
+    assert calc_matches("25 as a percent of 200", "12.5%", "25 as a percent of 200")
+    assert calc_matches("25 as percentage of 200", "12.5%", "25 as percentage of 200")
+    assert calc_matches("25 as a percentage of 200", "12.5%", "25 as a percentage of 200")
+    assert calc_is_none("25 is what percents of 200")
+    assert calc_is_none("25 as a a % of 200")
+    assert calc_matches("percentage change from 80 to 100", "+25%", "percentage change from 80 to 100")
+    assert calc_matches("percent increase from 80 to 100", "+25%", "percent increase from 80 to 100")
+    assert calc_matches("percentage increase from 80 to 100", "+25%", "percentage increase from 80 to 100")
+    assert calc_matches("% decrease from 100 to 80", "-20%", "% decrease from 100 to 80")
+    assert calc_matches("percent decrease from 100 to 80", "-20%", "percent decrease from 100 to 80")
+    assert calc_matches("percentage decrease from 100 to 80", "-20%", "percentage decrease from 100 to 80")
+    assert calc_is_none("percentfrom 80 to 100")
+    assert calc_is_none("% change from")
+}
+
+test "parentheses preserve percentage semantics for grouping and phrases" {
+    assert calc_matches("150 - 20%", "120", "150 - 20%")
+    assert calc_matches("150 - (20%)", "120", "150 - (20%)")
+    assert calc_matches("150 - 0.2", "149.8", "150 - 0.2")
+    assert calc_matches("150 - (0.2)", "149.8", "150 - (0.2)")
+    assert calc_matches("50% + 25%", "0.75", "50% + 25%")
+    assert calc_matches("(50%) + 25%", "0.75", "(50%) + 25%")
+    assert calc_matches("150 - (10% + 10%)", "120", "150 - (10% + 10%)")
+    assert calc_matches("150 - (10 + 10%)", "139", "150 - (10 + 10%)")
+    assert calc_matches("(20%) off 150", "120", "(20%) off 150")
+    assert calc_matches("(20%) of 150", "30", "(20%) of 150")
+    assert calc_matches("10 + (15% of 80)", "22", "10 + (15% of 80)")
+    assert calc_matches("increase 80 by (25%)", "100", "increase 80 by (25%)")
+}
+
+test "base conversions preserve exact 64-bit integer literals above 2^53" {
+    assert calc_matches("0x1FFFFFFFFFFFFF to octal", "0o377777777777777777", "0x1FFFFFFFFFFFFF to octal")
+    assert calc_matches("0x20000000000000 to octal", "0o400000000000000000", "0x20000000000000 to octal")
+    assert calc_matches("0x20000000000001 to octal", "0o400000000000000001", "0x20000000000001 to octal")
+    assert calc_matches("0x20000000000001 in hex", "0x20000000000001", "0x20000000000001 in hex")
+    assert calc_matches("0x20000000000001 in dec", "9007199254740993", "0x20000000000001 in dec")
+    assert calc_matches("-0x20000000000001 to octal", "-0o400000000000000001", "-0x20000000000001 to octal")
+    assert calc_matches("9007199254740993 in hex", "0x20000000000001", "9007199254740993 in hex")
+    assert calc_matches("0xFFFFFFFFFFFFFFFF in dec", "18446744073709551615", "0xFFFFFFFFFFFFFFFF in dec")
+    assert calc_matches("0xFFFFFFFFFFFFFFFF to octal", "0o1777777777777777777777", "0xFFFFFFFFFFFFFFFF to octal")
+    assert calc_matches("-0 in hex", "0x0", "-0 in hex")
+    assert calc_is_none("0x10000000000000000 in hex")
+    assert calc_is_none("18446744073709551616 in hex")
+    assert calc_is_none("(0x20000000000000 + 1) to octal")
+}
+test "implicit constants and large powers near one" {
+    assert !calc_is_none("2pi")
+    assert !calc_is_none("2tau")
+    let value = pow_f64(1.0000000000000002, -9007199254740992.0)
+    assert value > 0.135 && value < 0.136
+}

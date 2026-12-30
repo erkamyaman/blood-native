@@ -1,0 +1,8 @@
+namespace native
+
+test "closing an empty view reports the unbalanced call without indexing a node" {
+    let v = View.new<u32>()
+    v.close()
+    assert v.problem == "close without an open view"
+    assert v.tree.nodes.is_empty()
+}

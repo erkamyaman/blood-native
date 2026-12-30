@@ -51,7 +51,7 @@ const java = (root: string, folderName: string, version: string) => {
 
 const fakeTools = (root: string) => {
   const blood = join(root, 'blood')
-  script(blood, 'console.log("blood 0.0.25 test")')
+  script(blood, 'console.log("blood 0.0.28 test")')
   const clang = join(root, 'clang')
   script(clang, 'console.log("wasm32")')
   const linker = join(root, 'wasm-ld')
@@ -190,7 +190,7 @@ test('doctor names the packages of the system it runs on', (t) => {
     const bin = join(root, 'bin')
     mkdirSync(bin)
     if (manager) script(join(bin, manager), '')
-    const restore = setEnv({ ...tools, BLOOD_CC: undefined, BLOOD_WASM_LD: undefined, BLOOD_WASM2JS: undefined, JAVA_HOME: undefined, ANDROID_NDK_HOME: undefined, ANDROID_HOME: undefined, ANDROID_SDK_ROOT: undefined, HOME: root, USERPROFILE: root, PATH: bin })
+    const restore = setEnv({ ...tools, BLOOD_CC: undefined, BLOOD_WASM_LD: undefined, BLOOD_WASM2JS: undefined, JAVA_HOME: undefined, ANDROID_NDK_HOME: undefined, ANDROID_HOME: undefined, ANDROID_SDK_ROOT: undefined, HOME: root, USERPROFILE: root, ProgramFiles: root, PATH: bin })
     Object.defineProperty(process, 'platform', { ...platform, value })
     const lines: string[] = []
     try {
@@ -213,8 +213,11 @@ test('doctor names the packages of the system it runs on', (t) => {
     assert.ok(lines.includes(`\`${command} binaryen\` makes each save faster`), lines)
     assert.doesNotMatch(lines, /brew/)
   }
-  for (const lines of [says('linux'), says('win32')]) {
-    assert.match(lines, /was found\. Install the Android NDK from Android Studio\./)
+  for (const [lines, install] of [
+    [says('linux'), 'Install'],
+    [says('win32'), 'Install LLVM from https://github.com/llvm/llvm-project/releases, or'],
+  ]) {
+    assert.ok(lines.includes(`was found. ${install} the Android NDK from Android Studio.`), lines)
     assert.match(lines, /the npm copy$/)
   }
 })

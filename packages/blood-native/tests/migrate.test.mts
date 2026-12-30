@@ -27,7 +27,7 @@ printf '%s\\n' "$BLOOD_TOOLCHAIN" "$@"
   assert.equal(result.status, 0, result.stderr)
   assert.deepEqual(result.stdout.trim().split('\n'), ['local', 'rewrite', ...versions, '--in', 'my screens'])
   assert.match(run('--pass', 'namespace-semicolon', '--apply').stdout, /my screens\n--apply\n/)
-  assert.match(run('--from', '0.0.23', '--to', '0.0.25').stderr, /compiler/)
+  assert.match(run('--from', '0.0.23', '--to', '0.0.28').stderr, /compiler/)
   assert.equal(run(...versions, '--pass', 'extra').status, 1)
   assert.equal(run('--apply').status, 1)
   writeFileSync(join(root, 'package.blood'), '')

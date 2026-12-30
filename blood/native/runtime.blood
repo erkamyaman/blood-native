@@ -943,7 +943,7 @@ priv fn Runtime.foreign_event<S: std.Storable, Msg: std.Clone + std.Storable>(
     let at = r.view.tree.find_slot(slot)
     if at == NONE { return }
     if name == K_ON_ACCESSIBILITY_ACTION {
-        let chosen = std.json.decode<Chosen>(body) catch { _ => return }
+        let .Ok(chosen) = try std.json.decode<Chosen>(body) else { return }
         r.act(slot, chosen.actionName, draw, on)
         return
     }

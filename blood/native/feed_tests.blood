@@ -103,7 +103,7 @@ priv fn go(mut t: Test<Talk, TalkMsg>, row: u64) {
 
 priv fn sent(t: Test<Talk, TalkMsg>) -> str {
     let out = ""
-    for c in t.screen.commands { out.push(c[(c.find("[") catch { _ => 0 })..c.len()]) }
+    for c in t.screen.commands { out.push(c[(c.find("[") ?? 0)..c.len()]) }
     out
 }
 

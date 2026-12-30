@@ -1,5 +1,7 @@
 # Docs
 
+[Open the interactive guide](https://blood-native.org/) or [run it locally](../site/README.md) to try Tour and Counter in a browser.
+
 For people who write apps:
 
 - [Guide](GUIDE.md): the shape of an app, layout, screens, requests, Expo modules, motion, tests, release.

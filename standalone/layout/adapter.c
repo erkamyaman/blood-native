@@ -28,6 +28,7 @@ struct BNNode {
     Length insets[InsetCount][BNEdgeAll + 1];
     float gap[BNGutterAll + 1];
     float lastWidth;
+    unsigned insetGroups;
 };
 
 BNNodeRef BNNodeNew(void) {
@@ -38,8 +39,6 @@ BNNodeRef BNNodeNew(void) {
     node->style[AlignItems] = BNAlignStretch;
     node->style[AlignContent] = BNAlignFlexStart;
     for (int k = RowGap; k <= MeasuredHeight; k++) node->style[k] = NAN;
-    for (int k = 0; k < InsetCount; k++)
-        for (int e = 0; e <= BNEdgeAll; e++) node->insets[k][e].value = NAN;
     for (int g = 0; g <= BNGutterAll; g++) node->gap[g] = NAN;
     return node;
 }
@@ -144,9 +143,19 @@ void BNNodeStyleSetGap(BNNodeRef node, BNGutter gutter, float value) {
     if ((unsigned)gutter <= BNGutterAll) node->gap[gutter] = value;
 }
 
+static void setInset(BNNodeRef node, unsigned group, BNEdge edge, Length length) {
+    if ((unsigned)edge > BNEdgeAll) return;
+    // Most views never set edge overrides. Initialize a group on its first use.
+    if (!(node->insetGroups & (1u << group))) {
+        for (int e = 0; e <= BNEdgeAll; e++) node->insets[group][e].value = NAN;
+        node->insetGroups |= 1u << group;
+    }
+    node->insets[group][edge] = length;
+}
+
 #define INSET(name, group, units) \
     void BNNodeStyleSet##name(BNNodeRef node, BNEdge edge, float value) { \
-        if ((unsigned)edge <= BNEdgeAll) node->insets[group][edge] = (Length){value, units}; \
+        setInset(node, group, edge, (Length){value, units}); \
     }
 INSET(Padding, Pad, Points)
 INSET(PaddingPercent, Pad, Percent)
@@ -158,7 +167,7 @@ INSET(Border, Stroke, Points)
 #undef INSET
 
 void BNNodeStyleSetMarginAuto(BNNodeRef node, BNEdge edge) {
-    if ((unsigned)edge <= BNEdgeAll) node->insets[Space][edge] = (Length){0, Auto};
+    setInset(node, Space, edge, (Length){0, Auto});
 }
 
 static Length resolve(const Length *values, int edge) {
@@ -178,7 +187,8 @@ static void encode(BNNodeRef node, float *style, size_t first) {
     style[Children] = (float)node->count;
     style[RowGap] = isfinite(node->gap[BNGutterRow]) ? node->gap[BNGutterRow] : node->gap[BNGutterAll];
     style[ColumnGap] = isfinite(node->gap[BNGutterColumn]) ? node->gap[BNGutterColumn] : node->gap[BNGutterAll];
-    for (int group = 0; group < InsetCount; group++) {
+    for (int group = 0; node->insetGroups && group < InsetCount; group++) {
+        if (!(node->insetGroups & (1u << group))) continue;
         for (int edge = 0; edge < 4; edge++) {
             Length length = resolve(node->insets[group], edge);
             int k = group * 4 + edge;
@@ -202,32 +212,102 @@ static int measure(BNNodeRef node, float *style, float width) {
 }
 
 int BNNodeCalculateLayout(BNNodeRef root, float width, float height, BNDirection direction) {
+    return BNNodeCalculateCached(root,width,height,direction,NULL,0);
+}
+
+static int calculate(BNNodeRef root, float width, float height, BNDirection direction,
+                          unsigned char *cache, size_t capacity, float *batch) {
     if (!root || direction != BNDirectionLTR || root->subtreeSize > 1000000) return 0;
     int success = 0;
     size_t count = root->subtreeSize;
-    BNNodeRef *nodes = calloc(count, sizeof(*nodes));
-    float *styles = calloc(count, (StyleCount + WorkCount + FrameCount) * sizeof(float));
-    if (!nodes || !styles) {
-        free(nodes);
-        free(styles);
-        return 0;
+    enum { Slots = 3, LocalNodes = 256 };
+    if (cache && capacity > sizeof(capacity)) {
+        size_t previous;
+        memcpy(&previous,cache,sizeof(previous));
+        if (previous != capacity) {
+            memcpy(cache,&capacity,sizeof(capacity));
+            memset(cache+sizeof(capacity),0,capacity-sizeof(capacity));
+        }
+        cache += sizeof(capacity);
+        capacity -= sizeof(capacity);
+    } else {
+        cache = NULL;
     }
-    float *work = styles + count * StyleCount;
-    float *frames = work + count * WorkCount;
+    size_t stride = cache ? (capacity-1)/Slots : 0;
+    size_t styleBytes = count*StyleCount*sizeof(float);
+    size_t frameBytes = count*(batch ? 8 : FrameCount)*sizeof(float);
+    float key[] = {batch ? -(float)count : (float)count,width,height};
+    unsigned char *slot = NULL;
+    BNNodeRef local[LocalNodes];
+    BNNodeRef *nodes = count <= LocalNodes ? local : malloc(count*sizeof(*nodes));
+    if (!nodes) return 0;
+    float *styles = NULL;
+    const unsigned char *matches[Slots];
+    size_t matching = 0;
+    if (cache && sizeof(key)+styleBytes+frameBytes <= stride) {
+        slot = cache+1+(cache[0]%Slots)*stride;
+        for (size_t i=0; i<Slots; i++) {
+            const unsigned char *entry = cache+1+i*stride;
+            if (!memcmp(entry,key,sizeof(key))) matches[matching++] = entry+sizeof(key);
+        }
+    }
     nodes[0] = root;
     size_t next = 1;
+    int hasMeasure = 0;
     for (size_t i = 0; i < count; i++) {
         BNNodeRef node = nodes[i];
         if (!node || node->count > count - next) goto cleanup;
-        float *style = styles + i * StyleCount;
-        encode(node, style, next);
+        if (matching) {
+            float tmp[StyleCount];
+            const float *encoded = node->style;
+            if (node->count || node->insetGroups || node->measure || isfinite(node->gap[BNGutterAll]) ||
+                isfinite(node->gap[BNGutterRow]) || isfinite(node->gap[BNGutterColumn])) {
+                encode(node,tmp,next);
+                encoded = tmp;
+            }
+            size_t offset = i*sizeof(tmp);
+            const unsigned char *prefix = matches[0];
+            for (size_t j=0; j<matching;) {
+                if (node->measure || memcmp(matches[j]+offset,encoded,sizeof(tmp)))
+                    matches[j] = matches[--matching];
+                else j++;
+            }
+            if (!matching) {
+                styles = malloc(count*(StyleCount+WorkCount+FrameCount)*sizeof(float));
+                if (!styles) goto cleanup;
+                memcpy(styles,prefix,offset);
+                memcpy(styles+i*StyleCount,encoded,sizeof(tmp));
+            }
+        } else {
+            if (!styles) {
+                styles = malloc(count*(StyleCount+WorkCount+FrameCount)*sizeof(float));
+                if (!styles) goto cleanup;
+            }
+            encode(node,styles+i*StyleCount,next);
+        }
         for (size_t k = 0; k < node->count; k++) nodes[next++] = node->children[k];
-        if (node->measure) measure(node, style, -1);
+        if (node->measure) {
+            hasMeasure = 1;
+            slot = NULL;
+            measure(node, styles+i*StyleCount, -1);
+        }
     }
+    if (matching) {
+        const unsigned char *saved = matches[0]+styleBytes;
+        if (batch) memcpy(batch,saved,frameBytes);
+        else for (size_t i=0; i<count; i++)
+            memcpy(nodes[i]->frame,saved+i*sizeof(nodes[i]->frame),sizeof(nodes[i]->frame));
+        success = 1;
+        goto cleanup;
+    }
+    if (!styles) goto cleanup;
+    float *work = styles + count * StyleCount;
+    float *frames = work + count * WorkCount;
+    memset(work,0,count*(WorkCount+FrameCount)*sizeof(float));
     for (int pass = 0; pass < MaxMeasurePasses; pass++) {
         if (!bn_layout(styles, count * StyleCount, work, count * WorkCount, frames, count * FrameCount, width, height)) break;
         int changed = 0;
-        for (size_t i = 0; i < count; i++) {
+        for (size_t i = 0; hasMeasure && i < count; i++) {
             BNNodeRef node = nodes[i];
             if (!node->measure || pass + 1 == MaxMeasurePasses) continue;
             float requested = frames[i * FrameCount + MeasureWidth];
@@ -236,14 +316,47 @@ int BNNodeCalculateLayout(BNNodeRef root, float width, float height, BNDirection
                 changed |= measure(node, styles + i * StyleCount, requested);
         }
         if (!changed) {
-            for (size_t i = 0; i < count; i++)
-                memcpy(nodes[i]->frame, frames + i * FrameCount, sizeof(nodes[i]->frame));
-            success = 1;
-            break;
+            goto publish;
         }
     }
+    goto cleanup;
+publish:
+    for (size_t i = 0; i < count; i++)
+        memcpy(nodes[i]->frame, frames + i * FrameCount, sizeof(nodes[i]->frame));
+    if (batch && !BNNodeCopyFrames(root,batch,count)) goto cleanup;
+    if (slot) {
+        memcpy(slot,key,sizeof(key));
+        memcpy(slot+sizeof(key),styles,styleBytes);
+        memcpy(slot+sizeof(key)+styleBytes,batch ? batch : frames,frameBytes);
+        cache[0] = (cache[0]+1)%Slots;
+    }
+    success = 1;
 cleanup:
     free(styles);
-    free(nodes);
+    if (nodes != local) free(nodes);
     return success;
+}
+
+static float *copyFrames(BNNodeConstRef node, float *out) {
+    memcpy(out,node->frame,8*sizeof(float));
+    out += 8;
+    for (size_t i=0; i<node->count; i++) out = copyFrames(node->children[i],out);
+    return out;
+}
+
+int BNNodeCopyFrames(BNNodeConstRef root, float *out, size_t count) {
+    if (!root || !out || root->subtreeSize != count) return 0;
+    copyFrames(root,out);
+    return 1;
+}
+
+int BNNodeCalculateCached(BNNodeRef root, float width, float height, BNDirection direction,
+                          unsigned char *cache, size_t capacity) {
+    return calculate(root,width,height,direction,cache,capacity,NULL);
+}
+
+int BNNodeCalculateBatch(BNNodeRef root, float width, float height, unsigned char *cache,
+                         size_t capacity, float *batch, size_t count) {
+    if (!root || !batch || root->subtreeSize != count) return 0;
+    return calculate(root,width,height,BNDirectionLTR,cache,capacity,batch);
 }

@@ -24,7 +24,7 @@ export ANDROID_SERIAL="${1:-${ANDROID_SERIAL:-emulator-5580}}"
 case "$ANDROID_SERIAL" in emulator-*) ;; *) echo "Use an emulator for isolated engine tests" >&2; exit 1;; esac
 adb install "$out/tests.apk"
 trap 'adb uninstall dev.bloodnative.tour.enginetests >/dev/null; rm -rf "$out"' EXIT
-for failure in trap malformed; do
+for failure in 1 2 3 4 22 23; do
     adb shell am instrument -w -e closeFailure "$failure" dev.bloodnative.tour.enginetests/dev.bloodnative.tour.EngineTests | tee "$out/report"
     grep -q 'INSTRUMENTATION_CODE: -1' "$out/report"
 done

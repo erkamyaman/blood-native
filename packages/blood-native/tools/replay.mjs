@@ -43,17 +43,19 @@ function assertion(pair) {
 }
 
 export function regression(trace, name = 'app', starts = false, probe = false) {
-  check(trace?.version === 1 && Object.keys(trace).every(k => ['version', 'steps', 'expect', 'require', 'platform'].includes(k)), 'Unknown trace version or field')
+  check(trace?.version === 1 && Object.keys(trace).every(k => ['version', 'steps', 'expect', 'require', 'platform', 'structure'].includes(k)), 'Unknown trace version or field')
   const { steps, platform = 'Ios' } = trace
   check(Array.isArray(steps) && steps.length <= 64, 'Expected up to 64 steps')
   check(['Ios', 'Android', 'Web'].includes(platform), 'Invalid platform')
   check(/^[a-zA-Z_]\w*$/.test(name), 'Invalid app namespace')
-  const key = JSON.stringify([trace.version, platform, steps, trace.require, trace.expect])
+  if ('structure' in trace) check(trace.structure === true && !('expect' in trace) && !('require' in trace), 'Invalid structure trace')
+  const key = JSON.stringify([trace.version, platform, steps, trace.require, trace.structure ? 'structure' : trace.expect])
+  const final = trace.structure ? ['assert t.structure_error() == ""'] : assertion(trace.expect)
   const id = probe ? 'probe' : createHash('sha256').update(key).digest('hex').slice(0, 16)
   return [
     'namespace ' + name, '', 'test "recorded mobile regression ' + id + '" {',
-    '    let t = native.Test.open_in<State, Msg>(' + (starts ? 'init()' : 'State {}') + ', native.Env { platform: .' + platform + ' }, draw, on)',
-    ...[...steps.flatMap(action), ...(trace.require === undefined ? [] : assertion(trace.require)), ...assertion(trace.expect)].map(x => '    ' + x),
+    '    let t = native.Test.' + (trace.structure ? 'inspect_in' : 'open_in') + '<State, Msg>(' + (starts ? 'init()' : 'State {}') + ', native.Env { platform: .' + platform + ' }, draw, on)',
+    ...[...steps.flatMap(action), ...(trace.require === undefined ? [] : assertion(trace.require)), ...final].map(x => '    ' + x),
     '}', '',
   ].join('\n')
 }
@@ -134,21 +136,14 @@ export function explore(trace, run, { limit, prefix = 0, seed = 1 }) {
   return { ...chosen, exploration }
 }
 
+export function appTrap(obs) {
+  if (obs.stop === 'Complete') return
+  return /^blood trap: \w+ in [^\n]+ at src[\\/](?!bn_(?:verify|replay)_tests\.blood:)[^\n]+\.blood:\d+$/m.exec(obs.detail)?.[0]
+}
+
 export function replay(root, trace, minimize = false, search = undefined) {
   regression(trace)
-  const source = openProject(root)
-  check(source.options.app === 'src', 'Replay currently requires an app in src/')
-  const folder = mkdtempSync(join(tmpdir(), 'bn-replay-'))
-  try {
-    writeFileSync(join(folder, 'package.json'), JSON.stringify({ 'blood-native': { blood: source.options.blood } }))
-    for (const path of bloodFiles(source.app)) {
-      if (path.endsWith('_tests.blood')) continue
-      const dest = join(folder, 'src', relative(source.app, path))
-      mkdirSync(dirname(dest), { recursive: true })
-      copyFileSync(path, dest)
-    }
-    const project = openProject(folder)
-    const { name, starts } = syncProject(project)
+  return withTestProject(root, ({ project, folder, name, starts }) => {
     const execute = (sample, probe = false) => {
       const test = regression(sample, name, starts, probe)
       writeFileSync(join(project.app, 'bn_replay_tests.blood'), test)
@@ -163,6 +158,8 @@ export function replay(root, trace, minimize = false, search = undefined) {
       check(report.choices?.length === 1 && !choice.refusal && report.executed === 1, choice?.refusal || 'Expected one executable replay test')
       const obs = choice.observation
       if (obs.stop === 'Complete' && result.status === 0) return { status: 'passed' }
+      const trap = sample.structure && appTrap(obs)
+      if (trap) return { status: 'failed', mismatch: trap }
       const point = /bn_replay_tests\.blood:(\d+)\)\n/.exec(obs.detail)
       check(obs.stop === 'Failed' && point, 'Unexpected runtime failure. ' + obs.detail)
       if (+point[1] !== test.split('\n').length - 2) return { status: 'invalid', line: +point[1] }
@@ -180,6 +177,24 @@ export function replay(root, trace, minimize = false, search = undefined) {
     const outcome = initial && !found && !reduction ? initial : execute(reduced)
     if (initial) check(outcome.status === initial.status && outcome.mismatch === initial.mismatch, 'Result changed on replay')
     return { ...outcome, exploration: found?.exploration, trace: reduced, test: regression(reduced, name, starts), probes: reduction?.probes ?? 0, limited: reduction?.limited ?? false }
+  })
+}
+
+export function withTestProject(root, run) {
+  const source = openProject(root)
+  check(source.options.app === 'src', 'Replay currently requires an app in src/')
+  const folder = mkdtempSync(join(tmpdir(), 'bn-replay-'))
+  try {
+    writeFileSync(join(folder, 'package.json'), JSON.stringify({ 'blood-native': { blood: source.options.blood } }))
+    for (const path of bloodFiles(source.app)) {
+      if (path.endsWith('_tests.blood')) continue
+      const dest = join(folder, 'src', relative(source.app, path))
+      mkdirSync(dirname(dest), { recursive: true })
+      copyFileSync(path, dest)
+    }
+    const project = openProject(folder)
+    const { name, starts } = syncProject(project)
+    return run({ project, folder, name, starts })
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
@@ -239,6 +254,7 @@ export async function runReplay(args) {
   check(!piped || !values.mcp, 'MCP needs stdin. Supply a trace file instead.')
   const trace = piped ? await pipedTrace() : readTrace(positionals[0])
   if (values['expect-text'] !== undefined) {
+    check(!trace.structure, 'Structure traces have no expected text')
     trace.expect[1] = values['expect-text']
     regression(trace)
   }
