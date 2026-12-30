@@ -10,6 +10,8 @@ A navigation stack accepts screens. Putting an image or a row directly inside `v
 
 The verifier checks the rendered tree at launch and along the paths it explores. It reports the first problem for each platform and saves a regression test. These checks also run with a text rule, even when its `when` condition is false. They cannot check unvisited screens or infer app rules such as the expected length of a login code.
 
+If app code traps during the search, for example when a sort overflows an integer, the verifier repeats the search with path logging. It saves a test only if the same trap occurs at the same app source line during replay. Keep input data deterministic. A trap in the compiler or library may only produce a diagnostic.
+
 ## Try it
 
 The [inbox fixture](../packages/blood-native/tests/verify-navigation) deliberately loses its message list after you return from a message. Its rule says that whenever the tab reads Inbox the title should also read Inbox.

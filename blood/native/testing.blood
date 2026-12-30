@@ -1025,8 +1025,9 @@ pub fn verify_paths<S: std.Storable, Msg: std.Clone + std.Storable>(
     let limited = false
     let missing = taps.clone()
     while checked < queue.len() {
-        let t = Test.inspect_in<S, Msg>(initial(), Env { platform: goal.platform }, draw, on)
         let r = queue[checked].clone()
+        if goal.log_paths { let _ = dbg("bn_path $checked $matched ${r.trace(goal)}") }
+        let t = Test.inspect_in<S, Msg>(initial(), Env { platform: goal.platform }, draw, on)
         checked += 1
         for i in 0..r.cursor {
             if !t.play_recorded(r.steps[i]) { return "limited $checked $matched" }

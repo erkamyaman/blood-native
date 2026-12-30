@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { repository } from '../tools/project.mjs'
+import { replay } from '../tools/replay.mjs'
 import { rules, verify } from '../tools/verify.mjs'
 
 const cli = join(repository, 'packages/blood-native/bin/blood-native.mjs')
@@ -91,4 +92,20 @@ test('structure checks catch duplicate keys and invalid tabs after a tap', t => 
     assert.match(failure.structureError, /tabs\/bad.*v\.tab/)
     assert.equal(failure.trace.steps.length, 1)
   }
+})
+
+test('a trapped app action saves a regression only after reproducing the trap', t => {
+  const root = mkdtempSync(join(tmpdir(), 'bn-overflow-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  cpSync(join(repository, 'packages/blood-native/tests/verify-navigation'), root, { recursive: true })
+  const path = join(root, 'src/main.blood')
+  const app = readFileSync(path, 'utf8')
+  writeFileSync(path, app.replace('s.screen = 1', 's.screen = (9223372036854775807i64 - s.screen) + 1'))
+  const result = verify(root, undefined, 'Android')
+  assert.match(result.trap, /integer_overflow.*main.blood:11/)
+  assert.deepEqual(result.trace.steps, [['tap', 'screen/open']])
+  assert.equal(replay(root, result.trace).mismatch, result.trap)
+  writeFileSync(join(root, 'src/overflow_tests.blood'), result.test)
+  writeFileSync(path, app)
+  assert.equal(spawnSync(process.execPath, [cli, 'test', '--project', root]).status, 0)
 })

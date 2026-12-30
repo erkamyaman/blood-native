@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { regression, withTestProject } from './replay.mjs'
+import { appTrap, regression, withTestProject } from './replay.mjs'
 import { bloodEnvironment, findBlood } from './toolchain.mjs'
 
 export function rules(input) {
@@ -19,7 +19,7 @@ export function rules(input) {
   return { when, expect, depth, limit, waitMs, taps }
 }
 
-function searchSource(name, starts, platform, { when, expect, depth, limit, waitMs, taps }, structureOnly) {
+function searchSource(name, starts, platform, { when, expect, depth, limit, waitMs, taps }, structureOnly, logPaths = false) {
   const [path, text, requirePath, requireText] = [...expect, ...(when ?? ['', ''])].map(x => JSON.stringify(x))
   return `namespace ${name}
 
@@ -31,7 +31,7 @@ priv fn bn_verify_draw(s: State, mut v: native.View<Msg>) {
 priv fn bn_verify_start() -> State { ${starts ? 'init()' : 'State {}'} }
 
 test "bn verify paths" {
-    let goal = native.TraceGoal { structure_only: ${structureOnly}, path: ${path}, text: ${text}, require_path: ${requirePath}, require_text: ${requireText}, platform: .${platform} }
+    let goal = native.TraceGoal { log_paths: ${logPaths}, structure_only: ${structureOnly}, path: ${path}, text: ${text}, require_path: ${requirePath}, require_text: ${requireText}, platform: .${platform} }
     let taps: Vec<str> = ${JSON.stringify(taps)}
     let _ = dbg(native.verify_paths<State, Msg>(bn_verify_start, bn_verify_draw, on, goal, ${depth}, ${limit}, ${waitMs}, taps))
 }
@@ -63,7 +63,18 @@ export function verify(root, input, platform) {
     const { name, starts } = context
     regression({ version: 1, steps: [], expect: spec.expect }, name)
     const obs = execute(context, searchSource(name, starts, platform, spec, structureOnly), 'bn verify paths')
-    if (obs.stop !== 'Complete') throw new Error('Search failed. ' + obs.detail)
+    if (obs.stop !== 'Complete') {
+      const trap = appTrap(obs)
+      if (!trap) throw new Error('Search failed. ' + obs.detail)
+      const retry = execute(context, searchSource(name, starts, platform, spec, structureOnly, true), 'bn verify paths')
+      const path = [...retry.stderr.matchAll(/testing\.blood:\d+: bn_path (\d+) (\d+) (.+)$/gm)].at(-1)
+      if (!path || retry.stop !== obs.stop || appTrap(retry) !== trap) throw new Error('Search failed. ' + obs.detail)
+      const trace = { version: 1, steps: JSON.parse(path[3]).steps, platform, structure: true }
+      const test = regression(trace, name, starts)
+      const rerun = execute(context, test, 'recorded mobile regression')
+      if (rerun.stop !== obs.stop || appTrap(rerun) !== trap) throw new Error('Could not reproduce ' + trap)
+      return { platform, checked: Number(path[1]) + 1, matched: Number(path[2]), depth: spec.depth, status: 'failed', trap, trace, test }
+    }
     const lastLine = obs.stderr.trimEnd().split('\n').at(-1)
     const match = /^(?:src[\\/])?bn_verify_tests\.blood:\d+: (invalid|found|complete|limited|unreached) (\d+) (\d+)(?: (.+))?$/.exec(lastLine)
     if (!match) throw new Error('Missing verification report')
@@ -75,7 +86,7 @@ export function verify(root, input, platform) {
     }
     const invalid = match[1] === 'invalid'
     const [raw, structureError] = invalid ? JSON.parse(match[4]) : [JSON.parse(match[4])]
-    const trace = invalid ? {version: 1, steps: raw.steps, platform, structure: true} : raw
+    const trace = invalid ? { version: 1, steps: raw.steps, platform, structure: true } : raw
     const test = regression(trace, name, starts)
     const rerun = execute(context, test, 'recorded mobile regression')
     const point = /bn_verify_tests\.blood:(\d+)\)\n/.exec(rerun.detail)

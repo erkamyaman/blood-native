@@ -136,6 +136,11 @@ export function explore(trace, run, { limit, prefix = 0, seed = 1 }) {
   return { ...chosen, exploration }
 }
 
+export function appTrap(obs) {
+  if (obs.stop === 'Complete') return
+  return /^blood trap: \w+ in [^\n]+ at src[\\/](?!bn_(?:verify|replay)_tests\.blood:)[^\n]+\.blood:\d+$/m.exec(obs.detail)?.[0]
+}
+
 export function replay(root, trace, minimize = false, search = undefined) {
   regression(trace)
   return withTestProject(root, ({ project, folder, name, starts }) => {
@@ -153,6 +158,8 @@ export function replay(root, trace, minimize = false, search = undefined) {
       check(report.choices?.length === 1 && !choice.refusal && report.executed === 1, choice?.refusal || 'Expected one executable replay test')
       const obs = choice.observation
       if (obs.stop === 'Complete' && result.status === 0) return { status: 'passed' }
+      const trap = sample.structure && appTrap(obs)
+      if (trap) return { status: 'failed', mismatch: trap }
       const point = /bn_replay_tests\.blood:(\d+)\)\n/.exec(obs.detail)
       check(obs.stop === 'Failed' && point, 'Unexpected runtime failure. ' + obs.detail)
       if (+point[1] !== test.split('\n').length - 2) return { status: 'invalid', line: +point[1] }
