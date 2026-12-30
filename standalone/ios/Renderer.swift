@@ -119,7 +119,14 @@ private final class Words: UILabel {
         var lines: [[String: Any]] = []
         let drawn = textRect(forBounds: CGRect(origin: .zero, size: size).inset(by: padding), limitedToNumberOfLines: numberOfLines)
         manager.enumerateLineFragments(forGlyphRange: glyphs) { rect, usedRect, _, glyph, _ in
-            let chars = manager.characterRange(forGlyphRange: NSRange(location: glyph.location, length: glyph.length), actualGlyphRange: nil)
+            var visible = glyph
+            if self.numberOfLines > 0, glyph.length > 0 {
+                let truncated = manager.truncatedGlyphRange(inLineFragmentForGlyphAt: glyph.location)
+                if truncated.location != NSNotFound, truncated.location >= glyph.location {
+                    visible = NSRange(location: glyph.location, length: min(glyph.length, truncated.location - glyph.location))
+                }
+            }
+            let chars = manager.characterRange(forGlyphRange: visible, actualGlyphRange: nil)
             let start = min(chars.location, text.length)
             let length = min(chars.length, text.length - start)
             lines.append([
@@ -725,7 +732,8 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
                                          bottom: CGFloat(geometry[offset + 7]), right: CGFloat(geometry[offset + 6]))
             if node.props.flag("onTextLayout") {
                 let lines = label.lineLayout(size: rect.size)
-                if let data = try? JSONSerialization.data(withJSONObject: lines, options: [.sortedKeys]),
+                if JSONSerialization.isValidJSONObject(lines),
+                   let data = try? JSONSerialization.data(withJSONObject: lines, options: [.sortedKeys]),
                    let key = String(data: data, encoding: .utf8), textLayouts[id] != key {
                     textLayouts[id] = key
                     DispatchQueue.main.async { [weak self, weak node] in

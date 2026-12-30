@@ -966,6 +966,12 @@ priv fn Runtime.remember_text_layout<S: std.Storable, Msg: std.Clone + std.Stora
 
 priv fn Runtime.keep_text_layouts<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
     if r.text_layouts.is_empty() { return }
+    let stale = false
+    for i in 0..r.text_layouts.len() {
+        let at = r.view.tree.find_slot(r.text_layouts[i].0)
+        if at == NONE || r.view.tree.attr(at, K_ON_TEXT_LAYOUT) == NONE { stale = true; break }
+    }
+    if !stale { return }
     let kept: Vec<(u32, str)> = []
     for i in 0..r.text_layouts.len() {
         let slot = r.text_layouts[i].0

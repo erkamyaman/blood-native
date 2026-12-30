@@ -709,12 +709,21 @@ function paragraphLines(element: HTMLElement, max: number, zoom = 1): Props[] {
       const bottom = (rect.bottom - origin.top) / zoom
       if (clipsX && (left < -0.5 || right > origin.width / zoom + 0.5)) continue
       if (clipsY && (top < -0.5 || bottom > origin.height / zoom + 0.5)) continue
-      let line = pieces.find((part) => Math.abs(part[0].top - top) < Math.max(1, (rect.height / zoom) * 0.5))
-      if (!line) pieces.push((line = []))
+      const tol = Math.max(1, (rect.height / zoom) * 0.5)
+      let lo = 0
+      let hi = pieces.length
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (pieces[mid][0].top < top) lo = mid + 1
+        else hi = mid
+      }
+      let line: (typeof pieces)[number] | undefined
+      if (lo > 0 && Math.abs(pieces[lo - 1][0].top - top) < tol) line = pieces[lo - 1]
+      else if (lo < pieces.length && Math.abs(pieces[lo][0].top - top) < tol) line = pieces[lo]
+      if (!line) pieces.splice(lo, 0, (line = []))
       line.push({ text: value[i], left, top, right, bottom })
     }
   }
-  pieces.sort((a, b) => a[0].top - b[0].top)
   const limit = max > 0 ? Math.min(max, pieces.length) : pieces.length
   const lines: Props[] = []
   for (let at = 0; at < limit; at++) {

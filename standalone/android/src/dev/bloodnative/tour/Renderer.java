@@ -621,22 +621,31 @@ final class Renderer {
     private JSONArray paragraphLines(TextView text, Node n, float[] f, int offset) {
         JSONArray lines = new JSONArray();
         CharSequence label = text.getText();
-        int width = Math.max(1, px(f[offset+2]) - px(f[offset+4]) - px(f[offset+6]));
-        int height = px(f[offset+3]) - px(f[offset+5]) - px(f[offset+7]);
-        if (height <= 0) return lines;
+        int width = px(f[offset+2]) - px(f[offset+4]) - px(f[offset+6]);
+        int height = px(f[offset+3] - f[offset+5] - f[offset+7]);
+        if (width <= 0 || height <= 0) return lines;
         int max = num(n,"numberOfLines",0);
         String align = str(n, "textAlign");
         Layout.Alignment alignment = "center".equals(align) ? Layout.Alignment.ALIGN_CENTER :
                                      "right".equals(align) ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL;
         try {
-            StaticLayout layout = StaticLayout.Builder.obtain(label, 0, label.length(), text.getPaint(), width)
+            StaticLayout.Builder builder = StaticLayout.Builder.obtain(label, 0, label.length(), text.getPaint(), width)
                 .setAlignment(alignment)
                 .setIncludePad(false)
                 .setLineSpacing(text.getLineSpacingExtra(), text.getLineSpacingMultiplier())
                 .setUseLineSpacingFromFallbacks(text.isFallbackLineSpacing())
+                .setBreakStrategy(text.getBreakStrategy())
+                .setHyphenationFrequency(text.getHyphenationFrequency())
                 .setMaxLines(max == 0 ? Integer.MAX_VALUE : max)
-                .setEllipsize(max == 0 ? null : TextUtils.TruncateAt.END)
-                .build();
+                .setEllipsize(max == 0 ? null : TextUtils.TruncateAt.END);
+            if (android.os.Build.VERSION.SDK_INT >= 35) {
+                try {
+                    Object useBounds = TextView.class.getMethod("getUseBoundsForWidth").invoke(text);
+                    StaticLayout.Builder.class.getMethod("setUseBoundsForWidth", boolean.class).invoke(builder, useBounds);
+                } catch (ReflectiveOperationException ignored) {
+                }
+            }
+            StaticLayout layout = builder.build();
             Paint.FontMetrics metrics = text.getPaint().getFontMetrics();
             int topOffset = Math.max(0, (height - layout.getHeight()) / 2);
             for (int i = 0; i < layout.getLineCount(); i++) {
