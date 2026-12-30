@@ -15,6 +15,7 @@ for (const os of ['android','ios']) {
     copyFileSync(file, out+file)
   }
 }
+copyFileSync('screens/studio-ios.png',out+'screens/studio-ios.png')
 for (const name of ['pulse','lists','controls']) {
   const file = 'screens/ios-' + name + '.png'
   copyFileSync(file, out+file)
@@ -68,7 +69,8 @@ function publish(path,kind,title,description,content) {
     author:{'@type':'Person',name:'Erkam Yaman',url:'https://github.com/erkamyaman'},
     about:{'@type':'SoftwareSourceCode',name:'Blood Native',programmingLanguage:'Blood',codeRepository:repo}
   }
-  const values = {title:escape(title),url,description:escape(description),kind,content,
+  const banner = path === '/' || path === '/guide/getting-started/' ? read('studio-banner.html') : ''
+  const values = {banner,title:escape(title),url,description:escape(description),kind,content,
     type:kind === 'docs' ? 'article' : 'website', schema:JSON.stringify(schema).replace(/</g,'\\u003c'),
     markdown:kind === 'docs' ? path+'index.md' : '/index.md'}
   const folder = 'dist'+path
@@ -83,6 +85,7 @@ publish('/examples/','examples-page','Native examples | Blood Native','Compare S
 const guide = read('../docs/GUIDE.md').replace(/<!--[\s\S]*?-->/g,'').split(/^## /m).slice(1)
 const sources = [
   ...['getting-started','start','expo'].map((name,i)=>[read(name+'.md').slice(3),['getting-started','plasma','expo'][i]]),
+  [read('studio.md').slice(3),'studio'],
   ...guide.map(section=>[section]),
   [read('questions.md').slice(3),'questions']
 ]

@@ -2,6 +2,8 @@
 
 Blood Native is an open source framework for writing iOS and Android apps in [Blood](https://blood-lang.org/). The same code describes your screen on both platforms. Blood Native is in early alpha. Start with a small example before moving an existing app.
 
+You can edit your project in [Blood Native Studio](/guide/studio/) or use your own editor and follow the terminal steps below.
+
 ### Choose a runtime
 
 - **[Plasma](/guide/plasma/)** compiles your app to native code. It runs without JavaScript, React Native or Expo.

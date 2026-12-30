@@ -9,7 +9,7 @@
 
 <p align="center"><b>Write iOS and Android apps in Blood. Run with Plasma or Expo.</b></p>
 
-<p align="center"><a href="https://github.com/erkamyaman/blood-native-studio"><b>Blood Native Studio</b></a> · Design, run and test Plasma apps on macOS.</p>
+<p align="center"><a href="https://github.com/erkamyaman/blood-native-studio"><b>Blood Native Studio</b></a> · Edit Plasma apps in Blood. <a href="https://blood-native.org/guide/studio/">Downloads and setup →</a></p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/blood-native"><img src="assets/badges/npm.svg" alt="Version on npm"></a>

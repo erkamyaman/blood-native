@@ -90,3 +90,14 @@ for (const route of ['/tour','/tour/','/counter','/counter/','/counter/index.htm
   assert.equal(redirect.status,308)
   assert.equal(redirect.headers.get('Location'),'https://blood-native.org/examples/?ref=old')
 }
+for (const route of ['','guide/getting-started/']) {
+  assert.match(read(route+'index.html'), /class="studio-banner" href="\/guide\/studio\/"/)
+}
+const studio = read('guide/studio/index.html')
+assert.ok(studio.includes('src="/screens/studio-ios.png"'))
+assert.ok(read('llms.txt').includes('https://blood-native.org/guide/studio/index.md'))
+for (const asset of ['Studio-macOS-arm64.zip','Studio-Windows-x64.zip','Studio-Linux-x86_64.AppImage']) {
+  const link = 'https://github.com/erkamyaman/blood-native-studio/releases/download/v0.1.0-alpha.1/' + asset
+  assert.ok(studio.includes('href="' + link + '"'), asset)
+  assert.ok(read('guide/studio/index.md').includes(link), asset)
+}
