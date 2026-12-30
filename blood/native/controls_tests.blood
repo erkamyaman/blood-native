@@ -1158,9 +1158,10 @@ test "the browser keeps exact large accessibility values" {
     }
 }
 
-priv fn draw_scroll_options(_: Form, mut v: View<FormMsg>) {
+priv fn draw_scroll_options(s: Form, mut v: View<FormMsg>) {
+    v.button("reset", "Reset", .Wifi(true), Style {})
     v.list("default", 10, 50.0, Style {}) { v, i => v.text("row", "$i", Style {}) }
-    v.list_with("chat", 10, 50.0, Style {}, ScrollOptions { bars: false, dismiss_keyboard: false }) { v, i => v.text("row", "$i", Style {}) }
+    v.list_with("chat", 10, 50.0, Style {}, ScrollOptions { bars: s.wifi, dismiss_keyboard: s.wifi }) { v, i => v.text("row", "$i", Style {}) }
 }
 
 test "a list can hide its bar and keep the keyboard open without changing other lists" {
@@ -1169,6 +1170,10 @@ test "a list can hide its bar and keep the keyboard open without changing other 
         assert t.prop("chat", "showsVerticalScrollIndicator") == "false"
         assert t.prop("chat", "keyboardDismissMode") == ""
         assert t.prop("default", "showsVerticalScrollIndicator") == ""
-        assert t.prop("default", "keyboardDismissMode") == if platform is .Android { "on-drag" } else { "interactive" }
+        let mode = if platform is .Android { "on-drag" } else { "interactive" }
+        assert t.prop("default", "keyboardDismissMode") == mode
+        t.tap("reset")
+        assert t.prop("chat", "showsVerticalScrollIndicator") == ""
+        assert t.prop("chat", "keyboardDismissMode") == mode
     }
 }
