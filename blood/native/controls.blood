@@ -418,9 +418,13 @@ pub fn View.strip<Msg>(mut v: View<Msg>, key: str, s: Style, o: ScrollOptions, b
 }
 
 pub fn View.list<Msg>(mut v: View<Msg>, key: str, count: u64, row: f32, s: Style, body: |mut View<Msg>, u64| -> ()) {
+    v.list_with(key, count, row, s, ScrollOptions {}, body)
+}
+
+pub fn View.list_with<Msg>(mut v: View<Msg>, key: str, count: u64, row: f32, s: Style, options: ScrollOptions, body: |mut View<Msg>, u64| -> ()) {
     let id = v.id(key)
     let s = v.between_bars(s)
-    let i = v.open_scroll(key, s, ScrollOptions {}, false)
+    let i = v.open_scroll(key, s, options, false)
     v.tree.nodes[i.to_u64()].flags |= F_LIST
     v.needs |= N_LAYOUT
     v.set_bool(i, K_ON_LAYOUT, true)

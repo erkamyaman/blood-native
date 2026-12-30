@@ -1157,3 +1157,18 @@ test "the browser keeps exact large accessibility values" {
         assert phone.prop("bytes", "accessibilityValue") == "{\"min\":0,\"max\":2147483647,\"now\":1}"
     }
 }
+
+priv fn draw_scroll_options(_: Form, mut v: View<FormMsg>) {
+    v.list("default", 10, 50.0, Style {}) { v, i => v.text("row", "$i", Style {}) }
+    v.list_with("chat", 10, 50.0, Style {}, ScrollOptions { bars: false, dismiss_keyboard: false }) { v, i => v.text("row", "$i", Style {}) }
+}
+
+test "a list can hide its bar and keep the keyboard open without changing other lists" {
+    for platform in [Platform.Ios, Platform.Android] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_scroll_options, on_form)
+        assert t.prop("chat", "showsVerticalScrollIndicator") == "false"
+        assert t.prop("chat", "keyboardDismissMode") == ""
+        assert t.prop("default", "showsVerticalScrollIndicator") == ""
+        assert t.prop("default", "keyboardDismissMode") == if platform is .Android { "on-drag" } else { "interactive" }
+    }
+}

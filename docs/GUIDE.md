@@ -412,6 +412,8 @@ v.refresh("pull", s.busy, BLOOD, .Refresh) { v =>
 }
 ```
 
+Use `v.list_with` to pass scroll options after the style. For a chat, `v.list_with("chat", count, 64.0, native.Style {}, native.ScrollOptions { bars: false, dismiss_keyboard: false })` hides the scroll bar and keeps the keyboard open while you scroll. The row closure is the same as for `v.list`.
+
 A row's path has its number in it: `pull/people/3/person`. When a row goes away or a new one comes in, the rows below it still keep their native views and only move. [Lists and motion](LISTS_AND_MOTION.md) says how a row is recognized.
 
 Switching between `v.list` and `v.feed` or `v.feed_ahead` with the same key keeps the scroll offset and discards the old row measurements. A different row may be visible at that offset.
