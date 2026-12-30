@@ -7,5 +7,5 @@ mkdir "$work/.blood-native"
 cp -R blood/native "$work/.blood-native/"
 cp -R standalone/unlock/src "$work/"
 cd "$work"
-echo 'Workspace { members: ["src", ".blood-native/native"], toolchain: "0.0.25" }' > workspace.blood
+echo 'Workspace { members: ["src", ".blood-native/native"], toolchain: "0.0.26" }' > workspace.blood
 blood test app

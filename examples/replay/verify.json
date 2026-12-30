@@ -1,0 +1,7 @@
+{
+  "when": ["lab/status", "Complete"],
+  "expect": ["lab/title", "Today"],
+  "taps": ["lab/late", "lab/latest", "lab/refresh", "lab/start", "lab/bug"],
+  "depth": 5,
+  "limit": 4096
+}

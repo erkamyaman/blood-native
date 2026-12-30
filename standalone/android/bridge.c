@@ -1,4 +1,7 @@
 #include <jni.h>
+#include <stdlib.h>
+#include <arm_neon.h>
+#include <string.h>
 #include <stdint.h>
 
 #include "blood_app.h"
@@ -83,23 +86,47 @@ JNIEXPORT void JNICALL LAYOUT(measure)(JNIEnv *env, jclass cls, jlong node, jobj
     BNNodeSetMeasureFunc(n,sizeView);
 }
 
-JNIEXPORT jboolean JNICALL LAYOUT(layout)(JNIEnv *env, jclass cls, jlong root, jfloat width, jfloat height) {
+JNIEXPORT jboolean JNICALL LAYOUT(layout)(JNIEnv *env, jclass cls, jlong root, jfloat width, jfloat height, jobject cache) {
     current = env;
     layoutClass = cls;
-    int success = BNNodeCalculateLayout(NODE(root),width,height,BNDirectionLTR);
+    int success = BNNodeCalculateCached(NODE(root),width,height,BNDirectionLTR,BYTES(cache),SIZE(cache));
     current = NULL;
     layoutClass = NULL;
     return success ? JNI_TRUE : JNI_FALSE;
 }
 
-JNIEXPORT jfloatArray JNICALL LAYOUT(frame)(JNIEnv *env, jclass cls, jlong node) {
-    BNNodeRef n = NODE(node);
-    float f[] = {BNNodeLayoutGetLeft(n),BNNodeLayoutGetTop(n),BNNodeLayoutGetWidth(n),BNNodeLayoutGetHeight(n),
-                 BNNodeLayoutGetPadding(n,BNEdgeLeft),BNNodeLayoutGetPadding(n,BNEdgeTop),
-                 BNNodeLayoutGetPadding(n,BNEdgeRight),BNNodeLayoutGetPadding(n,BNEdgeBottom)};
-    jfloatArray a = (*env)->NewFloatArray(env,8);
-    if (a) (*env)->SetFloatArrayRegion(env,a,0,8,f);
-    return a;
+JNIEXPORT jboolean JNICALL LAYOUT(frames)(JNIEnv *env, jclass cls, jlong root, jfloatArray out, jint count) {
+    if (!root || !out || count <= 0 || count > (*env)->GetArrayLength(env,out)/8) return JNI_FALSE;
+    jfloat *data = (*env)->GetPrimitiveArrayCritical(env,out,NULL);
+    if (!data) return JNI_FALSE;
+    int ok = BNNodeCopyFrames(NODE(root),data,(size_t)count);
+    (*env)->ReleasePrimitiveArrayCritical(env,out,data,0);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL LAYOUT(solvePixels)(JNIEnv *env, jclass cls, jlong root, jfloat width, jfloat height,
+        jobject cache, jintArray out, jint count, jfloat density) {
+    if (!root || !out || count <= 0 || count > (*env)->GetArrayLength(env,out)/4) return JNI_FALSE;
+    float local[256*8];
+    float *frames = count <= 256 ? local : malloc((size_t)count*8*sizeof(float));
+    if (!frames) return JNI_FALSE;
+    current = env;
+    layoutClass = cls;
+    int ok = BNNodeCalculateBatch(NODE(root),width,height,BYTES(cache),SIZE(cache),frames,(size_t)count);
+    current = NULL;
+    layoutClass = NULL;
+    if (ok && !(*env)->ExceptionCheck(env)) {
+        for (int i=0; i<count; i++) {
+            float32x4_t scaled = vmulq_n_f32(vld1q_f32(frames+i*8),density);
+            float32x4_t base = vrndmq_f32(scaled);
+            uint32x4_t up = vcgeq_f32(vsubq_f32(scaled,base),vdupq_n_f32(0.5f));
+            int32x4_t rounded = vsubq_s32(vcvtq_s32_f32(base),vreinterpretq_s32_u32(up));
+            memcpy(frames+i*4,&rounded,sizeof(rounded));
+        }
+        (*env)->SetIntArrayRegion(env,out,0,count*4,(const jint *)frames);
+    }
+    if (frames != local) free(frames);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 static int option(const char *v,const char **items) {

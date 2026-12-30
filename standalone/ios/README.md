@@ -1,6 +1,6 @@
 # Blood Native Plasma on iOS
 
-This experimental target uses the same [Tour sources](../../examples/tour/src) and [Blood runtime](../../blood/native) as Expo. It builds an arm64 simulator app with Blood 0.0.25, Xcode and the local Blood layout package. Node, npm, Expo, Metro and React Native are absent from this build path.
+This experimental target uses the same [Tour sources](../../examples/tour/src) and [Blood runtime](../../blood/native) as Expo. It builds an arm64 simulator app with Blood 0.0.26, Xcode and the local Blood layout package. Node, npm, Expo, Metro and React Native are absent from this build path.
 
 Boot an Apple silicon iPhone simulator running iOS 17.4 or newer. From the repository root, run
 

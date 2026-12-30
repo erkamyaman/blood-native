@@ -57,6 +57,16 @@ test('add uses the local Expo CLI once and respects the app namespace', (t) => {
   assert.equal(readFileSync(calls, 'utf8'), 'install expo-battery')
 })
 
+test('a binding with Windows line endings is not a local edit', (t) => {
+  const { add, file } = app(t)
+  add()
+  const windows = readFileSync(file, 'utf8').replaceAll('\n', '\r\n')
+  writeFileSync(file, windows)
+  const again = add()
+  assert.equal(again.status, 0, again.stderr)
+  assert.equal(readFileSync(file, 'utf8'), windows)
+})
+
 test('local edits stop the install', (t) => {
   const { add, file, calls } = app(t)
   writeFileSync(file, 'keep this')

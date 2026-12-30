@@ -377,7 +377,10 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         case "ExpoVideo": return FilmView(frame: .zero)
         case "RNCWebView": return LiquidView(frame: .zero)
         case "RNSVGSvgView": return VectorView(frame: .zero)
-        default: return Surface()
+        default:
+            let surface = Surface()
+            surface.autoresizesSubviews = false
+            return surface
         }
     }
 
@@ -476,7 +479,9 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         }
     }
 
-    private var boxes: [Int: BNNodeRef] = [:]
+    private var mounted: [(node: Node, view: UIView)] = []
+    private var layoutCache = [UInt8](repeating: 0, count: 192 * 1024)
+    private var geometry: [Float] = []
 
     private func build(_ node: Node, in parent: UIView) -> BNNodeRef {
         let id = node.id
@@ -487,7 +492,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         live[id] = node
         if view.superview !== parent { parent.addSubview(view) }
         let y = BNNodeNew()!
-        boxes[id] = y
+        mounted.append((node, view))
         layoutStyle(y, node.props)
         if node.needsUpdate || viewsNeedRefresh || !(view is Words || node.kind == "View") {
             update(view, node, y)
@@ -592,14 +597,40 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         engine.step("topTabSelected", id, ["selectedScreenKey": selected, "provenance": provenance, "actionOrigin": "user"])
     }
 
-    private func place(_ node: Node) {
+    private func place(_ tree: BNNodeRef) -> Bool {
+        let count = mounted.count
+        if geometry.count < count * 8 {
+            geometry = [Float](repeating: 0, count: count * 8)
+        }
+        guard BNNodeCopyFrames(tree, &geometry, count) != 0 else { return false }
+        var scrolls: [(UIScrollView, UIView)] = []
+        for i in 0..<count {
+            let (node, view) = mounted[i]
+            let offset = i * 8
+            let rect = CGRect(x: CGFloat(geometry[offset]), y: CGFloat(geometry[offset + 1]),
+                              width: CGFloat(geometry[offset + 2]), height: CGFloat(geometry[offset + 3]))
+            if let surface = view as? Surface, surface.bar == nil, surface.gradient == nil,
+               node.props["boxShadow"] == nil, surface.layer.shadowOpacity == 0,
+               node.props["transform"] == nil, surface.transform.isIdentity, !node.props.flag("onLayout") {
+                if surface.frame != rect { surface.frame = rect }
+                continue
+            }
+            apply(node, view, rect, offset)
+            if let scroll = view as? UIScrollView, let content = node.children.last, let child = views[content.id] {
+                scrolls.append((scroll, child))
+            }
+        }
+        for (scroll, child) in scrolls.reversed() {
+            scroll.contentSize = CGSize(width: child.frame.maxX, height: child.frame.maxY)
+        }
+        return true
+    }
+
+    private func apply(_ node: Node, _ view: UIView, _ rect: CGRect, _ offset: Int) {
         let id = node.id
-        guard let y = boxes[id], let view = views[id] else { return }
-        let rect = CGRect(x: CGFloat(BNNodeLayoutGetLeft(y)), y: CGFloat(BNNodeLayoutGetTop(y)),
-                          width: CGFloat(BNNodeLayoutGetWidth(y)), height: CGFloat(BNNodeLayoutGetHeight(y)))
         if let label = view as? Words {
-            label.padding = UIEdgeInsets(top: CGFloat(BNNodeLayoutGetPadding(y, .top)), left: CGFloat(BNNodeLayoutGetPadding(y, .left)),
-                                         bottom: CGFloat(BNNodeLayoutGetPadding(y, .bottom)), right: CGFloat(BNNodeLayoutGetPadding(y, .right)))
+            label.padding = UIEdgeInsets(top: CGFloat(geometry[offset + 5]), left: CGFloat(geometry[offset + 4]),
+                                         bottom: CGFloat(geometry[offset + 7]), right: CGFloat(geometry[offset + 6]))
         }
         if view.bounds.size != rect.size { view.bounds.size = rect.size }
         let center = CGPoint(x: rect.midX, y: rect.midY)
@@ -608,8 +639,10 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         if view.transform != transform { view.transform = transform }
         if let surface = view as? Surface {
             if surface.gradient != nil || node.props["boxShadow"] != nil || surface.layer.shadowOpacity > 0 { surface.style(node.props) }
-            let h = 49 + root.safeAreaInsets.bottom
-            surface.bar?.frame = CGRect(x: 0, y: rect.height - h, width: rect.width, height: h)
+            if let bar = surface.bar {
+                let h = 49 + root.safeAreaInsets.bottom
+                bar.frame = CGRect(x: 0, y: rect.height - h, width: rect.width, height: h)
+            }
         }
         if node.props.flag("onLayout"), layouts[id] != rect {
             layouts[id] = rect
@@ -617,10 +650,6 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
                 guard let self, let node, self.live[id] === node, self.layouts[id] == rect else { return }
                 self.engine.step("topLayout", id, ["layout": ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]])
             }
-        }
-        for child in node.children { place(child) }
-        if let scroll = view as? UIScrollView, let content = node.children.last, let child = views[content.id] {
-            scroll.contentSize = CGSize(width: child.frame.maxX, height: child.frame.maxY)
         }
     }
 
@@ -669,15 +698,16 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         for node in engine.roots {
             check(node)
             let tree = build(node, in: root)
-            if BNNodeCalculateLayout(tree, Float(root.bounds.width), Float(root.bounds.height), .LTR) != 0 {
-                place(node)
+            let capacity = layoutCache.count
+            if BNNodeCalculateCached(tree, Float(root.bounds.width), Float(root.bounds.height), .LTR, &layoutCache, capacity) != 0,
+               place(tree) {
                 renderedSize = root.bounds.size
                 renderedInsets = root.safeAreaInsets
             } else {
                 NSLog("Plasma layout failed for root %ld", node.id)
             }
             BNNodeFreeRecursive(tree)
-            boxes.removeAll(keepingCapacity: true)
+            mounted.removeAll(keepingCapacity: true)
         }
         for id in old.keys where live[id] == nil { discard(id) }
         rendering = false

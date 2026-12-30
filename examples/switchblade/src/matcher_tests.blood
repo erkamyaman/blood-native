@@ -1,0 +1,86 @@
+namespace app
+
+test "compute_word_starts marks delimiters and alphabetic camelCase but rejects base62 hashes" {
+    let ws_oc = compute_word_starts("OpenCode (Desktop)")
+    assert ((ws_oc >> 0) & 1) == 1
+    assert ((ws_oc >> 4) & 1) == 1
+    assert ((ws_oc >> 10) & 1) == 1
+
+    let ws_hash = compute_word_starts("ses_2193oS403VM5jEkkZ.json")
+    assert ((ws_hash >> 0) & 1) == 1
+    assert ((ws_hash >> 4) & 1) == 1
+    assert ((ws_hash >> 9) & 1) == 0
+    assert ((ws_hash >> 13) & 1) == 0
+}
+
+test "length-scaled exactness lets 3-byte run lose to App prior while 10-byte main.blood wins" {
+    let ws_run = compute_word_starts("run")
+    let m_run = match_contiguous("run", "run", ws_run, "run")
+    let ws_oc = compute_word_starts("OpenCode (Desktop)")
+    let m_oc = match_contiguous("OpenCode (Desktop)", "opencode (desktop)", ws_oc, "desk")
+    let ws_mb = compute_word_starts("main.blood")
+    let m_mb = match_contiguous("main.blood", "main.blood", ws_mb, "main.blood")
+
+    assert m_run.class is MatchClass.Exact
+    assert m_oc.class is MatchClass.WordPrefix
+    assert m_oc.hl_mask64 == (15 << 10)
+    assert 1200 + 450 + m_oc.lexical_cb > -75 + m_run.lexical_cb
+    assert m_mb.lexical_cb > m_run.lexical_cb + 2000
+}
+
+test "TightFuzzy rejects unanchored About This Mac on smac and wide-gapped opnecode while accepting safr and shell_mac.m" {
+    let atm = "About This Mac"
+    let m_atm = match_sw_full(atm, std.text.lower(atm), compute_word_starts(atm), "smac", false)
+    assert m_atm.lexical_cb == 0
+
+    let sm = "shell_mac.m"
+    let m_sm = match_sw_full(sm, sm, compute_word_starts(sm), "smac", true)
+    assert m_sm.class is MatchClass.TightFuzzy
+    assert m_sm.lexical_cb > 0
+    assert ((m_sm.hl_mask64 >> 0) & 1) == 1
+    assert ((m_sm.hl_mask64 >> 6) & 1) == 1
+
+    let saf = "Safari"
+    let m_saf = match_sw_full(saf, "safari", compute_word_starts(saf), "safr", false)
+    assert m_saf.class is MatchClass.TightFuzzy
+    assert m_saf.lexical_cb > 0
+
+    let branch = "OpenCode (Desktop) · fix-percent-decode-utf8-panic"
+    let m_br = match_sw_full(branch, std.text.lower(branch), compute_word_starts(branch), "opnecode", false)
+    assert m_br.lexical_cb == 0
+}
+
+test "TypoSwap matches opnecode at len >= 5 and OSA-1 handles single edits at len >= 4" {
+    let m_swap = match_typo_swap("opencode (desktop)", "opnecode")
+    assert m_swap.class is MatchClass.TypoSwap
+    assert m_swap.lexical_cb > 1800
+    assert match_typo_swap("safari", "safr").lexical_cb == 0
+
+    let m_osa = match_typo_osa1("safari", "safri")
+    assert m_osa.class is MatchClass.TypoOsa1
+    assert match_typo_osa1("safari", "saf").lexical_cb == 0
+}
+
+test "pack_rank_key orders strictly by stratum, posterior, lexical, health, then tie" {
+    let k_s4 = pack_rank_key(4, 100, 100, 0, 0)
+    let k_s3_hi = pack_rank_key(3, 9000, 9000, 500, 100)
+    let k_s3_lo = pack_rank_key(3, 2400, 1000, 450, 100)
+    assert k_s4 > k_s3_hi
+    assert k_s3_hi > k_s3_lo
+}
+
+test "match_sw_full returns Acronym directly on decisive word-start initials" {
+    let title = "Visual Studio Code"
+    let m = match_sw_full(title, std.text.lower(title), compute_word_starts(title), "vsc", false)
+    assert m.class is MatchClass.Acronym
+    assert m.lexical_cb > 0
+    assert ((m.hl_mask64 >> 0) & 1) == 1
+    assert ((m.hl_mask64 >> 7) & 1) == 1
+    assert ((m.hl_mask64 >> 14) & 1) == 1
+}
+
+test "a distant word start does not displace a valid short match" {
+    let hit = match_tight_fuzzy_dp("blood native docs", compute_word_starts("Blood Native docs"), "bld", false)
+    assert hit.class is MatchClass.TightFuzzy
+    assert hit.hl_mask64 == 19
+}

@@ -4,7 +4,7 @@ Phase turns 400 points into a ring, helix, bloom and globe. The phone and the Bl
 
 ## Try the lab
 
-Use Node 22.18 or newer, Blood 0.0.25 and the [Blood Native build tools](https://github.com/erkamyaman/blood-native#readme). Run these commands in an empty directory. For a local build, set PACK to the absolute path of the npm archive instead.
+Use Node 22.18 or newer, Blood 0.0.26 and the [Blood Native build tools](https://github.com/erkamyaman/blood-native#readme). Run these commands in an empty directory. For a local build, set PACK to the absolute path of the npm archive instead.
 
 ```sh
 PACK=blood-native-motion@0.1.0-alpha.5

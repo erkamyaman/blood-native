@@ -217,6 +217,137 @@ static void stretched_ratio(void) {
     BNNodeFreeRecursive(page);
 }
 
+static void insetChanges(void) {
+    BNNodeRef root = BNNodeNew(), child = BNNodeNew();
+    BNNodeInsertChild(root,child,0);
+    BNNodeStyleSetPaddingPercent(root,BNEdgeAll,10);
+    BNNodeStyleSetWidth(child,20);
+    assert(BNNodeCalculateLayout(root,100,100,BNDirectionLTR));
+    assert(BNNodeLayoutGetLeft(child)==10);
+    assert(BNNodeCalculateLayout(root,200,100,BNDirectionLTR));
+    assert(BNNodeLayoutGetLeft(child)==20);
+    BNNodeStyleSetPadding(root,BNEdgeStart,5);
+    BNNodeStyleSetBorder(root,BNEdgeLeft,1);
+    BNNodeStyleSetMargin(child,BNEdgeLeft,3);
+    BNNodeStyleSetPosition(child,BNEdgeLeft,2);
+    assert(BNNodeCalculateLayout(root,200,100,BNDirectionLTR));
+    assert(BNNodeLayoutGetLeft(child)==11);
+    BNNodeStyleSetPadding(root,BNEdgeStart,NAN);
+    BNNodeStyleSetMarginAuto(child,BNEdgeLeft);
+    assert(BNNodeCalculateLayout(root,200,100,BNDirectionLTR));
+    assert(BNNodeLayoutGetLeft(child)==162);
+    BNNodeFreeRecursive(root);
+}
+
+static void recurring(void) {
+    unsigned char cache[4096] = {0};
+    BNNodeRef root = BNNodeNew(), child = BNNodeNew();
+    BNNodeInsertChild(root,child,0);
+    BNNodeStyleSetHeight(child,30);
+    for (int i=0; i<12; i++) {
+        int width = 90 + (i%3)*10;
+        assert(BNNodeCalculateCached(root,width,70,BNDirectionLTR,cache,sizeof cache));
+        assert(BNNodeLayoutGetWidth(child)==width);
+    }
+    BNNodeStyleSetHeight(child,23);
+    assert(BNNodeCalculateCached(root,110,70,BNDirectionLTR,cache,sizeof cache));
+    assert(BNNodeLayoutGetHeight(child)==23);
+    BNNodeStyleSetHeight(child,30);
+    assert(BNNodeCalculateCached(root,110,70,BNDirectionLTR,cache,sizeof cache));
+    assert(BNNodeLayoutGetHeight(child)==30);
+    assert(BNNodeCalculateCached(root,120,70,BNDirectionLTR,cache,1));
+    assert(BNNodeLayoutGetWidth(child)==120);
+    BNNodeSetContext(child,&calls);
+    BNNodeSetMeasureFunc(child,measure);
+    for (int i=0; i<2; i++) {
+        calls=0;
+        assert(BNNodeCalculateCached(root,110,70,BNDirectionLTR,cache,sizeof cache));
+        assert(calls>0);
+    }
+    calls=0;
+    BNNodeFreeRecursive(root);
+}
+
+static void recurringPrefixes(void) {
+    unsigned char cache[8192] = {0};
+    BNNodeRef root=BNNodeNew(), row=BNNodeNew(), leaf=BNNodeNew();
+    BNNodeInsertChild(root,row,0);
+    BNNodeInsertChild(row,leaf,0);
+    BNNodeStyleSetHeight(row,50);
+    for (int i=0; i<15; ++i) {
+        int w = 10+(i%3);
+        BNNodeStyleSetWidth(leaf,w);
+        assert(BNNodeCalculateCached(root,200,90,BNDirectionLTR,cache,sizeof cache));
+        assert(BNNodeLayoutGetWidth(leaf)==w && BNNodeLayoutGetHeight(row)==50);
+    }
+    BNNodeFreeRecursive(leaf);
+    leaf = BNNodeNew();
+    BNNodeInsertChild(root,leaf,1);
+    BNNodeStyleSetWidth(leaf,12);
+    assert(BNNodeCalculateCached(root,200,90,BNDirectionLTR,cache,sizeof cache));
+    assert(BNNodeLayoutGetTop(leaf)==50);
+    BNNodeFreeRecursive(root);
+
+    root = BNNodeNew();
+    for (int i=0; i<300; i++) {
+        BNNodeRef child=BNNodeNew();
+        BNNodeStyleSetHeight(child,1);
+        BNNodeInsertChild(root,child,i);
+    }
+    assert(BNNodeCalculateCached(root,200,400,BNDirectionLTR,cache,sizeof cache));
+    assert(BNNodeLayoutGetTop(BNNodeGetChild(root,299))==299);
+    BNNodeFreeRecursive(root);
+}
+
+static void changingCacheCapacity(void) {
+    unsigned char cache[4096] = {0};
+    BNNodeRef root=BNNodeNew(), child=BNNodeNew(), other=BNNodeNew();
+    BNNodeInsertChild(root,child,0);
+    BNNodeStyleSetHeight(child,27);
+    assert(BNNodeCalculateCached(root,180,140,BNDirectionLTR,cache,sizeof cache));
+    float before[16], after[16];
+    assert(BNNodeCopyFrames(root,before,2));
+    assert(BNNodeCalculateCached(other,95,70,BNDirectionLTR,cache,1651));
+    assert(BNNodeCalculateCached(root,180,140,BNDirectionLTR,cache,sizeof cache));
+    assert(BNNodeCopyFrames(root,after,2));
+    for (int i=0; i<16; i++) assert(before[i]==after[i]);
+    BNNodeFreeRecursive(root);
+    BNNodeFreeRecursive(other);
+}
+
+static void batchFrames(void) {
+    unsigned char cache[8192] = {0};
+    float frame[32], expected[32];
+    BNNodeRef root=BNNodeNew(), group=BNNodeNew(), leaf=BNNodeNew(), sibling=BNNodeNew();
+    BNNodeInsertChild(root,group,0);
+    BNNodeInsertChild(group,leaf,0);
+    BNNodeInsertChild(root,sibling,1);
+    BNNodeStyleSetHeight(sibling,13);
+    assert(!BNNodeCalculateBatch(root,120,90,cache,sizeof cache,frame,3));
+    assert(!BNNodeCalculateBatch(root,120,90,cache,sizeof cache,NULL,4));
+    for (int i=0; i<10; i++) {
+        BNNodeStyleSetHeight(leaf,i%2 ? 25 : 17);
+        if (i==5) BNNodeStyleSetGap(group,BNGutterAll,2);
+        if (i==7) BNNodeStyleSetPadding(leaf,BNEdgeLeft,5);
+        assert(BNNodeCalculateLayout(root,120,90,BNDirectionLTR));
+        assert(BNNodeCopyFrames(root,expected,4));
+        for (int j=0; j<32; j++) frame[j]=-1;
+        assert(BNNodeCalculateBatch(root,120,90,cache,sizeof cache,frame,4));
+        for (int j=0; j<32; j++) assert(frame[j]==expected[j]);
+        assert(BNNodeCalculateCached(root,120,90,BNDirectionLTR,cache,sizeof cache));
+        assert(BNNodeLayoutGetHeight(sibling)==13);
+    }
+    BNNodeSetContext(leaf,&calls);
+    BNNodeSetMeasureFunc(leaf,measure);
+    for (int i=0; i<2; i++) {
+        calls=0;
+        assert(BNNodeCalculateBatch(root,120,90,cache,sizeof cache,frame,4));
+        assert(calls>0);
+    }
+    calls=0;
+    BNNodeFreeRecursive(root);
+}
+
 static void lateInsets(void) {
     BNNodeRef root=BNNodeNew(), item=BNNodeNew();
     BNNodeInsertChild(root,item,0);
@@ -237,6 +368,11 @@ static void lateInsets(void) {
 
 int main(void) {
     lateInsets();
+    batchFrames();
+    changingCacheCapacity();
+    recurringPrefixes();
+    recurring();
+    insetChanges();
     stretched_ratio();
     absolute_ratio();
     cross_constraints();
@@ -274,6 +410,17 @@ int main(void) {
     assert(BNNodeLayoutGetLeft(second)==35 && BNNodeLayoutGetTop(second)==110 && BNNodeLayoutGetWidth(second)==180);
     assert(BNNodeLayoutGetWidth(c)==170 && BNNodeLayoutGetHeight(c)==20 && BNNodeLayoutGetHeight(second)==30);
     assert(calls==2);
+    float batch[6*8] = {-1};
+    assert(!BNNodeCopyFrames(root,batch,5) && batch[0]==-1);
+    assert(!BNNodeCopyFrames(root,NULL,6));
+    assert(BNNodeCopyFrames(root,batch,6));
+    BNNodeRef mounted[] = {root,first,a,b,second,c};
+    for (int i=0; i<6; i++) {
+        float *f = batch+i*8;
+        assert(f[0]==BNNodeLayoutGetLeft(mounted[i]) && f[1]==BNNodeLayoutGetTop(mounted[i]));
+        assert(f[2]==BNNodeLayoutGetWidth(mounted[i]) && f[3]==BNNodeLayoutGetHeight(mounted[i]));
+        for (int e=0; e<4; e++) assert(f[4+e]==BNNodeLayoutGetPadding(mounted[i],e));
+    }
     BNNodeStyleSetDisplay(first,BNDisplayNone);
     BNNodeCalculateLayout(root,125,200,BNDirectionLTR);
     assert(BNNodeLayoutGetWidth(a)==0 && BNNodeLayoutGetTop(second)==5 && BNNodeLayoutGetWidth(c)==80 && BNNodeLayoutGetHeight(c)==40);

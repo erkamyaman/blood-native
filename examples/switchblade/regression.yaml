@@ -1,0 +1,20 @@
+appId: dev.bloodnative.plasma.blade
+---
+- launchApp
+- assertVisible: "Switchblade"
+- tapOn: "Calculator"
+- assertVisible: "36"
+- tapOn: "Copy result"
+- assertVisible: "Copied"
+- tapOn: "Clear"
+- inputText: "bnd"
+- assertVisible: "Blood Native docs"
+- assertNotVisible: "Calculator"
+- tapOn: "Clear"
+- inputText: "issues"
+- tapOn: "Search issues"
+- assertVisible: "Search in browser"
+- inputText: "layout"
+- assertVisible: "Open in browser"
+- tapOn: "Clear"
+- assertVisible: "Calculator"

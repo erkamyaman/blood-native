@@ -96,7 +96,7 @@ fn Recorder.valid_prefix(r: Recorder) -> bool {
     true
 }
 
-priv fn TraceGoal.valid(goal: TraceGoal) -> bool {
+fn TraceGoal.valid(goal: TraceGoal) -> bool {
     if !trace_path(goal.path) || !trace_text(goal.text) { return false }
     if goal.require_path.is_empty() { return goal.require_text.is_empty() }
     trace_path(goal.require_path) && trace_text(goal.require_text)

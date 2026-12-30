@@ -33,6 +33,8 @@ pub fn step(lo: u32, hi: u32, input: [u8], mut out: [u8]) -> u32 {
     let h = join(lo, hi)
     let .Some(b) = std.hot.try_box_take<Box>(h) else { return 0 }
     defer { std.hot.box_put<Box>(h, move b) }
+    // A new step invalidates the previous reply. Keep small buffers for reuse.
+    if b.app.out.words.cap() > 262144 { b.app.out.words = [] }
     b.app.step(input, app.draw, app.on)
     copy_words(b.app.out.words, mut out) | 1
 }

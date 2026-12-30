@@ -6,7 +6,7 @@ export function pictureSources(name: string, files: string[], version?: number) 
   const sharper = SCALES.map((scale) => ({ scale, file: `${name.slice(0, end)}@${scale}x${name.slice(end)}` }))
   const found = sharper.filter(({ file }) => files.includes(file))
   const sources = [{ scale: 1, file: name }, ...found].map(({ scale, file }) => ({
-    uri: version === undefined ? `assets/${file}` : `assets/${file.split('/').map(encodeURIComponent).join('/')}?${version}`,
+    uri: `assets/${file.split('/').map(encodeURIComponent).join('/')}${version === undefined ? '' : `?${version}`}`,
     scale,
   }))
   bundled.set(sources, name)
