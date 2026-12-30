@@ -222,6 +222,25 @@ private final class TouchObserver: UIGestureRecognizer {
 }
 
 private final class Surface: UIView {
+    override var accessibilityLabel: String? {
+        get {
+            if let label = super.accessibilityLabel { return label }
+            guard isAccessibilityElement else { return nil }
+            var parts: [String] = []
+            func collect(_ view: UIView) {
+                guard !view.isHidden, view.alpha > 0, !view.accessibilityElementsHidden else { return }
+                if let label = view as? UILabel {
+                    if let text = label.accessibilityLabel ?? label.text, !text.isEmpty { parts.append(text) }
+                } else if view is Surface {
+                    view.subviews.forEach(collect)
+                }
+            }
+            subviews.forEach(collect)
+            return parts.isEmpty ? nil : parts.joined(separator: " ")
+        }
+        set { super.accessibilityLabel = newValue }
+    }
+
     var back: UIButton?
     var backGesture: UIGestureRecognizer?
 
