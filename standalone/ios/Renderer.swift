@@ -281,6 +281,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
     private let engine: Engine
     private var spareLabels: [Words] = []
     private var views: [Int: UIView] = [:]
+    private var accessibilityDefaults: [Int: (element: Bool, traits: UIAccessibilityTraits)] = [:]
     private var live: [Int: Node] = [:]
     private var layouts: [Int: CGRect] = [:]
     private var viewsNeedRefresh = true
@@ -401,11 +402,42 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         }
     }
 
+    private func restoreAccessibility(_ view: UIView, _ id: Int) {
+        guard let original = accessibilityDefaults.removeValue(forKey: id) else { return }
+        view.isAccessibilityElement = original.element
+        view.accessibilityTraits = original.traits
+    }
+
+    private func updateAccessibility(_ view: UIView, _ node: Node) {
+        let p = node.props
+        let element = p["accessible"] as? Bool
+        let state = p["accessibilityState"] as? Props
+        var traits: UIAccessibilityTraits = []
+        switch p.string("accessibilityRole") {
+        case "button": traits.insert(.button)
+        case "link": traits.insert(.link)
+        case "header": traits.insert(.header)
+        case "image": traits.insert(.image)
+        default: break
+        }
+        if state?.flag("selected") == true { traits.insert(.selected) }
+        if state?.flag("disabled") == true { traits.insert(.notEnabled) }
+        guard element != nil || !traits.isEmpty else {
+            restoreAccessibility(view, node.id)
+            return
+        }
+        let original = accessibilityDefaults[node.id] ?? (element: view.isAccessibilityElement, traits: view.accessibilityTraits)
+        accessibilityDefaults[node.id] = original
+        view.isAccessibilityElement = element ?? original.element
+        view.accessibilityTraits = original.traits.union(traits)
+    }
+
     private func update(_ view: UIView, _ node: Node, _ y: BNNodeRef) {
         let p = node.props
         view.accessibilityIdentifier = p["testID"] as? String ?? "bn-\(node.id)"
         view.accessibilityLabel = p["accessibilityLabel"] as? String
         view.accessibilityHint = p["accessibilityHint"] as? String
+        updateAccessibility(view, node)
         view.isHidden = p.string("display") == "none"
         view.backgroundColor = p.tint("backgroundColor") ?? .clear
         view.alpha = p.number("opacity", 1)
@@ -684,6 +716,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         owners.removeAll(keepingCapacity: true)
         func discard(_ id: Int) {
             let view = views.removeValue(forKey: id)
+            if let view { restoreAccessibility(view, id) }
             view?.removeFromSuperview()
             if let label = view as? Words, spareLabels.count < 96, !UIAccessibility.isVoiceOverRunning, UIView.inheritedAnimationDuration == 0, label.layer.animationKeys()?.isEmpty != false {
                 label.recycle()

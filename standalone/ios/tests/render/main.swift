@@ -204,6 +204,34 @@ func checkLabelReuse() {
     renderer.render()
 }
 
+func checkVoiceOver() {
+    let parent = engine.roots[0]
+    let choice = Node(id: 900041, kind: "View")
+    choice.props = ["accessible": true, "accessibilityRole": "button", "accessibilityLabel": "Ada",
+                    "accessibilityState": ["selected": true, "disabled": true]]
+    parent.children.append(choice)
+    defer {
+        parent.children.removeLast()
+        renderer.render()
+    }
+    renderer.render()
+    let view = descendants(root).first { $0.accessibilityIdentifier == "bn-900041" }!
+    precondition(view.isAccessibilityElement && view.accessibilityLabel == "Ada")
+    precondition(view.accessibilityTraits.contains([.button, .selected, .notEnabled]))
+    choice.props["accessibilityState"] = ["disabled": false]
+    for (name, trait) in [("link", UIAccessibilityTraits.link), ("header", .header), ("image", .image)] {
+        choice.props["accessibilityRole"] = name
+        choice.needsUpdate = true
+        renderer.render()
+        precondition(view.accessibilityTraits == trait)
+    }
+    choice.props = [:]
+    choice.needsUpdate = true
+    renderer.render()
+    precondition(!view.isAccessibilityElement && view.accessibilityTraits.isEmpty)
+}
+
+checkVoiceOver()
 checkOrder()
 checkMountedFrames()
 checkRepaint()
