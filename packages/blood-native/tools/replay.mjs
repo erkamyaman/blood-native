@@ -43,17 +43,19 @@ function assertion(pair) {
 }
 
 export function regression(trace, name = 'app', starts = false, probe = false) {
-  check(trace?.version === 1 && Object.keys(trace).every(k => ['version', 'steps', 'expect', 'require', 'platform'].includes(k)), 'Unknown trace version or field')
+  check(trace?.version === 1 && Object.keys(trace).every(k => ['version', 'steps', 'expect', 'require', 'platform', 'structure'].includes(k)), 'Unknown trace version or field')
   const { steps, platform = 'Ios' } = trace
   check(Array.isArray(steps) && steps.length <= 64, 'Expected up to 64 steps')
   check(['Ios', 'Android', 'Web'].includes(platform), 'Invalid platform')
   check(/^[a-zA-Z_]\w*$/.test(name), 'Invalid app namespace')
-  const key = JSON.stringify([trace.version, platform, steps, trace.require, trace.expect])
+  if ('structure' in trace) check(trace.structure === true && !('expect' in trace) && !('require' in trace), 'Invalid structure trace')
+  const key = JSON.stringify([trace.version, platform, steps, trace.require, trace.structure ? 'structure' : trace.expect])
+  const final = trace.structure ? ['assert t.structure_error() == ""'] : assertion(trace.expect)
   const id = probe ? 'probe' : createHash('sha256').update(key).digest('hex').slice(0, 16)
   return [
     'namespace ' + name, '', 'test "recorded mobile regression ' + id + '" {',
-    '    let t = native.Test.open_in<State, Msg>(' + (starts ? 'init()' : 'State {}') + ', native.Env { platform: .' + platform + ' }, draw, on)',
-    ...[...steps.flatMap(action), ...(trace.require === undefined ? [] : assertion(trace.require)), ...assertion(trace.expect)].map(x => '    ' + x),
+    '    let t = native.Test.' + (trace.structure ? 'inspect_in' : 'open_in') + '<State, Msg>(' + (starts ? 'init()' : 'State {}') + ', native.Env { platform: .' + platform + ' }, draw, on)',
+    ...[...steps.flatMap(action), ...(trace.require === undefined ? [] : assertion(trace.require)), ...final].map(x => '    ' + x),
     '}', '',
   ].join('\n')
 }
@@ -245,6 +247,7 @@ export async function runReplay(args) {
   check(!piped || !values.mcp, 'MCP needs stdin. Supply a trace file instead.')
   const trace = piped ? await pipedTrace() : readTrace(positionals[0])
   if (values['expect-text'] !== undefined) {
+    check(!trace.structure, 'Structure traces have no expected text')
     trace.expect[1] = values['expect-text']
     regression(trace)
   }

@@ -19,7 +19,7 @@ export function rules(input) {
   return { when, expect, depth, limit, waitMs, taps }
 }
 
-function searchSource(name, starts, platform, { when, expect, depth, limit, waitMs, taps }) {
+function searchSource(name, starts, platform, { when, expect, depth, limit, waitMs, taps }, structureOnly) {
   const [path, text, requirePath, requireText] = [...expect, ...(when ?? ['', ''])].map(x => JSON.stringify(x))
   return `namespace ${name}
 
@@ -31,7 +31,7 @@ priv fn bn_verify_draw(s: State, mut v: native.View<Msg>) {
 priv fn bn_verify_start() -> State { ${starts ? 'init()' : 'State {}'} }
 
 test "bn verify paths" {
-    let goal = native.TraceGoal { path: ${path}, text: ${text}, require_path: ${requirePath}, require_text: ${requireText}, platform: .${platform} }
+    let goal = native.TraceGoal { structure_only: ${structureOnly}, path: ${path}, text: ${text}, require_path: ${requirePath}, require_text: ${requireText}, platform: .${platform} }
     let taps: Vec<str> = ${JSON.stringify(taps)}
     let _ = dbg(native.verify_paths<State, Msg>(bn_verify_start, bn_verify_draw, on, goal, ${depth}, ${limit}, ${waitMs}, taps))
 }
@@ -57,41 +57,44 @@ function execute({ project, folder }, source, key) {
 
 export function verify(root, input, platform) {
   if (!['Ios', 'Android'].includes(platform)) throw new Error('Expected Ios or Android')
-  const spec = rules(input)
+  const structureOnly = input === undefined
+  const spec = rules(structureOnly ? { expect: ['/', ''] } : input)
   return withTestProject(root, context => {
     const { name, starts } = context
     regression({ version: 1, steps: [], expect: spec.expect }, name)
-    const obs = execute(context, searchSource(name, starts, platform, spec), 'bn verify paths')
+    const obs = execute(context, searchSource(name, starts, platform, spec, structureOnly), 'bn verify paths')
     if (obs.stop !== 'Complete') throw new Error('Search failed. ' + obs.detail)
     const lastLine = obs.stderr.trimEnd().split('\n').at(-1)
-    const match = /^(?:src[\\/])?bn_verify_tests\.blood:\d+: (found|complete|limited|unreached) (\d+) (\d+)(?: (.+))?$/.exec(lastLine)
+    const match = /^(?:src[\\/])?bn_verify_tests\.blood:\d+: (invalid|found|complete|limited|unreached) (\d+) (\d+)(?: (.+))?$/.exec(lastLine)
     if (!match) throw new Error('Missing verification report')
     const summary = { platform, checked: Number(match[2]), matched: Number(match[3]), depth: spec.depth }
     if (match[1] === 'unreached') return { ...summary, status: 'unreached', missingTaps: JSON.parse(match[4]) }
-    if (match[1] !== 'found') {
+    if (match[1] !== 'found' && match[1] !== 'invalid') {
       const status = match[1] === 'limited' ? 'limited' : summary.matched ? 'passed' : 'unreached'
       return { ...summary, status }
     }
-    const trace = JSON.parse(match[4])
+    const invalid = match[1] === 'invalid'
+    const [raw, structureError] = invalid ? JSON.parse(match[4]) : [JSON.parse(match[4])]
+    const trace = invalid ? {version: 1, steps: raw.steps, platform, structure: true} : raw
     const test = regression(trace, name, starts)
     const rerun = execute(context, test, 'recorded mobile regression')
     const point = /bn_verify_tests\.blood:(\d+)\)\n/.exec(rerun.detail)
     const last = test.split('\n').length - 2
-    if (rerun.stop !== 'Failed' || !point || ![last - 1, last].includes(Number(point[1]))) {
+    if (rerun.stop !== 'Failed' || !point || !(invalid ? [last] : [last - 1, last]).includes(Number(point[1]))) {
       throw new Error('The generated test did not reproduce the same expectation failure. ' + rerun.detail)
     }
-    return { ...summary, status: 'failed', trace, test, detail: rerun.detail }
+    return { ...summary, status: 'failed', structureError, trace, test, detail: rerun.detail }
   })
 }
 
 export function runVerify(args) {
   const { positionals, values } = parseArgs({ args, allowPositionals: true, options: {
-    project: { type: 'string', default: '.' }, out: { type: 'string' }, platform: { type: 'string', default: 'both' },
+    structure: { type: 'boolean' }, project: { type: 'string', default: '.' }, out: { type: 'string' }, platform: { type: 'string', default: 'both' },
   } })
   const platforms = { ios: ['Ios'], android: ['Android'], both: ['Ios', 'Android'] }
-  if (positionals.length > 1 || !Object.hasOwn(platforms, values.platform)) throw new Error('Usage: blood-native verify [rules.json] [--platform ios|android|both] [--out file]')
+  if (positionals.length > 1 || (values.structure && positionals.length) || !Object.hasOwn(platforms, values.platform)) throw new Error('Usage: blood-native verify [rules.json | --structure] [--platform ios|android|both] [--out file]')
   const root = resolve(values.project)
-  const input = JSON.parse(readFileSync(positionals[0] ?? join(root, 'verify.json'), 'utf8'))
+  const input = values.structure ? undefined : JSON.parse(readFileSync(positionals[0] ?? join(root, 'verify.json'), 'utf8'))
   const results = platforms[values.platform].map(platform => verify(root, input, platform))
   const failures = results.filter(r => r.status === 'failed')
   let output

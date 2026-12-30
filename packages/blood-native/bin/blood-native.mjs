@@ -11,6 +11,7 @@ const HELP = `Write iOS and Android apps in Blood.
   blood-native test [...]       run the app's tests with blood test
   blood-native web              open the app in a browser, reloads when you save
   blood-native export <folder>  write the browser version to a folder
+  blood-native verify --structure    check view keys and navigation children without a rule file
   blood-native verify [rules.json]   search for a broken UI expectation and write a regression test (--out file)
   blood-native replay <trace|-> replay a UI trace from file or stdin (--expect-text value, --minimize, --out file or --mcp)
     --explore <count>           try up to 64 orders and shrink a failing one

@@ -2,6 +2,14 @@
 
 Write one thing that should stay true. The verifier draws your app, finds buttons by their stable paths and tries shorter sequences first. You don't have to record the bug.
 
+## Check navigation before building
+
+Run `blood-native verify --structure` from the app directory. It tries both platforms without a rule file. Add `--platform android` to check only Android.
+
+A navigation stack accepts screens. Putting an image or a row directly inside `v.stack` can crash Android. Wrap each page in `v.screen`, or use `v.col` for a vertical layout. Native tab containers need `v.tab` children. Give each sibling a distinct key.
+
+The verifier checks the rendered tree at launch and along the paths it explores. It reports the first problem for each platform and saves a regression test. These checks also run with a text rule, even when its `when` condition is false. They cannot check unvisited screens or infer app rules such as the expected length of a login code.
+
 ## Try it
 
 The [inbox fixture](../packages/blood-native/tests/verify-navigation) deliberately loses its message list after you return from a message. Its rule says that whenever the tab reads Inbox the title should also read Inbox.

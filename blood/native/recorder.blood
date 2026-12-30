@@ -14,6 +14,7 @@ pub struct Recorder {
 }
 
 pub struct TraceGoal {
+    structure_only: bool = false
     path: str
     text: str
     require_path: str = ""
