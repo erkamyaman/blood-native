@@ -61,7 +61,7 @@ class Runtime:
         self.names = {}
         self.typed = 0
         self.timer_requests = []
-        self.focus_request = None
+        self.focus_requests = []
         self.root = None
         self.measure = None
         self.lib = c.CDLL(path)
@@ -144,7 +144,7 @@ class Runtime:
                 if command == "setTextAndSelection":
                     self.nodes[slot]["props"]["text"] = args[1]
                 elif command in ("focus", "blur"):
-                    self.focus_request = (command, slot)
+                    self.focus_requests.append((command, slot))
                 elif command == "setValue":
                     self.nodes[slot]["props"]["value"] = args[0]
                 else:
@@ -204,10 +204,17 @@ class Runtime:
 
     def field_event(self, i, name):
         if name in self.listeners and i in self.nodes:
+            if (
+                name == "topSubmitEditing"
+                and self.nodes[i]["props"].get("submitBehavior") == "blurAndSubmit"
+            ):
+                self.focus_requests.append(("blur", i))
             key, _ = self.listeners[name]
             self.step(pack(3, key, i, 0))
 
     def change(self, i, value):
+        if i not in self.nodes:
+            return
         key, _ = self.listeners["topChange"]
         props = self.nodes[i]["props"]
         if isinstance(value, bool):

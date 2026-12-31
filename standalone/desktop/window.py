@@ -212,18 +212,17 @@ class Window:
             child.destroy()
         self.widgets.clear()
         self.build(self.root, self.runtime.root).pack(fill="both", expand=True)
-        request = self.runtime.focus_request
-        self.runtime.focus_request = None
-        if request and request[0] == "blur" and self.field == request[1]:
-            self.root.focus_set()
-            self.field_event(request[1], "topBlur")
-            return
-        if (
-            request
-            and request[0] == "focus"
-            and isinstance(self.widgets.get(request[1]), tk.Entry)
-        ):
-            self.widgets[request[1]].focus_set()
+        target = key
+        for command, slot in self.runtime.focus_requests:
+            if command == "focus" and isinstance(self.widgets.get(slot), tk.Entry):
+                target = slot
+            elif command == "blur" and target == slot:
+                target = None
+        self.runtime.focus_requests.clear()
+        if self.field is not None and self.field != target:
+            self.field_event(self.field, "topBlur")
+        if target != key:
+            self.widgets.get(target, self.root).focus_set()
             return
         if key in self.widgets:
             widget = self.widgets[key]
@@ -274,6 +273,9 @@ def smoke(window, title):
         find(tk.Label, "Welcome, Ada")
         if window.field is not None:
             raise RuntimeError("Submit did not dismiss focus")
+        find(tk.Label, "Notifications paused")
+        find(tk.Checkbutton).invoke()
+        find(tk.Label, "Pause notifications")
         find(tk.Checkbutton).invoke()
         find(tk.Label, "Notifications paused")
         find(tk.Button, "Reset").invoke()

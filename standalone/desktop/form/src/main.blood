@@ -13,7 +13,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match msg {
         .Name(value) => { s.name = value.clone() }
         .Quiet(value) => { s.quiet = value }
-        .Submit => { cmds.blur() }
+        .Submit => { s.quiet = true }
         .Reset => { s.name = ""; s.quiet = false; cmds.focus("screen/name") }
     }
 }
