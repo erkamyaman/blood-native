@@ -34,6 +34,8 @@ jobs:
       - run: standalone/tests/create.sh
       - run: python3 standalone/tests/packaging.py
       - run: python3 standalone/tests/watch.py
+      - run: python3 standalone/tests/content.py
+      - run: python3 standalone/tests/expo.py
       - name: Test Plasma layout
         working-directory: standalone/layout
         run: |

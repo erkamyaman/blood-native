@@ -68,6 +68,15 @@ extension Modules {
             guard d.batteryLevel >= 0 else { finish(false, 503, "No battery information"); return }
             respond(finish, ["level": d.batteryLevel, "charging": d.batteryState == .charging])
         }
+        register("battery", "lowPower") { _, finish in
+            finish(true, 200, String(ProcessInfo.processInfo.isLowPowerModeEnabled))
+        }
+        register("locale", "calendar") { _, finish in
+            let calendar = Calendar.current
+            let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "a"
+            respond(finish, ["timeZone": calendar.timeZone.identifier, "firstWeekday": calendar.firstWeekday,
+                             "uses24hourClock": !format.contains("a")])
+        }
         register("locale", "current") { _, finish in
             respond(finish, ["locale": Locale.current.identifier, "languages": Locale.preferredLanguages,
                              "timeZone": TimeZone.current.identifier])
@@ -87,26 +96,49 @@ extension Modules {
             monitor.start(queue: .main)
             return { monitor.cancel() }
         }
-        registerCancellable("sensors", "acceleration") { _, finish in
-            let motion = CMMotionManager()
-            guard motion.isAccelerometerAvailable else {
-                finish(false, 503, "No accelerometer")
-                return nil
-            }
-            let timeout = DispatchWorkItem { [weak motion] in
-                motion?.stopAccelerometerUpdates()
-                finish(false, 504, "Accelerometer timeout")
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: timeout)
-            motion.startAccelerometerUpdates(to: .main) { [weak motion] data, _ in
-                timeout.cancel()
-                motion?.stopAccelerometerUpdates()
-                guard let v = data?.acceleration else { finish(false, 503, "No acceleration data"); return }
-                respond(finish, ["x": v.x, "y": v.y, "z": v.z])
-            }
-            return {
-                timeout.cancel()
-                motion.stopAccelerometerUpdates()
+        for sensor in ["acceleration", "gyroscope", "magnetometer"] {
+            registerCancellable("sensors", sensor) { _, finish in
+                let motion = CMMotionManager()
+                let available = sensor == "acceleration" ? motion.isAccelerometerAvailable :
+                    sensor == "gyroscope" ? motion.isGyroAvailable : motion.isMagnetometerAvailable
+                guard available else {
+                    finish(false, 503, "Sensor unavailable")
+                    return nil
+                }
+                func stop() {
+                    motion.stopAccelerometerUpdates()
+                    motion.stopGyroUpdates()
+                    motion.stopMagnetometerUpdates()
+                }
+                let timeout = DispatchWorkItem {
+                    stop()
+                    finish(false, 504, "Sensor timeout")
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: timeout)
+                func sample(_ axes: (Double, Double, Double)?) {
+                    timeout.cancel()
+                    stop()
+                    guard let axes else { return finish(false, 503, "No sensor data") }
+                    respond(finish, ["x": axes.0, "y": axes.1, "z": axes.2])
+                }
+                switch sensor {
+                case "acceleration":
+                    motion.startAccelerometerUpdates(to: .main) { data, _ in
+                        sample(data.map { ($0.acceleration.x, $0.acceleration.y, $0.acceleration.z) })
+                    }
+                case "gyroscope":
+                    motion.startGyroUpdates(to: .main) { data, _ in
+                        sample(data.map { ($0.rotationRate.x, $0.rotationRate.y, $0.rotationRate.z) })
+                    }
+                default:
+                    motion.startMagnetometerUpdates(to: .main) { data, _ in
+                        sample(data.map { ($0.magneticField.x, $0.magneticField.y, $0.magneticField.z) })
+                    }
+                }
+                return {
+                    timeout.cancel()
+                    stop()
+                }
             }
         }
     }
@@ -150,6 +182,10 @@ extension Modules {
         register("screen", "info") { _, finish in
             guard let screen = system.display() else { return finish(false, 503, "No display") }
             respond(finish, ["width": screen.width, "height": screen.height, "scale": screen.scale])
+        }
+        register("screen", "orientation") { _, finish in
+            guard let screen = system.display() else { return finish(false, 503, "No display") }
+            finish(true, 200, screen.width == screen.height ? "square" : screen.width > screen.height ? "landscape" : "portrait")
         }
         register("screen", "brightness") { _, finish in
             guard let screen = system.display() else { return finish(false, 503, "No display") }

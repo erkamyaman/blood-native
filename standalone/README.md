@@ -19,6 +19,14 @@ plasma build android
 
 The doctor checks local tool paths and the Blood version. An iOS build targets an arm64 iPhone and writes `.build/standalone/device/Tour.app`. It needs provisioning and signing before installation. The simulator build writes `.build/standalone/Tour.app`. Android produces a debug-signed arm64 APK at `.build/android/Tour.apk`. These commands leave installed apps alone.
 
+## Check an Expo project
+
+Run `plasma expo examples/tour` from the repository root. Replace `examples/tour` with your project directory. Add `--json` for a machine-readable report. The command reads direct Expo package names from package.json locally and leaves the project untouched.
+
+A partial match means a related native operation exists. Check each call, permission and platform before porting it to Blood. Unmapped packages need manual review. The scan cannot see imports, aliases, transitive dependencies or build plugins. Keep the Expo host for APIs and cloud services your app still depends on.
+
+For example, `expo-sensors` suggests the devices and services kits. Declare motion access and request a single reading with `sensors.acceleration`, `sensors.gyroscope` or `sensors.magnetometer`. See the [units and error codes](ios/README.md#app-display-and-speech). Both platforms also expose `locale.calendar`, `screen.orientation` and `battery.lowPower`.
+
 ## Home screen widget
 
 The [widget counter](widget/src/main.blood) publishes a title and value. Start the app, tap **Add one**, then add **widgetcounter** from the home screen widget gallery. Tap the widget to reopen the app. **Clear widget** removes the saved text and leaves an empty widget on the home screen.

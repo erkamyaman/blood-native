@@ -230,10 +230,18 @@ public final class ServiceTests extends Instrumentation {
         }
         expect("http.fetch", 0, "file:///private");
         fetchTests();
-        int sample = getTargetContext().getSystemService(android.hardware.SensorManager.class)
-            .getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) == null ? 503 : 200;
-        String reading = expect("sensors.acceleration", sample);
-        if (sample == 200 && new JSONObject(reading).length() != 3) throw new AssertionError("Invalid accelerometer response");
+        String[] sensors = {"acceleration", "gyroscope", "magnetometer"};
+        int[] types = {android.hardware.Sensor.TYPE_ACCELEROMETER, android.hardware.Sensor.TYPE_GYROSCOPE, android.hardware.Sensor.TYPE_MAGNETIC_FIELD};
+        for (int i = 0; i < types.length; i++) {
+            int status = getTargetContext().getSystemService(android.hardware.SensorManager.class)
+                .getDefaultSensor(types[i]) == null ? 503 : 200;
+            String reading = expect("sensors." + sensors[i], status);
+            if (status == 200 && new JSONObject(reading).length() != 3) throw new AssertionError("Invalid sensor response");
+        }
+        if (!expect("battery.lowPower", 200).matches("true|false")) throw new AssertionError("Invalid power state");
+        JSONObject calendar = new JSONObject(expect("locale.calendar", 200));
+        if (calendar.getInt("firstWeekday") < 1 || calendar.getInt("firstWeekday") > 7) throw new AssertionError("Invalid weekday");
+        calendar.getBoolean("uses24hourClock");
         expect("clipboard.copy", 400, 42);
         expect("screen.keepAwake", 400, "false");
         for (String name : new String[]{"storage", "secure"}) {

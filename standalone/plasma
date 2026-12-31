@@ -2,7 +2,7 @@
 set -euo pipefail
 base="$(cd "$(dirname "$0")" && pwd)"
 usage() {
-  printf '%s\n' 'Blood Native Plasma' '  plasma content app-directory --version N --title TITLE --text TEXT' '  plasma kits app-directory' '  plasma size artifact [--max-bytes N] [--json]' '  plasma playground' '  plasma preview app-directory [port]' '  plasma watch ios|android app-directory [device]' '  plasma record ios|android app-directory view-path device' '  plasma trace ios|android app-directory device' '  plasma create [--minimal] name' '  plasma doctor ios|android' '  plasma build [--compact] ios|ios-sim|android [app-directory]' '  plasma run ios|android [app-directory] [device]'
+  printf '%s\n' 'Blood Native Plasma' '  plasma expo app-directory [--json]' '  plasma content app-directory --version N --title TITLE --text TEXT' '  plasma kits app-directory' '  plasma size artifact [--max-bytes N] [--json]' '  plasma playground' '  plasma preview app-directory [port]' '  plasma watch ios|android app-directory [device]' '  plasma record ios|android app-directory view-path device' '  plasma trace ios|android app-directory device' '  plasma create [--minimal] name' '  plasma doctor ios|android' '  plasma build [--compact] ios|ios-sim|android [app-directory]' '  plasma run ios|android [app-directory] [device]'
 }
 unset PLASMA_TRACE_PATH
 missing=0
@@ -14,6 +14,7 @@ case "${1:-}" in
   help|--help|-h|'') usage; exit 0 ;;
   record|trace) exec "$base/record" "$@" ;;
   watch) shift; exec python3 "$base/watch.py" "$@" ;;
+  expo) shift; exec python3 "$base/expo.py" "$@" ;;
   content) shift; exec python3 "$base/content.py" "$@" ;;
   preview)
     if [ "$#" -lt 2 ] || [ "$#" -gt 3 ] || [ ! -d "$2" ]; then usage >&2; exit 2; fi

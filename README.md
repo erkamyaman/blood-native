@@ -151,6 +151,8 @@ For the iPhone simulator, use `standalone/plasma build --compact ios-sim firstap
 
 The minimal starter sets `"kits": []` in `plasma.json`. Add `"kits": ["services"]` for networking and storage. Projects that omit `kits` keep all 12 kits. See [kit selection and size budgets](standalone/README.md#start-with-just-the-essentials).
 
+Moving an Expo project? Run `standalone/plasma expo examples/tour` or point it at your app directory. The [dependency report](standalone/README.md#check-an-expo-project) suggests native kits and flags packages to review.
+
 #### Counter build sizes
 
 We built the [same counter](standalone/tests/compact/src/main.blood) three ways with Blood 0.0.28 on arm64. All sizes are in bytes.
@@ -158,9 +160,9 @@ We built the [same counter](standalone/tests/compact/src/main.blood) three ways 
 | Artifact | Standard, all kits | Compact, all kits | Compact, no kits |
 | --- | ---: | ---: | ---: |
 | Android APK | 623,376 | 312,080 | 230,090 |
-| Android unpacked files | 1,240,778 | 578,534 | 405,614 |
-| iOS simulator app | 2,740,041 | 834,521 | 571,321 |
-| Unsigned iPhone app | 2,765,270 | 863,806 | 601,102 |
+| Android unpacked files | 1,241,418 | 579,254 | 405,614 |
+| iOS simulator app | 2,743,033 | 835,081 | 571,321 |
+| Unsigned iPhone app | 2,768,294 | 864,358 | 601,102 |
 
 Run `standalone/tests/compact/run.sh android`, then repeat with `ios-sim` and `ios` to reproduce the comparison. Android uses the default player. iOS measures the files inside the app bundle. Store downloads and installed sizes will differ.
 

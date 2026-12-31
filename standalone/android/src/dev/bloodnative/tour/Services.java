@@ -239,6 +239,16 @@ final class Services implements AutoCloseable {
                         .put("cellular", caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)).toString();
                     break;
                 }
+                case "battery.lowPower":
+                    result = Boolean.toString(activity.getSystemService(android.os.PowerManager.class).isPowerSaveMode());
+                    break;
+                case "locale.calendar": {
+                    java.util.Calendar calendar = java.util.Calendar.getInstance(activity.getResources().getConfiguration().getLocales().get(0));
+                    result = new JSONObject().put("timeZone", calendar.getTimeZone().getID())
+                        .put("firstWeekday", calendar.getFirstDayOfWeek())
+                        .put("uses24hourClock", android.text.format.DateFormat.is24HourFormat(activity)).toString();
+                    break;
+                }
                 case "locale.current": {
                     LocaleList languages = activity.getResources().getConfiguration().getLocales();
                     result = new JSONObject().put("locale", languages.get(0).toLanguageTag())
@@ -251,6 +261,15 @@ final class Services implements AutoCloseable {
                         .put("reduceMotion", !ValueAnimator.areAnimatorsEnabled())
                         .put("boldText", Build.VERSION.SDK_INT >= 31 && boldText()).toString();
                     break;
+                case "screen.orientation": {
+                    View root = activity.getWindow().getDecorView();
+                    if (root.getWidth() == 0 || root.getHeight() == 0) {
+                        finish(token, 503, "No display");
+                        return true;
+                    }
+                    result = root.getWidth() == root.getHeight() ? "square" : root.getWidth() > root.getHeight() ? "landscape" : "portrait";
+                    break;
+                }
                 case "screen.info": {
                     View root = activity.getWindow().getDecorView();
                     float scale = activity.getResources().getDisplayMetrics().density;
@@ -291,7 +310,13 @@ final class Services implements AutoCloseable {
                     if (token != 0) cancellations.put(token, () -> job.cancel(false));
                     return true;
                 case "sensors.acceleration":
-                    acceleration(token);
+                    sampleSensor(token, Sensor.TYPE_ACCELEROMETER);
+                    return true;
+                case "sensors.gyroscope":
+                    sampleSensor(token, Sensor.TYPE_GYROSCOPE);
+                    return true;
+                case "sensors.magnetometer":
+                    sampleSensor(token, Sensor.TYPE_MAGNETIC_FIELD);
                     return true;
                 case "http.fetch":
                     fetch(token, args);
@@ -411,9 +436,9 @@ final class Services implements AutoCloseable {
         return new String(cipher.doFinal(data, 12, data.length - 12), UTF_8);
     }
 
-    private void acceleration(int token) {
+    private void sampleSensor(int token, int type) {
         SensorManager manager = activity.getSystemService(SensorManager.class);
-        Sensor sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        Sensor sensor = manager.getDefaultSensor(type);
         class Sample implements SensorEventListener, Runnable {
             void stop() {
                 manager.unregisterListener(this);
@@ -422,20 +447,21 @@ final class Services implements AutoCloseable {
             @Override public void onSensorChanged(SensorEvent event) {
                 stop();
                 Map<String, Float> data = new HashMap<>();
-                data.put("x", -event.values[0] / SensorManager.GRAVITY_EARTH);
-                data.put("y", -event.values[1] / SensorManager.GRAVITY_EARTH);
-                data.put("z", -event.values[2] / SensorManager.GRAVITY_EARTH);
+                float divisor = type == Sensor.TYPE_ACCELEROMETER ? -SensorManager.GRAVITY_EARTH : 1f;
+                data.put("x", event.values[0] / divisor);
+                data.put("y", event.values[1] / divisor);
+                data.put("z", event.values[2] / divisor);
                 finish(token, 200, new JSONObject(data).toString());
             }
             @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
             @Override public void run() {
                 stop();
-                finish(token, 504, "Accelerometer timeout");
+                finish(token, 504, "Sensor timeout");
             }
         }
         Sample sample = new Sample();
         if (sensor == null || !manager.registerListener(sample, sensor, SensorManager.SENSOR_DELAY_NORMAL)) {
-            finish(token, 503, "No accelerometer");
+            finish(token, 503, "Sensor unavailable");
             return;
         }
         cancellations.put(token, sample::stop);

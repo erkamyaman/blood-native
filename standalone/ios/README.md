@@ -62,6 +62,10 @@ Bindings and results support signed 64-bit integers, finite real numbers, string
 | Call | Arguments | Result |
 | --- | --- | --- |
 | `app.info` | `[]` | JSON object with identifier, name, version and build. Missing fields are empty strings. |
+| `battery.lowPower` | `[]` | Boolean power saving mode. |
+| `locale.calendar` | `[]` | Time zone, firstWeekday (Sunday is 1) and uses24hourClock. |
+| `sensors.acceleration`, `sensors.gyroscope`, `sensors.magnetometer` | `[]` | One x, y, z reading in g, radians per second or microteslas respectively. Declare motion permission. Missing hardware returns 503 and a two second timeout returns 504. |
+| `screen.orientation` | `[]` | Layout based on display dimensions, portrait, landscape or square. |
 | `screen.info` | `[]` | Screen width and height in points and display scale. |
 | `screen.brightness` | `[]` | Current brightness from 0 to 1. Display reads return 503 when the view has no window. |
 | `screen.keepAwake` | `[true]` or `[false]` | Changes the app-wide idle timer. Send false when the activity ends. |

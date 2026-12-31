@@ -198,13 +198,15 @@ engine.onCall(505, "locale", "current", [])
 engine.onCall(506, "device", "info", [])
 engine.onCall(507, "accessibility", "state", [])
 engine.onCall(508, "battery", "state", [])
+engine.onCall(509, "sensors", "gyroscope", [])
+engine.onCall(510, "sensors", "magnetometer", [])
 let deadline = Date().addingTimeInterval(4)
-while (501...508).contains(where: { engine.responses[$0] == nil }) && Date() < deadline {
+while (501...510).contains(where: { engine.responses[$0] == nil }) && Date() < deadline {
     RunLoop.main.run(until: Date().addingTimeInterval(0.02))
 }
 precondition(engine.responses[501]?.first?.1 == 0)
 precondition(engine.responses[502]?.first?.1 == 422 && engine.responses[502]?.first?.2 == "check input")
-for id in [503,508] { precondition([200,503].contains(engine.responses[id]?.first?.1 ?? -1)) }
+for id in [503,508,509,510] { precondition([200,503].contains(engine.responses[id]?.first?.1 ?? -1)) }
 for id in 504...507 {
     let reply = engine.responses[id]!.first!
     precondition(reply.0 && reply.1 == 200)
@@ -322,7 +324,15 @@ func checkSystem() {
     let size = try! JSONSerialization.jsonObject(with: Data(screen.utf8)) as! [String: Double]
     precondition(size == ["width": 420, "height": 920, "scale": 3])
     precondition(Double(request(703, "screen", "brightness")) == 0.65)
+    precondition(request(711, "screen", "orientation") == "portrait")
+    display = DisplayState(width: 920, height: 420, scale: 3, brightness: 0.65)
+    precondition(request(712, "screen", "orientation") == "landscape")
+    precondition(["true", "false"].contains(request(713, "battery", "lowPower")))
+    let calendar = request(714, "locale", "calendar")
+    let settings = try! JSONSerialization.jsonObject(with: Data(calendar.utf8)) as! [String: Any]
+    precondition(settings["uses24hourClock"] is Bool && (1...7).contains(settings["firstWeekday"] as! Int))
     display = nil
+    _ = request(715, "screen", "orientation", status: 503)
     _ = request(704, "screen", "brightness", status: 503)
     _ = request(705, "screen", "keepAwake", [true])
     precondition(awake)
