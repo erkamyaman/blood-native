@@ -21,7 +21,7 @@ Choose **Preview sample**, then **Apply**. Restart the app to check persistence.
 2. Host the file at an HTTPS URL you control. Return the JSON directly and configure cache revalidation. The command only prints JSON.
 3. Set `SOURCE` in `standalone/updates/src/main.blood` to the HTTPS URL and rebuild. **Check for updates** now requests that file. Publish future text changes at the same URL with increasing version numbers.
 
-The example accepts schema 1 and app name `bulletin`. When adapting it, change the app name in the validator, bundled content and `plasma.name` together. Keep the services kit for HTTP and storage. Limits are 96 UTF-8 bytes for the title, 1,024 for the text and 8,192 for the JSON body after download. The server should also limit response size. This example trusts the configured HTTPS origin and has no independent signature verification.
+The example accepts schema 1 and app name `bulletin`. When adapting it, change the app name in the validator, bundled content, both default cards in `History` and `plasma.name` together. Keep the services kit for HTTP and storage. Limits are 96 UTF-8 bytes for the title, 1,024 for the text and 8,192 for the JSON body after download. The server should also limit response size. This example trusts the configured HTTPS origin and has no independent signature verification.
 
 The feed is for display text only. It cannot replace Blood code, install packages or change native permissions. A new executable still requires a native release.
 

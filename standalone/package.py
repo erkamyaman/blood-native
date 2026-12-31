@@ -92,6 +92,7 @@ def build_kits(app, out, platform):
              '-keep class ' + prefix + 'MainActivity { <methods>; }']
     (out / 'services.pro').write_text('\n'.join(rules)+'\n')
     flags = ['package dev.bloodnative.tour;', 'final class Kits {']
+    flags.append('    static final boolean LOCATION = ' + str('location' in permissions).lower() + ';')
     for key, name in radios.items():
         flags.append(f'    static final boolean {name.upper()} = {str(key in permissions).lower()};')
     for name in kits.values():

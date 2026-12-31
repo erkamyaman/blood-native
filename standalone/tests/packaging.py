@@ -67,6 +67,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assert info['NFCReaderUsageDescription'] == 'Read a tag.'
     assert 'NSBluetoothAlwaysUsageDescription' not in info
     assert permissions(manifest) == {'INTERNET','ACCESS_NETWORK_STATE','NFC'}
+    disabled({'kits':[], 'permissions':{'bluetooth':'Find.', 'location':'Locate.'}})
+    assert 'boolean LOCATION = true;' in (app / 'Kits.java').read_text()
+    disabled({'kits':[], 'permissions':{'bluetooth':'Find.'}})
+    assert 'boolean LOCATION = false;' in (app / 'Kits.java').read_text()
     radios = disabled({'kits':[], 'permissions':{'nfc':'Read.'}})
     assert (app / 'radios.txt').read_text().splitlines() == ['TagReader']
     assert radios == disabled({'kits':[]})

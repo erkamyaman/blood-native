@@ -239,8 +239,11 @@ final class Renderer {
         };
     }
 
+    private static final Object MISSING_KIT = new Object();
+
     private View missingKit(Context context, String name) {
         TextView label = new TextView(context);
+        label.setTag(MISSING_KIT);
         label.setText("Enable " + name + " in plasma.json");
         return label;
     }
@@ -365,7 +368,7 @@ final class Renderer {
                 int limit = num(n,"maxLength",0);
                 field.setFilters(limit > 0 ? new InputFilter[]{new InputFilter.LengthFilter(limit)} : new InputFilter[0]);
             } else {
-                String label = contents(n);
+                String label = text.getTag() == MISSING_KIT ? text.getText().toString() : contents(n);
                 if(!label.contentEquals(text.getText())) text.setText(label);
                 int lines = num(n,"numberOfLines",0);
                 text.setMaxLines(lines == 0 ? Integer.MAX_VALUE : lines);
@@ -794,6 +797,7 @@ final class Renderer {
     }
 
     private static Playback playback() throws ReflectiveOperationException {
+        if (!Kits.FILMVIEW) throw new IllegalStateException("Video kit disabled");
         try {
             return Class.forName("dev.bloodnative.tour.Media3Playback").asSubclass(Playback.class)
                 .getDeclaredConstructor().newInstance();

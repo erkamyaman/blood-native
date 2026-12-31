@@ -34,7 +34,10 @@ private final class BluetoothLE: NSObject, CBCentralManagerDelegate, CBPeriphera
         timeout = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: work)
         manager = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionShowPowerAlertKey:false])
-        return { [weak self] in self?.stop() }
+        return { [weak self] in
+            guard self?.timeout === work else { return }
+            self?.stop()
+        }
         #endif
     }
 

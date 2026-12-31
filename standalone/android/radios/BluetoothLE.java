@@ -16,9 +16,14 @@ final class BluetoothLE {
     private final Activity activity;
     private final Engine engine;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final String[] permissions = Build.VERSION.SDK_INT >= 31
-        ? new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}
-        : new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+    private final String[] permissions = scanPermissions();
+
+    private static String[] scanPermissions() {
+        if (Build.VERSION.SDK_INT < 31) return new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+        if (Kits.LOCATION) return new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION};
+        return new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT};
+    }
     private Job current;
     private boolean asking;
 

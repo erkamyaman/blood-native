@@ -28,7 +28,7 @@ pub struct State {
 }
 
 @derive(Eq)
-pub enum Msg { Restore(u32,str), Check, Received(bool,str), Apply, Undo, Cancel, Written(bool) }
+pub enum Msg { Restore(u32,str), Retry, Check, Received(bool,str), Apply, Undo, Cancel, Written(bool) }
 
 priv fn valid(card: Card) -> bool {
     card.app == "bulletin" && card.schema == 1 && card.version >= 0 && card.version <= 2100000000 &&
@@ -51,15 +51,19 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match msg {
         .Restore(status, raw) => {
             if s.phase != "load" { return }
-            s.phase = "idle"
-            if status == 404 { return }
-            s.notice = "Using built-in bulletin"
+            if status == 404 { s.phase = "idle"; return }
+            s.phase = "blocked"
+            s.notice = "Could not load saved bulletin"
             if status != 200 || raw.len() > 16384 { return }
             let h = std.json.decode<History>(raw.clone()) catch { _ => { return } }
             if valid(h.active) && valid(h.previous) && h.high >= h.active.version && h.high <= 2100000000 && h.previous.version <= h.active.version {
+                s.phase = "idle"
                 s.saved = h.clone()
                 s.notice = ""
             }
+        }
+        .Retry => {
+            if s.phase == "blocked" { s.notice = ""; s.phase = "load" }
         }
         .Check => {
             if s.phase != "idle" { return }
@@ -106,6 +110,7 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
         v.text("info", "${s.notice}  v${card.version}", native.Style { font_size: 14.0 })
         v.text("title", card.title, native.Style { font_size: 28.0 })
         v.text("body", card.text, native.Style { font_size: 16.0 })
+        if s.phase == "blocked" { v.button("retry", "Retry", .Retry, action) }
         if s.phase == "idle" {
             v.button("check", if SOURCE == "" { "Preview sample" } else { "Check for updates" }, .Check, action)
             if s.saved.previous.version < s.saved.active.version { v.button("undo", "Roll back", .Undo, action) }
@@ -113,6 +118,18 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
         if s.phase == "preview" { v.button("apply", "Apply", .Apply, action) }
         if s.phase == "preview" || s.phase == "fetch" { v.button("cancel", "Cancel", .Cancel, action) }
     }
+}
+
+test "read errors and invalid history block changes until a retry succeeds" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("storage",500,"")
+    assert !t.has("screen/check")
+    t.tap("screen/retry")
+    t.reply("storage",200,"oops")
+    assert !t.has("screen/check")
+    t.tap("screen/retry")
+    t.reply("storage",200,std.json.encode(History {}))
+    assert t.has("screen/check")
 }
 
 test "preview cancel save restart and roll back" {

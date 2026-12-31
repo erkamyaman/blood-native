@@ -18,7 +18,7 @@ def measure(path, minimal=False):
             assert b'Landroid/bluetooth/le/ScanCallback;' not in dex
             assert b'Landroid/nfc/NfcAdapter;' not in dex
             if minimal:
-                for radio in ('BluetoothLE', 'TagReader'):
+                for radio in ('BluetoothLE', 'TagReader', 'Renderer$SystemPlayback'):
                     assert f'Ldev/bloodnative/tour/{radio};'.encode() not in dex, radio
             assert ('assets/ZXing-LICENSE.txt' in names) != minimal
             assert (b'QRCodeReader;' in dex) != minimal

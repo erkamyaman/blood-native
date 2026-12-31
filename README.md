@@ -160,9 +160,9 @@ We built the [same counter](standalone/tests/compact/src/main.blood) three ways 
 | Artifact | Standard, all kits | Compact, all kits | Compact, no kits |
 | --- | ---: | ---: | ---: |
 | Android APK | 623,376 | 312,080 | 230,090 |
-| Android unpacked files | 1,241,418 | 579,254 | 405,614 |
-| iOS simulator app | 2,743,033 | 835,081 | 571,321 |
-| Unsigned iPhone app | 2,768,294 | 864,358 | 601,102 |
+| Android unpacked files | 1,241,570 | 579,382 | 405,070 |
+| iOS simulator app | 2,743,033 | 835,081 | 571,257 |
+| Unsigned iPhone app | 2,768,294 | 864,358 | 584,662 |
 
 Run `standalone/tests/compact/run.sh android`, then repeat with `ios-sim` and `ios` to reproduce the comparison. Android uses the default player. iOS measures the files inside the app bundle. Store downloads and installed sizes will differ.
 
