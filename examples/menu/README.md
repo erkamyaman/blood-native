@@ -4,11 +4,11 @@ A list where holding a row offers Copy and Share. The chosen one comes back to B
 
 On Android the menu is the Jetpack Compose `DropdownMenu` of `@expo/ui`, drawn with `v.native`. It is open because `src/main.blood` draws it, and Back or a tap outside sends a message that stops drawing it. On iOS and in the browser, holding a row asks with the same choices in `cmds.ask`.
 
-Each row also has both choices as `v.action`, so a screen reader can use them without opening the menu.
+Each row also has both choices as `v.action`, for TalkBack and VoiceOver to use without the menu. The browser does not offer these actions. There, focus a row and hold Enter to get the question.
 
 ## Run the tests
 
-From the repository root, with dependencies installed:
+From the repository root, with dependencies and [Blood](../../README.md#start) installed:
 
 ```sh
 node packages/blood-native/bin/blood-native.mjs test --project examples/menu
