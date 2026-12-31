@@ -1,0 +1,205 @@
+namespace app
+
+@derive(Eq)
+pub struct Item {
+    pub id: u64 = 0
+    pub name: str = ""
+}
+
+@derive(Copy, Eq)
+pub enum Verb { Copy, Share }
+
+pub struct State {
+    items: Vec<Item> = [
+        Item { id: 1, name: "Bread" }
+        Item { id: 2, name: "Apples" }
+        Item { id: 3, name: "Coffee" }
+    ]
+    open: u64 = 0
+    done: str = ""
+}
+
+@derive(Copy, Eq)
+pub enum Msg {
+    Open(u64)
+    Close
+    Act(u64, Verb)
+    Ask(u64)
+    Reverse
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Open(id) => {
+            s.open = id
+            cmds.haptic(.Medium)
+        }
+        .Close => { s.open = 0 }
+        .Act(id, verb) => {
+            s.open = 0
+            run(mut s, id, verb, mut cmds)
+        }
+        .Ask(id) => {
+            cmds.ask(name_of(s, id), "", [
+                native.Choice<Msg> { label: "Copy", msg: .Act(id, .Copy) }
+                native.Choice<Msg> { label: "Share", msg: .Act(id, .Share) }
+                native.Choice<Msg> { label: "Cancel", msg: .Close, cancel: true }
+            ])
+        }
+        .Reverse => {
+            let turned: Vec<Item> = []
+            for i in 0..s.items.len() {
+                let item = s.items[s.items.len() - 1 - i].clone()
+                turned.push(move item)
+            }
+            s.items = move turned
+        }
+    }
+}
+
+priv fn name_of(s: State, id: u64) -> str {
+    for i in 0..s.items.len() {
+        if s.items[i].id == id { return s.items[i].name.clone() }
+    }
+    ""
+}
+
+priv fn run(mut s: State, id: u64, verb: Verb, mut cmds: native.Cmds<Msg>) {
+    let name = name_of(s, id)
+    if name.is_empty() { return }
+    match verb {
+        .Copy => {
+            cmds.copy_text(name)
+            s.done = "Copied $name"
+            cmds.announce(s.done)
+        }
+        .Share => {
+            cmds.share(name)
+            s.done = "Sharing $name"
+        }
+    }
+}
+
+const BLOOD: native.Color = native.rgb(0xC4122F)
+const PAGE: native.Style = native.Style { padding: 20.0, gap: 12.0 }
+const BUTTON: native.Style = native.Style { padding_y: 14.0, radius: 14.0, background: BLOOD, color: native.WHITE, font_size: 17.0, weight: .Semibold, press_scale: 0.97 }
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let ink = if v.env.dark { native.rgb(0xF7F1F1) } else { native.rgb(0x16090C) }
+    let paper = if v.env.dark { native.rgb(0x100B0C) } else { native.rgb(0xF3F4F6) }
+    let card = if v.env.dark { native.rgb(0x221A1C) } else { native.WHITE }
+    v.stack("nav") { v =>
+        v.screen("list", native.Screen { title: "Menu", background: paper }) { v =>
+            v.scroll("page", PAGE) { v =>
+                v.text("hint", "Hold a row to copy or share it", native.Style { font_size: 15.0, color: ink.fade(0.65) })
+                for i in 0..s.items.len() { row(s, mut v, i, ink, card) }
+                v.button("reverse", "Reverse order", .Reverse, BUTTON)
+                if !s.done.is_empty() { v.text("done", s.done, native.Style { font_size: 17.0, color: ink }) }
+            }
+        }
+    }
+}
+
+priv fn row(s: State, mut v: native.View<Msg>, i: u64, ink: native.Color, card: native.Color) {
+    let id = s.items[i].id
+    let android = v.env.platform is .Android
+    v.row("$id", native.Style { padding: 18.0, radius: 14.0, background: card, press_opacity: 0.6 }) { v =>
+        v.on_long_press(if android { .Open(id) } else { .Ask(id) })
+        v.action("copy", "Copy", .Act(id, .Copy))
+        v.action("share", "Share", .Act(id, .Share))
+        v.text("name", s.items[i].name, native.Style { font_size: 17.0, weight: .Semibold, color: ink })
+        if android && s.open == id { menu(mut v, id) }
+    }
+}
+
+priv fn menu(mut v: native.View<Msg>, id: u64) {
+    v.native("anchor", "ExpoUI.HostView", "{}", native.Style { position: .Absolute, right: 18.0, bottom: 0.0, width: 1.0, height: 1.0 }) { v =>
+        v.native("menu", "ExpoUI.DropdownMenuView", "{\"expanded\":true}", native.Style {}) { v =>
+            v.on_event("onDismissRequest") { move _ => .Close }
+            v.native("items", "ExpoUI.SlotView", "{\"slotName\":\"items\"}", native.Style {}) { v =>
+                entry(mut v, "copy", "Copy", .Act(id, .Copy))
+                entry(mut v, "share", "Share", .Act(id, .Share))
+            }
+        }
+    }
+}
+
+priv fn entry(mut v: native.View<Msg>, key: str, label: str, move msg: Msg) {
+    v.native(key, "ExpoUI.DropdownMenuItemView", "{}", native.Style {}) { v =>
+        v.on_event("onItemPressed") { move _ => msg }
+        v.native("text", "ExpoUI.SlotView", "{\"slotName\":\"text\"}", native.Style {}) { v =>
+            v.native("words", "ExpoUI.TextView", "{\"text\":${native.quoted(label)}}", native.Style {}) { _ => }
+        }
+    }
+}
+
+const ITEM: str = "nav/list/page"
+
+priv fn android() -> native.Test<State, Msg> {
+    native.Test.open_in<State, Msg>(State {}, native.Env { platform: .Android }, draw, on)
+}
+
+priv fn choose(mut t: native.Test<State, Msg>, id: u64, choice: str) {
+    t.view_event("$ITEM/$id/anchor/menu/items/$choice", "onItemPressed", "{}")
+}
+
+test "a choice in the menu acts on the row that was held" {
+    let t = android()
+    t.hold("$ITEM/2")
+    assert t.has("$ITEM/2/anchor/menu")
+    assert !t.has("$ITEM/1/anchor")
+    choose(mut t, 2, "copy")
+    assert t.called("clipboard", "copy") == "[\"Apples\"]"
+    assert t.called("share", "text") == ""
+    assert t.text("$ITEM/done") == "Copied Apples"
+    assert !t.has("$ITEM/2/anchor")
+}
+
+test "share sends only the share" {
+    let t = android()
+    t.hold("$ITEM/3")
+    choose(mut t, 3, "share")
+    assert t.called("share", "text") == "[\"Coffee\"]"
+    assert t.called("clipboard", "copy") == ""
+}
+
+test "closing the menu does nothing" {
+    let t = android()
+    t.hold("$ITEM/1")
+    t.view_event("$ITEM/1/anchor/menu", "onDismissRequest", "{}")
+    assert !t.has("$ITEM/1/anchor")
+    assert t.called("clipboard", "copy") == ""
+    assert t.called("share", "text") == ""
+    assert !t.has("$ITEM/done")
+}
+
+test "the menu stays with its row when the rows reorder" {
+    let t = android()
+    t.hold("$ITEM/1")
+    t.tap("$ITEM/reverse")
+    assert t.has("$ITEM/1/anchor/menu")
+    assert !t.has("$ITEM/3/anchor")
+    choose(mut t, 1, "copy")
+    assert t.called("clipboard", "copy") == "[\"Bread\"]"
+    t.hold("$ITEM/1")
+    choose(mut t, 1, "share")
+    assert t.called("share", "text") == "[\"Bread\"]"
+}
+
+test "a screen reader has both choices without the menu" {
+    let t = android()
+    t.act("$ITEM/2", "copy")
+    assert t.called("clipboard", "copy") == "[\"Apples\"]"
+    assert !t.has("$ITEM/2/anchor")
+    t.act("$ITEM/3", "share")
+    assert t.called("share", "text") == "[\"Coffee\"]"
+}
+
+test "elsewhere a long press asks with the same choices" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.hold("$ITEM/2")
+    assert !t.has("$ITEM/2/anchor")
+    assert t.called("clipboard", "copy") == ""
+    t.reply("alert", 1, "Share")
+    assert t.called("share", "text") == "[\"Apples\"]"
+}

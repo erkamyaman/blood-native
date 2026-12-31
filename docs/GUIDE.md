@@ -809,6 +809,8 @@ test "a press on the map" {
 }
 ```
 
+[`examples/menu`](../examples/menu) draws the Android menu of `@expo/ui` this way: holding a row opens it with Copy and Share, and the chosen one comes back with the row's id. On iOS and in the browser, holding the row asks with the same choices. `v.action` gives TalkBack and VoiceOver both without the menu.
+
 ## Motion
 
 `v.spring` returns the value for this moment and keeps the screen drawing until it rests. The first argument is a key, the second is where it should go.
