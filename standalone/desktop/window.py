@@ -2,7 +2,7 @@ import sys
 import tkinter as tk
 from pathlib import Path
 
-from runtime import Runtime
+from runtime import Runtime, pack
 
 
 def px(props, key, default=0):
@@ -24,7 +24,9 @@ class Window:
         self.runtime = runtime
         self.widgets = {}
         self.pending = None
+        self.field = None
         self.size = None
+        self.timers = {}
         self.error = None
         root.geometry("680x500")
         root.minsize(320, 260)
@@ -41,7 +43,20 @@ class Window:
             self.runtime.resize(*self.size)
             self.schedule()
 
+    def fire(self, token):
+        self.timers.pop(token)
+        self.runtime.step(pack(4, token))
+        self.schedule()
+
     def schedule(self):
+        for token, delay in self.runtime.timer_requests:
+            if token in self.timers:
+                self.root.after_cancel(self.timers.pop(token))
+            if delay is not None:
+                self.timers[token] = self.root.after(
+                    max(0, round(delay)), self.fire, token
+                )
+        self.runtime.timer_requests.clear()
         if self.pending is None:
             self.pending = self.root.after_idle(self.render)
 
@@ -58,6 +73,18 @@ class Window:
 
     def change(self, i, value):
         self.runtime.change(i, value)
+        self.schedule()
+
+    def field_event(self, i, name):
+        if name == "topFocus":
+            if self.field == i:
+                return
+            self.field = i
+        elif name == "topBlur":
+            if self.field != i:
+                return
+            self.field = None
+        self.runtime.field_event(i, name)
         self.schedule()
 
     def text(self, i):
@@ -113,6 +140,9 @@ class Window:
                 state="normal" if props.get("editable", True) else "disabled",
             )
             w.value = value
+            w.bind("<FocusIn>", lambda _: self.field_event(i, "topFocus"))
+            w.bind("<FocusOut>", lambda _: self.field_event(i, "topBlur"))
+            w.bind("<Return>", lambda _: self.field_event(i, "topSubmitEditing"))
             value.trace_add(
                 "write", lambda name, *_: self.change(i, self.root.getvar(name))
             )
@@ -173,15 +203,37 @@ class Window:
         focused = self.root.focus_get()
         key = next((i for i, w in self.widgets.items() if focused is w), None)
         cursor = focused.index("insert") if isinstance(focused, tk.Entry) else None
+        selection = None
+        if isinstance(focused, tk.Entry):
+            if focused.selection_present():
+                selection = focused.index("sel.first"), focused.index("sel.last")
+            focused.unbind("<FocusOut>")
         for child in self.root.winfo_children():
             child.destroy()
         self.widgets.clear()
         self.build(self.root, self.runtime.root).pack(fill="both", expand=True)
+        request = self.runtime.focus_request
+        self.runtime.focus_request = None
+        if request and request[0] == "blur" and self.field == request[1]:
+            self.root.focus_set()
+            self.field_event(request[1], "topBlur")
+            return
+        if (
+            request
+            and request[0] == "focus"
+            and isinstance(self.widgets.get(request[1]), tk.Entry)
+        ):
+            self.widgets[request[1]].focus_set()
+            return
         if key in self.widgets:
             widget = self.widgets[key]
             widget.focus_set()
             if cursor is not None and isinstance(widget, tk.Entry):
                 widget.icursor(cursor)
+                if selection:
+                    widget.selection_range(*selection)
+        if self.field not in self.widgets:
+            self.field = None
 
 
 def smoke(window, title):
@@ -201,10 +253,26 @@ def smoke(window, title):
         for letter in "Ada":
             find(tk.Entry).insert("end", letter)
         find(tk.Label, "Welcome, Ada")
+        field = find(tk.Entry)
+        field.focus_force()
+        field = find(tk.Entry)
+        field.selection_range(0, 2)
+        window.root.geometry("740x530")
+        window.root.after(200, window.root.quit)
+        window.root.mainloop()
+        field = find(tk.Entry)
+        if not field.selection_present() or field.index("sel.last") != 2:
+            raise RuntimeError("Resize lost text selection")
+        field.event_generate("<Return>")
+        find(tk.Label, "Welcome, Ada")
+        if window.field is not None:
+            raise RuntimeError("Submit did not dismiss focus")
         find(tk.Checkbutton).invoke()
         find(tk.Label, "Notifications paused")
         find(tk.Button, "Reset").invoke()
         find(tk.Label, "Welcome")
+        if window.root.focus_get() is not find(tk.Entry):
+            raise RuntimeError("Reset did not focus name")
         if find(tk.Checkbutton).value.get() or find(tk.Entry).get():
             raise RuntimeError("Reset did not clear the form")
     else:

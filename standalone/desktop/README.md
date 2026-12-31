@@ -27,7 +27,7 @@ Keep the entire output folder together. It contains Python, Tk and the Blood lib
 
 ## Test
 
-Run `python standalone/desktop/check.py` after installing the packager. On headless Linux use `xvfb-run -a python standalone/desktop/check.py`. The checks build and launch both examples from source and as bundles. They press More twice and Less once, resize the window, type into a field, toggle a switch and reset the form. Each bundle must fit within 48 MiB, counting regular files once and excluding symlinks.
+Run `python standalone/desktop/check.py` after installing the packager. On headless Linux use `xvfb-run -a python standalone/desktop/check.py`. The checks build and launch both examples from source and as bundles. They press More twice and Less once, resize the window, type into a field, check selection and focus, submit with Return, toggle a switch and reset the form. Each bundle must fit within 48 MiB, counting regular files once and excluding symlinks.
 
 ## Scope
 

@@ -7,20 +7,23 @@ pub struct State {
 }
 
 @derive(Eq)
-pub enum Msg { Name(str), Quiet(bool), Reset }
+pub enum Msg { Name(str), Quiet(bool), Submit, Reset }
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match msg {
         .Name(value) => { s.name = value.clone() }
         .Quiet(value) => { s.quiet = value }
-        .Reset => { s.name = ""; s.quiet = false }
+        .Submit => { cmds.blur() }
+        .Reset => { s.name = ""; s.quiet = false; cmds.focus("screen/name") }
     }
 }
 
 pub fn draw(s: State, mut v: native.View<Msg>) {
     v.col("screen", native.Style { flex: 1.0, padding_x: 48.0, justify: .Center, gap: 18.0 }) { v =>
         v.text("title", if s.name == "" { "Welcome" } else { "Welcome, ${s.name}" }, native.Style { font_size: 32.0, weight: .Bold })
+        v.text("label", "Your name", native.Style { font_size: 16.0 })
         v.field("name", s.name, native.Field { placeholder: "Your name" }, native.Style { height: 44.0, font_size: 18.0 }) { move t => .Name(move t) }
+        v.on_submit(.Submit)
         v.row("options", native.Style { gap: 12.0 }) { v =>
             v.switch("quiet", s.quiet, native.rgb(0xC4122F)) { on => .Quiet(on) }
             v.text("status", if s.quiet { "Notifications paused" } else { "Pause notifications" }, native.Style { font_size: 16.0 })

@@ -60,6 +60,8 @@ class Runtime:
         self.listeners = {}
         self.names = {}
         self.typed = 0
+        self.timer_requests = []
+        self.focus_request = None
         self.root = None
         self.measure = None
         self.lib = c.CDLL(path)
@@ -141,10 +143,16 @@ class Runtime:
                 args = json.loads(out.string())
                 if command == "setTextAndSelection":
                     self.nodes[slot]["props"]["text"] = args[1]
+                elif command in ("focus", "blur"):
+                    self.focus_request = (command, slot)
                 elif command == "setValue":
                     self.nodes[slot]["props"]["value"] = args[0]
                 else:
                     raise ValueError(f"Unsupported desktop command {command}")
+            elif op == 10:
+                self.timer_requests.append((out.word(), out.word("<f")))
+            elif op == 11:
+                self.timer_requests.append((out.word(), None))
             elif op == 13:
                 out.word()
                 out.word()
@@ -193,6 +201,11 @@ class Runtime:
                     self.step(
                         pack(6, slot, float(x), float(y), float(width), float(height))
                     )
+
+    def field_event(self, i, name):
+        if name in self.listeners and i in self.nodes:
+            key, _ = self.listeners[name]
+            self.step(pack(3, key, i, 0))
 
     def change(self, i, value):
         key, _ = self.listeners["topChange"]

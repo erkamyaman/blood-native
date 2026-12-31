@@ -20,7 +20,7 @@ jobs:
           - os: windows-2025
             archive: windows-x86_64.zip
             sha: 096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b
-          - os: macos-15
+          - os: macos-latest
             archive: macos-arm64.tar.gz
             sha: 67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1
     runs-on: ${{ matrix.os }}
