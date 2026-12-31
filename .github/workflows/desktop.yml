@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   desktop:
+    name: Desktop on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -41,7 +42,7 @@ jobs:
           python -c 'import hashlib,os,sys; sys.exit(hashlib.sha256(open(os.environ["ARCHIVE"],"rb").read()).hexdigest()!=os.environ["SHA"])'
           mkdir compiler
           if [[ "$ARCHIVE" == *.zip ]]; then
-            unzip -q "$ARCHIVE" -d compiler
+            python -m zipfile -e "$ARCHIVE" compiler
           else
             tar xzf "$ARCHIVE" -C compiler
           fi

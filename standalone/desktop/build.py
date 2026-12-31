@@ -69,6 +69,7 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
                 "PyInstaller",
                 "--windowed",
                 "--onedir",
+                *(["--strip"] if sys.platform == "linux" else []),
                 "--name",
                 program,
                 "--distpath",
