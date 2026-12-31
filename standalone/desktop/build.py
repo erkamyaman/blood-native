@@ -14,10 +14,8 @@ mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--smoke", action="store_true")
 mode.add_argument("--bundle", type=Path, metavar="OUTPUT")
 args = parser.parse_args()
-if importlib.util.find_spec("PySide6") is None:
-    parser.error(
-        "Install Qt with python -m pip install -r standalone/desktop/requirements.txt"
-    )
+if importlib.util.find_spec("_tkinter") is None:
+    parser.error("Install Python with Tk support (see standalone/desktop/README.md)")
 if not shutil.which("blood"):
     parser.error("Install Blood 0.0.28 and put blood on PATH")
 source = args.app.resolve() / "src"

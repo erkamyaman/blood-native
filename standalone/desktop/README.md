@@ -1,42 +1,34 @@
-# Plasma desktop preview
+# Plasma desktop
 
-Run a Blood app in a Qt Widgets window. The desktop host builds the same Blood source as the mobile app and loads its native shared library. Blood owns state and handles events. Python and Qt render the controls. No web server or WebView runs.
+Run the same Blood app on macOS, Windows and Linux. Blood handles state and events in a native shared library. Python renders the controls with Tk. Only open trusted projects because the build runs local native code.
 
-From the repository root with Blood 0.0.28 and Python 3.13 on your path, run:
+## Run from the repository root
 
-```sh
-python3 -m venv .build/desktop-env
-source .build/desktop-env/bin/activate
-python -m pip install -r standalone/desktop/requirements.txt
-standalone/plasma desktop examples/counter
-standalone/plasma desktop standalone/desktop/form
-```
-
-Close the first window to run the next command. The form edits a local greeting and a switch. It never changes system notification settings. Only run projects you trust. Each launch compiles and runs native code locally.
-
-## What works
-
-The preview supports rows, columns, labels, buttons, single-line text fields and switches. Click a button or type in the field to send events to the Blood app. Resizing updates the window dimensions in `v.env`. The host uses Qt layouts and the iOS compatibility value for `v.env.platform`, so avoid branches that assume UIKit is available.
-
-The examples have been tested on macOS. Windows and Linux library paths are included but unverified. Use `python standalone/desktop/build.py examples/counter` on systems without Bash. This is a development host. Scrolling, animated frames, gestures, native service calls and full mobile style parity are outside this preview. Unsupported operations display an error.
-
-## Bundle a local app
-
-Install the optional packager inside the same environment. Pick a new output path each time.
+Install Blood 0.0.28 and Python 3.13 with Tk. Check that `blood --version` works and `python -m tkinter` opens a window. On Windows install LLVM and Visual Studio Build Tools with the C++ workload and Windows SDK. On Linux install clang and the Tk package for your Python version, and use a graphical session. On macOS install Xcode command line tools and a Tk-enabled Python.
 
 ```sh
-python -m pip install PyInstaller==6.22.3
-standalone/plasma desktop examples/counter --bundle .build/desktop/Counter.app
-.build/desktop/Counter.app/Contents/MacOS/Counter --smoke
+python standalone/desktop/build.py examples/counter
+python standalone/desktop/build.py standalone/desktop/form
 ```
 
-On macOS, open Counter.app from Finder. The bundle includes Python, Qt and the compiled Blood library so you can close the development shell. Packaging adds significant size. The command builds for the current host. It does not configure distribution signing or notarization. On Linux and Windows use an output directory without the .app suffix and keep its contents together.
+Use python3 if needed. With Bash you can also run `standalone/plasma desktop examples/counter`. Close the first window before starting the next app.
 
-## Repeat the checks
+## Package for the current system
 
-```sh
-standalone/plasma desktop examples/counter --smoke
-standalone/plasma desktop standalone/desktop/form --smoke
-```
+Install the packager in a virtual environment with `python -m pip install -r standalone/desktop/requirements.txt`. Choose a new output path.
 
-The counter check presses More twice and Less once, then resizes and checks the value again. The form check enters a name, changes the switch and resets both fields. For a headless run, set `QT_QPA_PLATFORM=offscreen` before running the checks.
+| System | Command | Open |
+| --- | --- | --- |
+| macOS | `python standalone/desktop/build.py examples/counter --bundle dist/Counter.app` | Counter.app |
+| Windows | `python standalone/desktop/build.py examples/counter --bundle dist/Counter` | dist/Counter/Counter.exe |
+| Linux | `python standalone/desktop/build.py examples/counter --bundle dist/Counter` | dist/Counter/Counter |
+
+Keep the entire output folder together. It contains Python, Tk and the Blood library. Build on each target OS. Distribution signing, notarization and installers are separate steps.
+
+## Test
+
+Run `python standalone/desktop/check.py` after installing the packager. On headless Linux use `xvfb-run -a python standalone/desktop/check.py`. The checks build and launch both examples from source and as bundles. They press More twice and Less once, resize the window, type into a field, toggle a switch and reset the form. Each bundle must fit within 48 MiB, counting regular files once and excluding symlinks.
+
+## Scope
+
+This preview supports rows, columns, labels, buttons, single-line fields and switches. It uses Tk layout and the iOS compatibility value for `v.env.platform`. Avoid branches that assume UIKit is available. Scrolling, animation, gestures, native service calls and full mobile style parity are outside the preview.

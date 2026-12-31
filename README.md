@@ -127,7 +127,7 @@ To try Android video playback with Media3 ExoPlayer, run `PLASMA_MEDIA3=1 standa
 
 ### Try the desktop preview
 
-Run the same [counter](examples/counter) in a Qt window with `standalone/plasma desktop examples/counter`. The [desktop setup](standalone/desktop/README.md) includes a form with a text field and switch. This early preview has been tested on macOS. Windows and Linux are unverified.
+Run the same [counter](examples/counter) on macOS, Windows or Linux with `python standalone/desktop/build.py examples/counter`. The [desktop guide](standalone/desktop/README.md) covers Tk setup, packaging, supported controls and a form example.
 
 ### Try nearby devices and content updates
 
