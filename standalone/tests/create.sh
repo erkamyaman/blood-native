@@ -6,6 +6,9 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 "$root/standalone/plasma" create firstapp
+"$root/standalone/plasma" create --minimal leanapp
+"$root/standalone/plasma" kits leanapp | grep -Fx 'Included kits  none'
+"$root/standalone/plasma" kits firstapp | grep -Fx 'Excluded kits  none'
 test -f firstapp/src/main.blood
 test "$(cat firstapp/plasma.json)" = "{}"
 test -f firstapp/src/package.blood

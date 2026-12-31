@@ -382,9 +382,15 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
 
     func stopMedia() {
         for view in views.values {
+            #if !WITHOUT_FilmView
             (view as? FilmView)?.clearPlayer()
+            #endif
+            #if !WITHOUT_Camera
             (view as? CameraView)?.removeFromSuperview()
+            #endif
+            #if !WITHOUT_LiquidView
             (view as? LiquidView)?.isHidden = true
+            #endif
         }
     }
 
@@ -414,8 +420,18 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             guard let scroll = view as? UIScrollView else { return }
             scroll.setContentOffset(CGPoint(x: max(0, scroll.contentSize.width - scroll.bounds.width), y: max(0, scroll.contentSize.height - scroll.bounds.height)), animated: args.first as? Bool ?? false)
         case "flashScrollIndicators": (view as? UIScrollView)?.flashScrollIndicators()
+        #if !WITHOUT_FilmView
         default: (view as? FilmView)?.call(name, args)
+        #else
+        default: break
+        #endif
         }
+    }
+
+    private func missingKit(_ name: String) -> UIView {
+        let label = UILabel()
+        label.text = "Enable \(name) in plasma.json"
+        return label
     }
 
     private func create(_ node: Node) -> UIView {
@@ -441,10 +457,26 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             }, for: .editingChanged)
             return field
         case "ActivityIndicatorView": return UIActivityIndicatorView(style: .medium)
+        #if !WITHOUT_Camera
         case "ExpoCamera": return CameraView(frame: .zero)
+        #else
+        case "ExpoCamera": return missingKit("camera")
+        #endif
+        #if !WITHOUT_FilmView
         case "ExpoVideo": return FilmView(frame: .zero)
+        #else
+        case "ExpoVideo": return missingKit("video")
+        #endif
+        #if !WITHOUT_LiquidView
         case "RNCWebView": return LiquidView(frame: .zero)
+        #else
+        case "RNCWebView": return missingKit("liquid")
+        #endif
+        #if !WITHOUT_VectorView
         case "RNSVGSvgView": return VectorView(frame: .zero)
+        #else
+        case "RNSVGSvgView": return missingKit("vector")
+        #endif
         default:
             let surface = Surface()
             surface.autoresizesSubviews = false
@@ -571,9 +603,15 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         case let spinner as UIActivityIndicatorView:
             spinner.color = p.tint("color")
             p.flag("animating", true) ? spinner.startAnimating() : spinner.stopAnimating()
+        #if !WITHOUT_FilmView
         case let video as FilmView: video.configure(props: p, send: send)
+        #endif
+        #if !WITHOUT_Camera
         case let camera as CameraView: camera.configure(props: p, send: send)
+        #endif
+        #if !WITHOUT_VectorView
         case let vector as VectorView: vector.configure(node)
+        #endif
         default: break
         }
     }
@@ -600,7 +638,10 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             if textChanged(label, node) { label.configure(contents(node), node.props) }
             attach(label, y)
         }
-        if view is Words || view is VectorView { return y }
+        if view is Words { return y }
+        #if !WITHOUT_VectorView
+        if view is VectorView { return y }
+        #endif
         if node.kind == "RNSScreen" {
             let header = node.children.first { $0.kind == "RNSScreenStackHeaderConfig" }
             let sheet = node.props.string("stackPresentation") == "formSheet"

@@ -29,10 +29,19 @@ work="$out/project"
 standalone/prepare.sh "$work"
 blood_flags=()
 swift_flags=()
+python3 standalone/package.py build-kits "$app_dir" "$out" ios
+while read -r kit; do
+  swift_flags+=(-D "WITHOUT_$kit")
+done < "$out/disabled.txt"
+swift_sources=()
+for file in standalone/ios/*.swift; do
+  name="${file##*/}"
+  if ! grep -Fxq "${name%.swift}" "$out/disabled.txt"; then swift_sources+=("$file"); fi
+done
 opt=-O2
 if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
   blood_flags=(--opt z --lto full)
-  swift_flags=(-Osize -whole-module-optimization -Xlinker -dead_strip)
+  swift_flags+=(-Osize -whole-module-optimization -Xlinker -dead_strip)
   opt=-Oz
 fi
 (cd "$out/layout" && blood build layout --release ${blood_flags[@]+"${blood_flags[@]}"} --rt-prefix bnl --emit staticlib --target "$blood_target" -o "$out/liblayout.a")
@@ -58,7 +67,7 @@ else
   plutil -insert CFBundleSupportedPlatforms -json '["iPhoneOS"]' "$app/Info.plist"
   plutil -insert UIDeviceFamily -json '[1]' "$app/Info.plist"
 fi
-xcrun --sdk "$platform" swiftc ${swift_flags[@]+"${swift_flags[@]}"} -sdk "$sdk" -target "$target" -I standalone/layout -I packages/blood-native/ios -import-objc-header standalone/ios/Bridge.h standalone/ios/*.swift "$out/adapter.o" "$out/libbloodapp.a" "$out/liblayout.a" ${link[@]+"${link[@]}"} -o "$app/Tour"
+xcrun --sdk "$platform" swiftc ${swift_flags[@]+"${swift_flags[@]}"} -sdk "$sdk" -target "$target" -I standalone/layout -I packages/blood-native/ios -import-objc-header standalone/ios/Bridge.h "${swift_sources[@]}" "$out/adapter.o" "$out/libbloodapp.a" "$out/liblayout.a" ${link[@]+"${link[@]}"} -o "$app/Tour"
 if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
   cp "$app/Tour" "$out/Tour-unstripped"
   xcrun strip -Sx "$app/Tour"

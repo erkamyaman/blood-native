@@ -115,7 +115,14 @@ export function findWasmTools() {
     ['/usr/local/opt/llvm/bin/clang', onPath('wasm-ld') ?? '/usr/local/opt/lld/bin/wasm-ld'],
     [onPath('clang'), onPath('wasm-ld')],
   ]
-  if (ndk && ndkBin(ndk)) pairs.push([program(join(ndkBin(ndk), 'clang')), program(join(ndkBin(ndk), 'wasm-ld'))])
+  const bin = ndk && ndkBin(ndk)
+  if (bin) {
+    pairs.push([program(join(bin, 'clang')), program(join(bin, 'wasm-ld'))])
+    if (!onWindows() && existsSync(join(bin, 'lld')) &&
+        spawnSync(join(bin, 'lld'), ['-flavor', 'wasm', '--version']).status === 0) {
+      pairs.push([join(bin, 'clang'), join(here, 'wasm-ld.sh')])
+    }
+  }
   if (onWindows() && process.env.ProgramFiles) {
     const llvm = join(process.env.ProgramFiles, 'LLVM/bin')
     pairs.push([program(join(llvm, 'clang')), program(join(llvm, 'wasm-ld'))])

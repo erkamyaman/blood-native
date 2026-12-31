@@ -1,3 +1,4 @@
+from zipfile import ZipFile
 import json
 import plistlib
 from pathlib import Path
@@ -46,6 +47,48 @@ with tempfile.TemporaryDirectory() as tmp:
     assert info['PlasmaShortcuts'] == {'k': 'Search'}
     assert any(item.get(android+'name') == 'plasma.shortcuts' and item.get(android+'value') == 'k'
                for item in manifest.findall('application/meta-data'))
+    def disabled(profile):
+        generate(profile)
+        subprocess.run([sys.executable, root / 'package.py', 'build-kits', app, app, 'android'], check=True)
+        return set((app / 'disabled.txt').read_text().splitlines())
+
+    assert not disabled({})
+    minimal = disabled({'kits': []})
+    assert len(minimal) == 11
+    assert 'boolean CAMERA = false;' in (app / 'Kits.java').read_text()
+    assert disabled({'kits': ['video', 'database']}) == minimal - {'FilmView','Database'}
+    enabled = {'camera':'Camera','microphone':'Audio','biometrics':'Biometrics',
+               'motion':'DeviceServices','location':'DeviceServices','notifications':'DeviceServices'}
+    for name, kit in enabled.items():
+        assert disabled({'kits': [], 'permissions': {name: 'Needed.'}}) == minimal - {kit}
+    info, manifest = generate({'kits':['camera','biometrics','audio']})
+    assert info['PlasmaModules'] == []
+    assert permissions(manifest) == {'INTERNET','ACCESS_NETWORK_STATE'}
+    for bad in [None, 'audio', {}, [1], ['typo'], ['camera','camera']]:
+        generate({'kits':bad}, False)
     for bad in [{'shortcuts': {'cmd': 'Search'}}, {'shortcuts': {'k': ''}}, {'shortcuts': []}, {'permissions':{'camra':'scan'}}, {'permissions':{'camera':' '}}, {'build':True}, {'build':0}, {'version':'abc'}, {'name':'oops'}, []]:
         generate(bad, False)
     print('Passed profile validation, versions and permission isolation')
+
+with tempfile.TemporaryDirectory() as tmp:
+    apk = Path(tmp) / 'Test.apk'
+    with ZipFile(apk, 'w') as archive:
+        archive.writestr('AndroidManifest.xml', b'abc')
+    app = Path(tmp) / 'Test.app'
+    app.mkdir()
+    info = plistlib.dumps({'CFBundleExecutable': 'Test'})
+    (app / 'Info.plist').write_bytes(info)
+    (app / 'Test').write_bytes(b'123')
+    for artifact, size, unpacked in [(apk, apk.stat().st_size, 3), (app, len(info)+3, len(info)+3)]:
+        cmd = [root / 'plasma', 'size', artifact, '--json', '--max-bytes']
+        result = subprocess.run(cmd + [str(size)], capture_output=True, check=True)
+        report = json.loads(result.stdout)
+        assert report['bytes'] == size and report['unpacked'] == unpacked
+        assert report['largest'][0]['name'] in ('AndroidManifest.xml', 'Info.plist')
+        over = subprocess.run(cmd + [str(size-1)], capture_output=True)
+        assert over.returncode == 1 and over.stderr == b'Over budget by 1 byte\n'
+    apk.write_bytes(b'invalid')
+    (app / 'Info.plist').write_bytes(b'<?xml broken')
+    for artifact in (apk, app, Path(tmp) / 'missing.apk'):
+        result = subprocess.run([root / 'plasma', 'size', artifact], capture_output=True)
+        assert result.returncode == 2 and b'Traceback' not in result.stderr

@@ -6,6 +6,7 @@ private func jsonText(_ value: Any) -> String {
     return String(decoding: data, as: UTF8.self)
 }
 
+#if !WITHOUT_Camera
 struct CameraAccess {
     var available: () -> Bool = { AVCaptureDevice.default(for: .video) != nil }
     var status: () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .video) }
@@ -25,6 +26,8 @@ struct CameraAccess {
         } else { answer() }
     }
 }
+
+#endif
 
 final class Modules {
     typealias Reply = (Bool, Int, String) -> Void
@@ -163,8 +166,10 @@ final class Modules {
                 count += 1
                 self?.engine?.reply(token, true, 200, String(count), true)
             }
+        #if !WITHOUT_Camera
         case ("ExpoCamera", "requestCameraPermissionsAsync"), ("ExpoCamera", "getCameraPermissionsAsync"):
             CameraAccess().check(requesting: method == "requestCameraPermissionsAsync", finish: finish)
+        #endif
         case ("cameraSettings", "open"), ("linking", "openURL"):
             guard let url = URL(string: name == "cameraSettings" ? UIApplication.openSettingsURLString : text) else {
                 finish(false, 400, "")
@@ -220,6 +225,7 @@ final class Modules {
 
 typealias NativeEvent = (String, [String: Any]) -> Void
 
+#if !WITHOUT_FilmView
 final class FilmView: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
     private var surface: AVPlayerLayer { layer as! AVPlayerLayer }
@@ -297,6 +303,9 @@ final class FilmView: UIView {
     }
 }
 
+#endif
+
+#if !WITHOUT_Camera
 private final class Capture {
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "blood.native.capture")
@@ -403,3 +412,4 @@ final class CameraView: UIView, AVCaptureMetadataOutputObjectsDelegate {
         send?("topBarcodeScanned", ["data": code, "type": "qr"])
     }
 }
+#endif

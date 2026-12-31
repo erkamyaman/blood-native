@@ -1,3 +1,2 @@
--keep class dev.bloodnative.tour.** { *; }
 -dontobfuscate
 -dontoptimize

@@ -33,6 +33,27 @@ The compact profile optimizes Blood for size with full link-time optimization. A
 
 Run `standalone/tests/compact/run.sh android`, `ios-sim` or `ios` to compare the same counter with and without this profile. The test expects at least a 15% reduction. It checks both APK bytes and unpacked contents on Android, and file bytes inside the app bundle on iOS. Profile your own app before distribution because smaller code can change execution speed.
 
+### Start with just the essentials
+
+From the repository root with Plasma on your PATH, create a counter and check its Android size against a 300,000 byte budget.
+
+```sh
+plasma create --minimal firstapp
+plasma kits firstapp
+plasma build --compact android firstapp
+plasma size .build/android/Tour.apk --max-bytes 300000 --json
+```
+
+The minimal starter writes `{"kits":[]}` to `plasma.json`. Omit the field to keep all kits. Add only the features your app uses, for example `{"kits":["database","pickers"]}`. The complete list is `audio`, `biometrics`, `camera`, `compose`, `database`, `devices`, `imageOps`, `liquid`, `pickers`, `vector` and `video`.
+
+Camera and QR scanning share one kit. Declaring a camera, microphone or biometrics permission includes the corresponding camera, audio or biometrics kit. Motion, location and notifications include `devices`. Selecting a kit alone grants no permissions. Run `plasma kits firstapp` to check the effective list.
+
+iOS excludes unused kit sources. On Android use compact builds with R8 to remove unused classes. Standard D8 builds and Media3 builds can retain disabled code. Media3 requires the video kit. The compact test also checks that the minimal counter saves another 15% over compact with all kits.
+
+Use `plasma size` with an APK or an iOS .app directory to see the five largest files. The budget applies to APK bytes or the sum of regular files in the bundle. An overrun exits with status 1. Omit `--json` for human-readable output.
+
+For a local browser preview run `plasma preview firstapp` or specify a port with `plasma preview firstapp 4894`. This uses Node and the Blood web toolchain. Check platform services and permissions in the native app.
+
 ## Create an app
 
 ```sh

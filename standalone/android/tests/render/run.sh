@@ -13,7 +13,8 @@ cp ../../../../examples/tour/assets/Anton.ttf "$out/assets/"
 resources=()
 classpath="$platform"
 libs=()
-sources=(../../src/dev/bloodnative/tour/{Accessibility,Renderer}.java RenderTests.java)
+python3 ../../../package.py build-kits "$out" "$out" android
+sources=("$out/Kits.java" ../../src/dev/bloodnative/tour/{Accessibility,Renderer}.java RenderTests.java)
 if [ "${PLASMA_MEDIA3:-0}" = 1 ]; then
   mkdir -p "$out/res/raw"
   cp ../../ZXing-LICENSE.txt "$out/assets/"

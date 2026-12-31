@@ -14,14 +14,25 @@ modules = {
     'motion': ('sensors', 'NSMotionUsageDescription'),
     'notifications': ('notifications', None),
 }
+kits = {
+    'database': 'Database', 'devices': 'DeviceServices', 'pickers': 'Pickers',
+    'audio': 'Audio', 'imageOps': 'ImageOps', 'compose': 'Compose',
+    'biometrics': 'Biometrics', 'camera': 'Camera',
+    'video': 'FilmView', 'vector': 'VectorView', 'liquid': 'LiquidView',
+}
+permission_kits = {
+    'microphone': 'audio', 'camera': 'camera', 'biometrics': 'biometrics',
+    'motion': 'devices', 'location': 'devices', 'notifications': 'devices',
+}
+
 android = 'http://schemas.android.com/apk/res/android'
 ET.register_namespace('android', android)
 prefix = '{' + android + '}'
 
 def read_profile(path):
     profile = json.loads(path.read_text(encoding='utf8'))
-    if not isinstance(profile, dict) or profile.keys() - {'permissions', 'version', 'build', 'shortcuts'}:
-        raise ValueError('Expected an object with optional permissions, version, build and shortcuts')
+    if not isinstance(profile, dict) or profile.keys() - {'permissions', 'version', 'build', 'shortcuts', 'kits'}:
+        raise ValueError('Expected an object with optional permissions, version, build, shortcuts and kits')
     permissions = profile.get('permissions', {})
     if not isinstance(permissions, dict) or permissions.keys() - modules.keys():
         raise ValueError('Allowed permissions are ' + ', '.join(modules))
@@ -37,10 +48,45 @@ def read_profile(path):
     shortcuts = profile.get('shortcuts', {})
     if not isinstance(shortcuts, dict) or any(not re.fullmatch('[a-z]', key) or not isinstance(label, str) or not label.strip() for key, label in shortcuts.items()):
         raise ValueError('Use lowercase shortcut letters with a title')
-    return permissions, version, str(build), shortcuts
+    selected = profile.get('kits', list(kits))
+    if not isinstance(selected, list) or any(not isinstance(k, str) or k not in kits for k in selected):
+        raise ValueError('Choose kits from ' + ', '.join(kits))
+    if len(selected) != len(set(selected)):
+        raise ValueError('Remove duplicate kits')
+    active = set(selected) | {permission_kits[name] for name in permissions}
+    return permissions, version, str(build), shortcuts, active
+
+
+def plan(app):
+    profile = app / 'plasma.json'
+    return read_profile(profile)[4] if profile.is_file() else set(kits)
+
+
+def build_kits(app, out, platform):
+    active = plan(app)
+    disabled = sorted(kits[k] for k in kits.keys() - active)
+    (out / 'disabled.txt').write_text(''.join(name + '\n' for name in disabled))
+    if platform == 'ios':
+        return
+    classes = {
+        'Camera': ['CameraView*', 'QR'],
+        'FilmView': ['Renderer$Film*', 'Renderer$Playback', 'Renderer$SystemPlayback*'],
+        'VectorView': ['Renderer$Vector*'],
+    }
+    prefix = 'dev.bloodnative.tour.'
+    omitted = [prefix + c for name in disabled for c in classes.get(name, [name+'*'])]
+    keep = ['!' + name for name in omitted] + ['!' + prefix + 'MainActivity', prefix + '**']
+    rules = ['-keep class ' + ','.join(keep) + ' { *; }',
+             '-keep class ' + prefix + 'MainActivity { <methods>; }']
+    (out / 'services.pro').write_text('\n'.join(rules)+'\n')
+    flags = ['package dev.bloodnative.tour;', 'final class Kits {']
+    for name in kits.values():
+        flags.append(f'    static final boolean {name.upper()} = {str(name not in disabled).lower()};')
+    (out / 'Kits.java').write_text('\n'.join(flags + ['}', '']))
+
 
 def package(platform, app, out):
-    permissions, version, build, shortcuts = read_profile(app / 'plasma.json')
+    permissions, version, build, shortcuts, _ = read_profile(app / 'plasma.json')
     enabled = sorted(modules[name][0] for name in permissions)
     if platform == 'ios':
         info = plistlib.loads((root / 'ios/Info.plist').read_bytes())
@@ -80,7 +126,15 @@ def package(platform, app, out):
 
 if __name__ == '__main__':
     try:
-        package(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]))
+        app = Path(sys.argv[2])
+        if sys.argv[1] == 'kits':
+            active = plan(app)
+            print('Included kits  ' + (', '.join(sorted(active)) or 'none'))
+            print('Excluded kits  ' + (', '.join(sorted(kits.keys() - active)) or 'none'))
+        elif sys.argv[1] == 'build-kits':
+            build_kits(app, Path(sys.argv[3]), sys.argv[4])
+        else:
+            package(sys.argv[1], app, Path(sys.argv[3]))
     except (OSError, ValueError) as error:
         print('Cannot package plasma.json.', error, file=sys.stderr)
         sys.exit(2)

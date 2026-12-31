@@ -75,13 +75,13 @@ public final class MainActivity extends Activity {
         };
         root.setBackgroundColor(0xff000000);
         services = new Services(this,engine);
-        database = new Database(this,engine);
-        devices = new DeviceServices(this,engine);
-        pickers = new Pickers(this,engine);
-        audio = new Audio(this,engine);
-        imageOps = new ImageOps(this,engine);
-        compose = new Compose(this,engine);
-        biometrics = new Biometrics(this,engine);
+        if (Kits.DATABASE) database = new Database(this,engine);
+        if (Kits.DEVICESERVICES) devices = new DeviceServices(this,engine);
+        if (Kits.PICKERS) pickers = new Pickers(this,engine);
+        if (Kits.AUDIO) audio = new Audio(this,engine);
+        if (Kits.IMAGEOPS) imageOps = new ImageOps(this,engine);
+        if (Kits.COMPOSE) compose = new Compose(this,engine);
+        if (Kits.BIOMETRICS) biometrics = new Biometrics(this,engine);
         renderer = new Renderer(root,engine);
         if (android.util.Log.isLoggable("Plasma", android.util.Log.DEBUG)) profile = new RenderSample();
         Runnable render = renderer::render;
@@ -98,11 +98,11 @@ public final class MainActivity extends Activity {
             AlertDialog alert = alerts.remove(token);
             if (alert != null) alert.dismiss();
             services.cancel(token);
-            devices.cancel(token);
-            pickers.cancel(token);
-            audio.cancel(token);
-            imageOps.cancel(token);
-            biometrics.cancel(token);
+            if (Kits.DEVICESERVICES) devices.cancel(token);
+            if (Kits.PICKERS) pickers.cancel(token);
+            if (Kits.AUDIO) audio.cancel(token);
+            if (Kits.IMAGEOPS) imageOps.cancel(token);
+            if (Kits.BIOMETRICS) biometrics.cancel(token);
             if (token == state) state = 0;
             if (token == links) links = 0;
             camera.cancel(token);
@@ -133,22 +133,22 @@ public final class MainActivity extends Activity {
         if (stopped && state != 0) engine.reply(state,true,200,"active",true);
         stopped = false;
         renderer.foreground(true);
-        audio.foreground(true);
-        biometrics.foreground(true);
+        if (Kits.AUDIO) audio.foreground(true);
+        if (Kits.BIOMETRICS) biometrics.foreground(true);
     }
 
     protected void onStop() {
         stopped = true;
         renderer.foreground(false);
-        audio.foreground(false);
-        biometrics.foreground(false);
+        if (Kits.AUDIO) audio.foreground(false);
+        if (Kits.BIOMETRICS) biometrics.foreground(false);
         if (state != 0) engine.reply(state,true,200,"background",true);
         super.onStop();
     }
 
     private void showFailure() {
         if (isFinishing() || isDestroyed() || failure != null) return;
-        audio.foreground(false);
+        if (Kits.AUDIO) audio.foreground(false);
         renderer.stopMedia();
         if (Engine.requiresRelaunch()) {
             failure = new AlertDialog.Builder(this)
@@ -182,13 +182,13 @@ public final class MainActivity extends Activity {
         if (profile != null) profile.stop();
         handler.removeCallbacksAndMessages(null);
         services.close();
-        database.close();
-        devices.close();
-        pickers.close();
+        if (Kits.DATABASE) database.close();
+        if (Kits.DEVICESERVICES) devices.close();
+        if (Kits.PICKERS) pickers.close();
         renderer.stopMedia();
-        audio.close();
-        imageOps.close();
-        biometrics.close();
+        if (Kits.AUDIO) audio.close();
+        if (Kits.IMAGEOPS) imageOps.close();
+        if (Kits.BIOMETRICS) biometrics.close();
         engine.close();
         super.onDestroy();
     }
@@ -222,7 +222,7 @@ public final class MainActivity extends Activity {
 
     protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
-        pickers.onActivityResult(request,result,data);
+        if (Kits.PICKERS) pickers.onActivityResult(request,result,data);
     }
 
     private String linkScheme() {
@@ -242,8 +242,8 @@ public final class MainActivity extends Activity {
 
     public void onRequestPermissionsResult(int request,String[] names,int[] results) {
         super.onRequestPermissionsResult(request,names,results);
-        devices.onRequestPermissionsResult(request,names,results);
-        audio.permissionResult(request,results);
+        if (Kits.DEVICESERVICES) devices.onRequestPermissionsResult(request,names,results);
+        if (Kits.AUDIO) audio.permissionResult(request,results);
         if (request == 21 && camera.pending) {
             int token = camera.complete();
             if (results.length > 0) getSharedPreferences("camera", MODE_PRIVATE).edit().putBoolean("asked", true).apply();
@@ -338,12 +338,13 @@ public final class MainActivity extends Activity {
                     return;
                 case "blood-native:screen-reader.announce": root.announceForAccessibility(text); break;
                 default:
-                    if (compose.call(token,name,method,args)) return;
-                    if (imageOps.call(token,name,method,args)) return;
-                    if (audio.call(token,name,method,args)) return;
-                    if (biometrics.call(token,name,method,args)) return;
-                    if (devices.call(token,name,method,args) || pickers.call(token,name,method,args)) return;
-                    if (database.call(token,name,method,args)) return;
+                    if (Kits.COMPOSE && compose.call(token,name,method,args)) return;
+                    if (Kits.IMAGEOPS && imageOps.call(token,name,method,args)) return;
+                    if (Kits.AUDIO && audio.call(token,name,method,args)) return;
+                    if (Kits.BIOMETRICS && biometrics.call(token,name,method,args)) return;
+                    if (Kits.DEVICESERVICES && devices.call(token,name,method,args)) return;
+                    if (Kits.PICKERS && pickers.call(token,name,method,args)) return;
+                    if (Kits.DATABASE && database.call(token,name,method,args)) return;
                     if (!services.call(token,name,method,args)) engine.reply(token,false,404,"");
                     return;
             }

@@ -19,8 +19,24 @@ work="$out/project"
 rm -rf "$out/apk" "$out/assets" "$out/res" "$out/res.zip"
 mkdir -p "$lib" "$work/.blood-native" "$out/res/raw" "$out/assets"
 standalone/prepare.sh "$work"
-standalone/android/qr.sh "$out"
-cp standalone/android/ZXing-LICENSE.txt "$out/assets/"
+python3 standalone/package.py build-kits "$app_dir" "$out" android
+classpath="$platform"
+libs=()
+sources=("$out/Kits.java")
+for file in standalone/android/src/dev/bloodnative/tour/*.java; do
+  if [[ "$file" != */QR.java ]]; then sources+=("$file"); fi
+done
+if grep -Fxq Camera "$out/disabled.txt"; then
+  sources+=(standalone/android/no-camera/QR.java)
+else
+  standalone/android/qr.sh "$out"
+  classpath="$classpath:$out/zxing.jar"
+  libs+=("$out/zxing.jar")
+  sources+=(standalone/android/src/dev/bloodnative/tour/QR.java)
+fi
+if [ "${#libs[@]}" -gt 0 ] || [ "${PLASMA_MEDIA3:-0}" = 1 ]; then
+  cp standalone/android/ZXing-LICENSE.txt "$out/assets/"
+fi
 compression=-q
 blood_flags=()
 layout="$lib/liblayout.so"
@@ -57,10 +73,11 @@ sed -e "s/android:scheme=\"bloodtour\"/android:scheme=\"$scheme\"/" -e "s/androi
 if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
   sed -i.bak 's/<application /<application android:debuggable="true" /' "$out/AndroidManifest.xml"
 fi
-classpath="$platform:$out/zxing.jar"
-libs=("$out/zxing.jar")
-sources=(standalone/android/src/dev/bloodnative/tour/*.java)
 if [ "${PLASMA_MEDIA3:-0}" = 1 ]; then
+  if grep -Fxq FilmView "$out/disabled.txt"; then
+    echo 'Include the video kit to build with Media3.' >&2
+    exit 2
+  fi
   source standalone/android/media3.sh
 fi
 "$tools/aapt2" link -I "$platform" --manifest "$out/AndroidManifest.xml" --rename-manifest-package "$android_id" -A "$out/assets" ${resources[@]+"${resources[@]}"} --auto-add-overlay -0 mp4 -o "$out/unsigned.apk"
@@ -68,7 +85,7 @@ javac --release 11 -classpath "$classpath" -d "$out/classes" "${sources[@]}"
 jar cf "$out/classes.jar" -C "$out/classes" .
 libs+=("$out/classes.jar")
 if [ "${PLASMA_COMPACT:-0}" = 1 ] && [ "${PLASMA_MEDIA3:-0}" != 1 ]; then
-  java -cp "$tools/lib/d8.jar" com.android.tools.r8.R8 --release --pg-conf standalone/android/compact.pro --min-api 28 --lib "$platform" --output "$out/apk" "${libs[@]}"
+  java -cp "$tools/lib/d8.jar" com.android.tools.r8.R8 --release --pg-conf standalone/android/compact.pro --pg-conf "$out/services.pro" --min-api 28 --lib "$platform" --output "$out/apk" "${libs[@]}"
 else
   "$tools/d8" --min-api 28 --lib "$platform" --output "$out/apk" "${libs[@]}"
 fi

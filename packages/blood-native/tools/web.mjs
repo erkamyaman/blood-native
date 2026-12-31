@@ -18,7 +18,11 @@ export function bundleRuntime() {
 
 const runtime = () => (inRepository ? bundleRuntime() : readFileSync(packed, 'utf8'))
 
-const describe = (project) => JSON.parse(readFileSync(join(project.root, 'package.json'), 'utf8'))
+function describe(project) {
+  const manifest = join(project.root, 'package.json')
+  if (existsSync(manifest)) return JSON.parse(readFileSync(manifest, 'utf8'))
+  return { name: readFileSync(join(project.root, 'plasma.name'), 'utf8').trim() }
+}
 
 function ownModules(project) {
   const path = join(project.root, describe(project).main ?? 'index.js')
