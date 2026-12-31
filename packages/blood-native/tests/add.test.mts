@@ -18,7 +18,7 @@ function app(t: TestContext, fail = false, preload: string[] = []) {
   writeFileSync(join(bin, 'cli'), `
     const fs = require('node:fs')
     fs.appendFileSync('calls', process.argv.slice(2).join(' '))
-    if (fs.existsSync('screens/battery.blood')) fs.unlinkSync('screens/battery.blood')
+    if (process.argv[3] === 'expo-battery' && fs.existsSync('screens/battery.blood')) fs.unlinkSync('screens/battery.blood')
     if (process.env.FAIL_INSTALL) process.exit(1)
     const pkg = process.argv[3]
     fs.mkdirSync('node_modules/' + pkg, { recursive: true })
@@ -183,6 +183,9 @@ test('list and generate all typed Expo recipes together', async (t) => {
   cpSync(join(repository, 'blood/native'), join(dir, 'native'), { recursive: true })
   writeFileSync(join(dir, 'screens/package.blood'), 'Package { name: "power", deps: [Dep { name: "native", source: .Path { path: "../native" } }] }')
   writeFileSync(join(dir, 'workspace.blood'), 'Workspace { members: ["screens", "native"], toolchain: "0.0.28" }')
+  for (const [key] of recipes) {
+    assert.ok(existsSync(join(dir, 'screens', key + '.blood')), 'Missing binding for ' + key)
+  }
   const check = spawnSync(process.env.BLOOD ?? 'blood', ['check', 'power'], { cwd: dir, encoding: 'utf8' })
   assert.equal(check.status, 0, check.stderr || check.error?.message)
 })
