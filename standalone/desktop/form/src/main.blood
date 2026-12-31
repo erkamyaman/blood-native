@@ -1,0 +1,30 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State {
+    name: str = ""
+    quiet: bool = false
+}
+
+@derive(Eq)
+pub enum Msg { Name(str), Quiet(bool), Reset }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .Name(value) => { s.name = value.clone() }
+        .Quiet(value) => { s.quiet = value }
+        .Reset => { s.name = ""; s.quiet = false }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.col("screen", native.Style { flex: 1.0, padding_x: 48.0, justify: .Center, gap: 18.0 }) { v =>
+        v.text("title", if s.name == "" { "Welcome" } else { "Welcome, ${s.name}" }, native.Style { font_size: 32.0, weight: .Bold })
+        v.field("name", s.name, native.Field { placeholder: "Your name" }, native.Style { height: 44.0, font_size: 18.0 }) { move t => .Name(move t) }
+        v.row("options", native.Style { gap: 12.0 }) { v =>
+            v.switch("quiet", s.quiet, native.rgb(0xC4122F)) { on => .Quiet(on) }
+            v.text("status", if s.quiet { "Notifications paused" } else { "Pause notifications" }, native.Style { font_size: 16.0 })
+        }
+        v.button("reset", "Reset", .Reset, native.Style { background: native.rgb(0xC4122F), color: native.WHITE, padding_y: 12.0, radius: 10.0 })
+    }
+}
