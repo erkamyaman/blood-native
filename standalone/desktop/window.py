@@ -200,7 +200,7 @@ class Window:
 
     def render(self):
         self.pending = None
-        focused = self.root.focus_get()
+        focused = self.root.focus_get() or self.root.focus_lastfor()
         key = next((i for i, w in self.widgets.items() if focused is w), None)
         cursor = focused.index("insert") if isinstance(focused, tk.Entry) else None
         selection = None
@@ -254,8 +254,15 @@ def smoke(window, title):
             find(tk.Entry).insert("end", letter)
         find(tk.Label, "Welcome, Ada")
         field = find(tk.Entry)
-        field.focus_force()
-        field = find(tk.Entry)
+        for _ in range(40):
+            field.focus_force()
+            window.root.after(50, window.root.quit)
+            window.root.mainloop()
+            field = find(tk.Entry)
+            if window.root.focus_get() is field and window.field is not None:
+                break
+        else:
+            raise RuntimeError("Field never received focus")
         field.selection_range(0, 2)
         window.root.geometry("740x530")
         window.root.after(200, window.root.quit)
@@ -271,7 +278,10 @@ def smoke(window, title):
         find(tk.Label, "Notifications paused")
         find(tk.Button, "Reset").invoke()
         find(tk.Label, "Welcome")
-        if window.root.focus_get() is not find(tk.Entry):
+        window.root.after(150, window.root.quit)
+        window.root.mainloop()
+        field = find(tk.Entry)
+        if window.root.focus_lastfor() is not field:
             raise RuntimeError("Reset did not focus name")
         if find(tk.Checkbutton).value.get() or find(tk.Entry).get():
             raise RuntimeError("Reset did not clear the form")
