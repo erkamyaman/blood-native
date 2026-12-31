@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
             }
         };
         root.setBackgroundColor(0xff000000);
-        services = new Services(this,engine);
+        if (Kits.SERVICES) services = new Services(this,engine);
         if (Kits.DATABASE) database = new Database(this,engine);
         if (Kits.DEVICESERVICES) devices = new DeviceServices(this,engine);
         if (Kits.PICKERS) pickers = new Pickers(this,engine);
@@ -97,7 +97,7 @@ public final class MainActivity extends Activity {
         engine.onCancel = token -> {
             AlertDialog alert = alerts.remove(token);
             if (alert != null) alert.dismiss();
-            services.cancel(token);
+            if (Kits.SERVICES) services.cancel(token);
             if (Kits.DEVICESERVICES) devices.cancel(token);
             if (Kits.PICKERS) pickers.cancel(token);
             if (Kits.AUDIO) audio.cancel(token);
@@ -181,7 +181,7 @@ public final class MainActivity extends Activity {
         if (failure != null) failure.dismiss();
         if (profile != null) profile.stop();
         handler.removeCallbacksAndMessages(null);
-        services.close();
+        if (Kits.SERVICES) services.close();
         if (Kits.DATABASE) database.close();
         if (Kits.DEVICESERVICES) devices.close();
         if (Kits.PICKERS) pickers.close();
@@ -345,7 +345,7 @@ public final class MainActivity extends Activity {
                     if (Kits.DEVICESERVICES && devices.call(token,name,method,args)) return;
                     if (Kits.PICKERS && pickers.call(token,name,method,args)) return;
                     if (Kits.DATABASE && database.call(token,name,method,args)) return;
-                    if (!services.call(token,name,method,args)) engine.reply(token,false,404,"");
+                    if (!Kits.SERVICES || !services.call(token,name,method,args)) engine.reply(token,false,404,"");
                     return;
             }
             engine.reply(token,true,200,"");

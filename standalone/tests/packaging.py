@@ -54,13 +54,15 @@ with tempfile.TemporaryDirectory() as tmp:
 
     assert not disabled({})
     minimal = disabled({'kits': []})
-    assert len(minimal) == 11
+    assert len(minimal) == 12
+    assert disabled({'kits': ['services']}) == minimal - {'Services'}
+    assert disabled({'kits': ['devices']}) == minimal - {'Services', 'DeviceServices'}
     assert 'boolean CAMERA = false;' in (app / 'Kits.java').read_text()
     assert disabled({'kits': ['video', 'database']}) == minimal - {'FilmView','Database'}
     enabled = {'camera':'Camera','microphone':'Audio','biometrics':'Biometrics',
                'motion':'DeviceServices','location':'DeviceServices','notifications':'DeviceServices'}
     for name, kit in enabled.items():
-        assert disabled({'kits': [], 'permissions': {name: 'Needed.'}}) == minimal - {kit}
+        assert disabled({'kits': [], 'permissions': {name: 'Needed.'}}) == minimal - ({kit, 'Services'} if kit == 'DeviceServices' else {kit})
     info, manifest = generate({'kits':['camera','biometrics','audio']})
     assert info['PlasmaModules'] == []
     assert permissions(manifest) == {'INTERNET','ACCESS_NETWORK_STATE'}

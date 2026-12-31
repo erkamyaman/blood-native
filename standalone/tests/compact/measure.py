@@ -16,11 +16,11 @@ def measure(path, minimal=False):
             dex = package.read('classes.dex')
             assert ('assets/ZXing-LICENSE.txt' in names) != minimal
             assert (b'QRCodeReader;' in dex) != minimal
-            for component in ('Audio', 'Biometrics', 'ImageOps', 'Pickers', 'DeviceServices',
+            for component in ('Services', 'Audio', 'Biometrics', 'ImageOps', 'Pickers', 'DeviceServices',
                               'Database', 'Compose', 'Renderer$Film', 'Renderer$Vector', 'LiquidView', 'CameraView'):
                 assert (f'Ldev/bloodnative/tour/{component};'.encode() in dex) != minimal, component
             return size(path), sum(f.file_size for f in package.infolist())
-    assert (path / 'Tour').is_file()
+    assert (b'blood.native.storage' in (path / 'Tour').read_bytes()) != minimal
     assert (path / 'Info.plist').is_file()
     return (size(path),)
 

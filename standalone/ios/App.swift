@@ -86,7 +86,9 @@ final class TourController: UIViewController {
         super.viewDidLoad()
         engine.setFramesActive(false)
         view.backgroundColor = .black
+        #if !WITHOUT_Services
         modules.installServices()
+        #endif
         #if !WITHOUT_Audio
         modules.installAudio()
         #endif
@@ -108,7 +110,9 @@ final class TourController: UIViewController {
         #if !WITHOUT_Database
         modules.installDatabase()
         #endif
+        #if !WITHOUT_Services
         modules.installSystem(.live(view))
+        #endif
         _ = renderer
         engine.onChange = { [weak self] in
             guard let self else { return }

@@ -36,6 +36,7 @@ done < "$out/disabled.txt"
 swift_sources=()
 for file in standalone/ios/*.swift; do
   name="${file##*/}"
+  if [ "$name" = Storage ]; then name=Services; fi
   if ! grep -Fxq "${name%.swift}" "$out/disabled.txt"; then swift_sources+=("$file"); fi
 done
 opt=-O2

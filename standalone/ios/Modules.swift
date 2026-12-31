@@ -81,10 +81,20 @@ final class Modules {
         }
     }
 
-    init(engine: Engine, root: UIView, storage: NativeStorage = NativeStorage()) {
+    #if WITHOUT_Services
+    convenience init(engine: Engine, root: UIView) {
+        self.init(engine, root)
+    }
+    #else
+    convenience init(engine: Engine, root: UIView, storage: NativeStorage = NativeStorage()) {
+        self.init(engine, root)
+        storage.install(in: self)
+    }
+    #endif
+
+    private init(_ engine: Engine, _ root: UIView) {
         self.engine = engine
         self.root = root
-        storage.install(in: self)
         for (notification, state) in [(UIApplication.didEnterBackgroundNotification, "background"), (UIApplication.didBecomeActiveNotification, "active")] {
             observers.append(NotificationCenter.default.addObserver(forName: notification, object: nil, queue: .main) { [weak self] _ in
                 guard let self, let token = self.stateToken else { return }

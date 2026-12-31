@@ -15,7 +15,7 @@ modules = {
     'notifications': ('notifications', None),
 }
 kits = {
-    'database': 'Database', 'devices': 'DeviceServices', 'pickers': 'Pickers',
+    'services': 'Services', 'database': 'Database', 'devices': 'DeviceServices', 'pickers': 'Pickers',
     'audio': 'Audio', 'imageOps': 'ImageOps', 'compose': 'Compose',
     'biometrics': 'Biometrics', 'camera': 'Camera',
     'video': 'FilmView', 'vector': 'VectorView', 'liquid': 'LiquidView',
@@ -54,6 +54,8 @@ def read_profile(path):
     if len(selected) != len(set(selected)):
         raise ValueError('Remove duplicate kits')
     active = set(selected) | {permission_kits[name] for name in permissions}
+    if 'devices' in active:
+        active.add('services')
     return permissions, version, str(build), shortcuts, active
 
 
