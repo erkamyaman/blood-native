@@ -75,7 +75,7 @@ priv fn run(mut s: State, id: u64, verb: Verb, mut cmds: native.Cmds<Msg>) {
         }
         .Share => {
             cmds.share(name)
-            s.done = "Sharing $name"
+            s.done = "Share requested for $name"
         }
     }
 }
@@ -202,4 +202,15 @@ test "elsewhere a long press asks with the same choices" {
     assert t.called("clipboard", "copy") == ""
     t.reply("alert", 1, "Share")
     assert t.called("share", "text") == "[\"Apples\"]"
+}
+
+test "web reports the share request even when the browser may copy instead" {
+    let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform: .Web }, draw, on)
+    t.hold("$ITEM/1")
+    t.reply("alert", 0, "Copy")
+    assert t.text("$ITEM/done") == "Copied Bread"
+    t.hold("$ITEM/3")
+    t.reply("alert", 1, "Share")
+    assert t.called("share", "text") == "[\"Coffee\"]"
+    assert t.text("$ITEM/done") == "Share requested for Coffee"
 }
