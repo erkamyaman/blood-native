@@ -28,6 +28,10 @@ final class NativeStorage {
             clipboard().string = text
             finish(true, 200, "")
         }
+        modules.register("clipboard", "hasText") { [self] args, finish in
+            guard args.isEmpty else { return finish(false, 400, "") }
+            finish(true, 200, String(clipboard().hasStrings))
+        }
         modules.register("clipboard", "read") { [self] args, finish in
             guard args.isEmpty else { return finish(false, 400, "") }
             guard let text = clipboard().string else { return finish(false, 404, "") }

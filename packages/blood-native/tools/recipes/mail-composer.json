@@ -1,0 +1,6 @@
+{
+  "module": "ExpoMailComposer",
+  "bindings": [
+    {"method": "isAvailableAsync", "as": "mail_available", "returns": "bool"}
+  ]
+}

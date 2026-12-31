@@ -7,6 +7,15 @@ platform="$sdk/platforms/android-36/android.jar"
 export PATH="$JAVA_HOME/bin:$sdk/platform-tools:$PATH"
 export ANDROID_SERIAL="${1:-${ANDROID_SERIAL:-emulator-5580}}"
 case "$ANDROID_SERIAL" in emulator-*) ;; *) echo "Use an emulator for isolated service tests" >&2; exit 1;; esac
+ready() {
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] &&
+        [ "$(adb shell am get-started-user-state 0 2>/dev/null | tr -d '\r')" = RUNNING_UNLOCKED ]
+}
+for attempt in {1..90}; do
+    if ready; then break; fi
+    sleep 2
+done
+if ! ready; then echo "Emulator $ANDROID_SERIAL is not booted and unlocked" >&2; exit 1; fi
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 mkdir "$out/classes"

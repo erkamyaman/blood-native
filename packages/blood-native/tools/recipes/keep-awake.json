@@ -1,0 +1,6 @@
+{
+  "module": "ExpoKeepAwake",
+  "bindings": [
+    {"method": "isActivated", "as": "keep_awake_active", "returns": "bool"}
+  ]
+}

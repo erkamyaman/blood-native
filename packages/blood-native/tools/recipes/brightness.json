@@ -1,0 +1,6 @@
+{
+  "module": "ExpoBrightness",
+  "bindings": [
+    {"method": "getBrightnessAsync", "as": "screen_brightness", "returns": "f64"}
+  ]
+}

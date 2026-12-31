@@ -1,0 +1,7 @@
+{
+  "module": "ExpoBarometer",
+  "bindings": [
+    { "method": "isAvailableAsync", "as": "barometer_available", "returns": "bool" },
+    { "event": "barometerDidUpdate", "as": "barometer_changes", "returns": "AirPressure" }
+  ]
+}

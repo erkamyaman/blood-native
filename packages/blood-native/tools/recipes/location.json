@@ -1,0 +1,6 @@
+{
+  "module": "ExpoLocation",
+  "bindings": [
+    {"method": "hasServicesEnabledAsync", "as": "location_services_enabled", "returns": "bool"}
+  ]
+}

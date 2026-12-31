@@ -1,0 +1,7 @@
+{
+  "module": "ExpoLocalAuthentication",
+  "bindings": [
+    {"method": "hasHardwareAsync", "as": "biometric_hardware", "returns": "bool"},
+    {"method": "isEnrolledAsync", "as": "biometric_enrolled", "returns": "bool"}
+  ]
+}

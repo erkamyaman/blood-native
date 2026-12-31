@@ -1,0 +1,6 @@
+{
+  "module": "ExpoSMS",
+  "bindings": [
+    {"method": "isAvailableAsync", "as": "sms_available", "returns": "bool"}
+  ]
+}

@@ -2,6 +2,24 @@
 
 Turn the methods and events your app uses into Blood functions. The compiler checks argument order, message constructors and result handling. The host keeps its existing [module contract](GUIDE.md#expo-modules). No extra JavaScript runs in the app.
 
+## Choose a binding
+
+Run `npx blood-native add --list` to see the recipe names and npm packages. Try `npx blood-native add gyroscope --dry-run`, then remove the flag to install and generate the file. The CLI leaves edited bindings alone. Each recipe exposes specific native methods. Check the [contracts](../packages/blood-native/tools/recipes) for the exact calls and result types.
+
+| Recipe | What it reads |
+| --- | --- |
+| battery, network | Battery level and connectivity, with change events |
+| accelerometer, gyroscope, magnetometer, barometer | Availability and readings while subscribed |
+| clipboard | Whether text or an image is available |
+| brightness, screen-orientation, keep-awake | Brightness, orientation and lock, awake state |
+| device | Device type and uptime |
+| local-authentication, secure-store | Biometric hardware, enrollment and support for protected storage |
+| location | Whether location services are enabled |
+| mail-composer, sms, store-review | Whether the system action is available |
+| speech | Whether speech is active |
+
+A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 18 recipes together. It does not exercise every native package on a phone.
+
 ## Add battery support
 
 From an app with its dependencies installed, run these commands with a CLI built from this checkout.

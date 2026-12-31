@@ -1,0 +1,7 @@
+{
+  "module": "ExponentGyroscope",
+  "bindings": [
+    { "method": "isAvailableAsync", "as": "gyroscope_available", "returns": "bool" },
+    { "event": "gyroscopeDidUpdate", "as": "gyroscope_changes", "returns": "AngularVelocity" }
+  ]
+}

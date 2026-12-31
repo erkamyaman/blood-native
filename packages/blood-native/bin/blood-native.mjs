@@ -16,6 +16,8 @@ const HELP = `Write iOS and Android apps in Blood.
   blood-native replay <trace|-> replay a UI trace from file or stdin (--expect-text value, --minimize, --out file or --mcp)
     --explore <count>           try up to 64 orders and shrink a failing one
     --seed <n> --prefix <n>     repeat a search and keep initial steps in order
+  blood-native eas [--apply]    preview or create EAS build profiles and worker hook
+  blood-native add --list       show typed Expo bindings and their packages
   blood-native add battery      install expo-battery and write typed bindings
   blood-native add network      read connectivity and listen for changes
   blood-native add accelerometer  listen for motion with expo-sensors
@@ -60,16 +62,30 @@ const commands = {
     say(`\nMade ${basename(folder)}. Next:\n\n  cd ${quoted(positionals[0])}${values.install ? '' : '\n  npm install'}\n  npx expo start\n`)
   },
 
+  async eas() {
+    const { configureEas, setupWorker } = await import('../tools/eas.mjs')
+    if (rest.length === 1 && rest[0] === '--worker') return setupWorker()
+    const { values } = parseArgs({
+      args: rest,
+      options: { project: { type: 'string', default: '.' }, apply: { type: 'boolean', default: false } },
+    })
+    configureEas(resolve(values.project), values.apply, say)
+  },
+
   async add() {
+    const { addBinding, listBindings } = await import('../tools/add.mjs')
+    if (rest.length === 1 && rest[0] === '--list') {
+      for (const { name, dependency } of listBindings()) say(name.padEnd(24) + dependency)
+      return
+    }
     const { values, positionals } = parseArgs({
       args: rest,
       allowPositionals: true,
       options: { project: { type: 'string', default: '.' }, 'dry-run': { type: 'boolean', default: false } },
     })
     if (positionals.length !== 1 || !positionals[0]) {
-      throw new Error('Usage: blood-native add <battery|network|accelerometer> [--dry-run] [--project <folder>]')
+      throw new Error('Usage: blood-native add <name> [--dry-run] [--project <folder>] or blood-native add --list')
     }
-    const { addBinding } = await import('../tools/add.mjs')
     addBinding(positionals[0], resolve(values.project), values['dry-run'], say)
   },
 

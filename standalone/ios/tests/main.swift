@@ -168,6 +168,8 @@ func checkStorage() throws {
     expect("files", "read", ["tour.txt"], "", 404)
     expect("files", "list", [], "[]")
     expect("clipboard", "copy", ["private board"])
+    expect("clipboard", "hasText", [], "true")
+    expect("clipboard", "hasText", [true], "", 400)
     expect("clipboard", "read", [], "private board")
     print("Passed registry, Keychain, preferences, sandbox files and private pasteboard checks.")
 }
@@ -224,6 +226,23 @@ func request(_ token: Int, _ module: String, _ method: String, _ args: [Any] = [
     precondition(reply.1 == status && reply.0 == (status == 200), "\(module).\(method) replied \(reply)")
     return reply.2
 }
+
+for (index, style) in ["decimal", "percent", "currency"].enumerated() {
+    let text = request(550 + index, "locale", "format", [0.25, style])
+    precondition(!text.isEmpty && text != "null")
+}
+_ = request(553, "locale", "format", [true, "decimal"], status: 400)
+_ = request(554, "locale", "format", [0, "unknown"], status: 400)
+let preferences = try! JSONSerialization.jsonObject(with: Data(request(541, "locale", "preferences").utf8)) as! [String: Any]
+precondition(["rtl", "ltr"].contains(preferences["direction"] as! String))
+precondition(preferences["metric"] is Bool && preferences["region"] is String && preferences["currency"] is String)
+let available = try! JSONSerialization.jsonObject(with: Data(request(542, "sensors", "available").utf8)) as! [String: Bool]
+precondition(Set(available.keys) == ["acceleration", "gyroscope", "magnetometer"])
+precondition(Double(request(543, "screen", "fontScale"))! > 0)
+_ = request(544, "sensors", "available", [false], status: 400)
+_ = request(545, "screen", "fontScale", [true], status: 400)
+_ = request(546, "locale", "preferences", [true], status: 400)
+print("Passed locale preferences, sensor availability and font scale checks")
 
 func checkDatabase() throws {
     let folder = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)

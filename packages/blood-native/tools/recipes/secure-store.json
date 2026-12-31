@@ -1,0 +1,6 @@
+{
+  "module": "ExpoSecureStore",
+  "bindings": [
+    {"method": "canUseBiometricAuthentication", "as": "secure_biometrics_available", "returns": "bool"}
+  ]
+}

@@ -55,6 +55,42 @@ extension Modules {
             return { task.cancel() }
         }
 
+        register("locale", "format") { args, finish in
+            guard args.count == 2, let number = args[0] as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite,
+                  let style = args[1] as? String else {
+                return finish(false, 400, "Expected a number and format")
+            }
+            let formatter = NumberFormatter()
+            formatter.locale = .current
+            switch style {
+            case "decimal": formatter.numberStyle = .decimal
+            case "percent": formatter.numberStyle = .percent
+            case "currency": formatter.numberStyle = .currency
+            default: return finish(false, 400, "Unknown format")
+            }
+            guard let text = formatter.string(from: number) else {
+                return finish(false, 500, "Cannot format this number")
+            }
+            finish(true, 200, text)
+        }
+        register("locale", "preferences") { args, finish in
+            guard args.isEmpty else { return finish(false, 400, "Expected no arguments") }
+            let locale = Locale.current
+            let direction = locale.language.characterDirection == .rightToLeft ? "rtl" : "ltr"
+            respond(finish, ["direction": direction, "region": locale.region?.identifier ?? "",
+                             "currency": locale.currency?.identifier ?? "", "metric": locale.measurementSystem == .metric])
+        }
+        register("screen", "fontScale") { args, finish in
+            guard args.isEmpty else { return finish(false, 400, "Expected no arguments") }
+            finish(true, 200, String(Double(UIFont.preferredFont(forTextStyle: .body).pointSize / 17)))
+        }
+        register("sensors", "available") { args, finish in
+            guard args.isEmpty else { return finish(false, 400, "Expected no arguments") }
+            let motion = CMMotionManager()
+            respond(finish, ["acceleration": motion.isAccelerometerAvailable, "gyroscope": motion.isGyroAvailable,
+                             "magnetometer": motion.isMagnetometerAvailable])
+        }
         register("device", "info") { _, finish in
             let d = UIDevice.current
             respond(finish, ["model": d.model, "system": d.systemName, "version": d.systemVersion,

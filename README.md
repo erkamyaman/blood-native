@@ -262,7 +262,8 @@ Run `npx blood-native verify --structure` before building to catch duplicate key
 
 - [Inspect renders and recover state after an edit](docs/DEVTOOLS.md)
 - [Preview Blood upgrades on your app](docs/UPGRADE.md)
-- [Add battery support and generate typed Expo bindings](docs/MODULES.md)
+- [Choose from 18 typed Expo bindings](docs/MODULES.md)
+- [Prepare EAS preview and production builds](docs/EAS.md)
 - [List the events of one day](examples/calendar) from the phone's calendar
 - [Copy or share a row from a long-press menu](examples/menu), native on Android
 - [Tune variable-height feeds and interrupt springs](docs/LISTS_AND_MOTION.md)

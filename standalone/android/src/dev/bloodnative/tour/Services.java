@@ -242,6 +242,50 @@ final class Services implements AutoCloseable {
                 case "battery.lowPower":
                     result = Boolean.toString(activity.getSystemService(android.os.PowerManager.class).isPowerSaveMode());
                     break;
+                case "locale.format": {
+                    count(args, 2);
+                    if (!(args.opt(0) instanceof Number) || !Double.isFinite(args.getDouble(0))) throw new IllegalArgumentException();
+                    java.util.Locale locale = activity.getResources().getConfiguration().getLocales().get(0);
+                    java.text.NumberFormat formatter;
+                    switch (text(args, 1)) {
+                        case "decimal": formatter = java.text.NumberFormat.getNumberInstance(locale); break;
+                        case "percent": formatter = java.text.NumberFormat.getPercentInstance(locale); break;
+                        case "currency": formatter = java.text.NumberFormat.getCurrencyInstance(locale); break;
+                        default: throw new IllegalArgumentException();
+                    }
+                    result = formatter.format(args.get(0));
+                    break;
+                }
+                case "locale.preferences": {
+                    count(args, 0);
+                    java.util.Locale locale = activity.getResources().getConfiguration().getLocales().get(0);
+                    boolean rtl = android.text.TextUtils.getLayoutDirectionFromLocale(locale) == View.LAYOUT_DIRECTION_RTL;
+                    android.icu.util.Currency currency = android.icu.util.Currency.getInstance(locale);
+                    boolean metric = android.icu.util.LocaleData.getMeasurementSystem(android.icu.util.ULocale.forLocale(locale))
+                        == android.icu.util.LocaleData.MeasurementSystem.SI;
+                    result = new JSONObject().put("direction", rtl ? "rtl" : "ltr").put("region", locale.getCountry())
+                        .put("currency", currency == null ? "" : currency.getCurrencyCode()).put("metric", metric).toString();
+                    break;
+                }
+                case "screen.fontScale":
+                    count(args, 0);
+                    result = Float.toString(activity.getResources().getConfiguration().fontScale);
+                    break;
+                case "clipboard.hasText": {
+                    count(args, 0);
+                    android.content.ClipDescription clip = activity.getSystemService(ClipboardManager.class).getPrimaryClipDescription();
+                    result = Boolean.toString(clip != null && (clip.hasMimeType("text/plain") || clip.hasMimeType("text/html")));
+                    break;
+                }
+                case "sensors.available": {
+                    count(args, 0);
+                    SensorManager manager = activity.getSystemService(SensorManager.class);
+                    result = new JSONObject()
+                        .put("acceleration", manager != null && manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null)
+                        .put("gyroscope", manager != null && manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null)
+                        .put("magnetometer", manager != null && manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) != null).toString();
+                    break;
+                }
                 case "locale.calendar": {
                     java.util.Calendar calendar = java.util.Calendar.getInstance(activity.getResources().getConfiguration().getLocales().get(0));
                     result = new JSONObject().put("timeZone", calendar.getTimeZone().getID())

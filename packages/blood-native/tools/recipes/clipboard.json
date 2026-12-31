@@ -1,0 +1,7 @@
+{
+  "module": "ExpoClipboard",
+  "bindings": [
+    {"method": "hasStringAsync", "as": "clipboard_has_text", "returns": "bool"},
+    {"method": "hasImageAsync", "as": "clipboard_has_image", "returns": "bool"}
+  ]
+}

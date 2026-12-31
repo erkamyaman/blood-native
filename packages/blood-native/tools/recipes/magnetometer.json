@@ -1,0 +1,7 @@
+{
+  "module": "ExponentMagnetometer",
+  "bindings": [
+    { "method": "isAvailableAsync", "as": "magnetometer_available", "returns": "bool" },
+    { "event": "magnetometerDidUpdate", "as": "magnetometer_changes", "returns": "MagneticField" }
+  ]
+}

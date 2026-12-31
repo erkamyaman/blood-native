@@ -21,6 +21,13 @@ with tempfile.TemporaryDirectory() as tmp:
         '@expo/cli', 'expo-sensors', 'expo-sqlite', 'expo-unknown', 'expo-widgets']
     assert [item['status'] for item in report['packages']] == [
         'unmapped', 'partial', 'partial', 'unmapped', 'partial']
+    assert report['reviewPermissions'] == ['motion']
+    manifest.write_text(json.dumps({'dependencies': {key: '*' for key in (
+        'expo-calendar', 'expo-linking', 'expo-print', 'expo-web-browser', 'expo-camera', 'expo-audio')}}))
+    report = json.loads(subprocess.check_output(command))
+    assert report['kits'] == ['audio', 'camera', 'compose']
+    assert report['reviewPermissions'] == ['camera', 'microphone']
+    assert all(row['status'] == 'partial' for row in report['packages'])
     for invalid in ('{', '[]', '{"dependencies":[]}'):
         manifest.write_text(invalid)
         assert subprocess.run(command, capture_output=True).returncode == 2

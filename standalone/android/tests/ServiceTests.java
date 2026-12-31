@@ -230,11 +230,28 @@ public final class ServiceTests extends Instrumentation {
         }
         expect("http.fetch", 0, "file:///private");
         fetchTests();
+        for (String style : new String[]{"decimal", "percent", "currency"}) {
+            if (expect("locale.format", 200, 0.25, style).isEmpty()) throw new AssertionError("Empty formatted number");
+        }
+        expect("locale.format", 400, true, "decimal");
+        expect("locale.format", 400, 0, "unknown");
+        JSONObject preferences = new JSONObject(expect("locale.preferences", 200));
+        if (!preferences.getString("direction").matches("ltr|rtl")) throw new AssertionError("Invalid direction");
+        preferences.getString("region");
+        preferences.getString("currency");
+        preferences.getBoolean("metric");
+        if (!(Double.parseDouble(expect("screen.fontScale", 200)) > 0)) throw new AssertionError("Invalid font scale");
+        JSONObject available = new JSONObject(expect("sensors.available", 200));
+        if (!expect("clipboard.hasText", 200).matches("true|false")) throw new AssertionError("Invalid clipboard state");
+        for (String name : new String[]{"clipboard.hasText", "sensors.available", "locale.preferences", "screen.fontScale"}) {
+            expect(name, 400, true);
+        }
         String[] sensors = {"acceleration", "gyroscope", "magnetometer"};
         int[] types = {android.hardware.Sensor.TYPE_ACCELEROMETER, android.hardware.Sensor.TYPE_GYROSCOPE, android.hardware.Sensor.TYPE_MAGNETIC_FIELD};
         for (int i = 0; i < types.length; i++) {
             int status = getTargetContext().getSystemService(android.hardware.SensorManager.class)
                 .getDefaultSensor(types[i]) == null ? 503 : 200;
+            if (available.getBoolean(sensors[i]) != (status == 200)) throw new AssertionError("Sensor availability differs");
             String reading = expect("sensors." + sensors[i], status);
             if (status == 200 && new JSONObject(reading).length() != 3) throw new AssertionError("Invalid sensor response");
         }

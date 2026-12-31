@@ -1,0 +1,6 @@
+{
+  "module": "ExpoSpeech",
+  "bindings": [
+    {"method": "isSpeaking", "as": "speech_active", "returns": "bool"}
+  ]
+}

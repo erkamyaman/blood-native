@@ -23,6 +23,8 @@ The doctor checks local tool paths and the Blood version. An iOS build targets a
 
 Run `plasma expo examples/tour` from the repository root. Replace `examples/tour` with your project directory. Add `--json` for a machine-readable report. The command reads direct Expo package names from package.json locally and leaves the project untouched.
 
+The report lists possible permissions in `reviewPermissions`. Check which features you use before declaring any. For example, camera capture does not by itself require audio recording.
+
 A partial match means a related native operation exists. Check each call, permission and platform before porting it to Blood. Unmapped packages need manual review. The scan cannot see imports, aliases, transitive dependencies or build plugins. Keep the Expo host for APIs and cloud services your app still depends on.
 
 For example, `expo-sensors` suggests the devices and services kits. Declare motion access and request a single reading with `sensors.acceleration`, `sensors.gyroscope` or `sensors.magnetometer`. See the [units and error codes](ios/README.md#app-display-and-speech). Both platforms also expose `locale.calendar`, `screen.orientation` and `battery.lowPower`.
@@ -59,6 +61,19 @@ plasma build --compact ios firstapp
 The compact profile optimizes Blood for size with full link-time optimization. Android uses R8 to remove unused QR library code. The Media3 option keeps D8 for its dependency set. iOS uses Swift whole-module optimization and removes unreachable code at link time. Both platforms strip symbols before signing. Save the matching unstripped binaries from the Android build's `symbols/` folder or the iOS build's `Tour-unstripped` file alongside the build.
 
 Run `standalone/tests/compact/run.sh android`, `ios-sim` or `ios` to compare the same counter with and without this profile. The test expects at least a 15% reduction. It checks both APK bytes and unpacked contents on Android, and file bytes inside the app bundle on iOS. Profile your own app before distribution because smaller code can change execution speed.
+
+### Read device preferences
+
+With the services kit, call these methods with an empty argument list on either platform.
+
+| Method | Result |
+| --- | --- |
+| `locale.preferences` | JSON with direction (ltr or rtl), region, currency code and a metric flag. Missing codes are empty strings. |
+| `screen.fontScale` | Current text size scale relative to the platform default |
+| `clipboard.hasText` | Whether the pasteboard advertises text, without requesting the text contents |
+| `sensors.available` | JSON flags for acceleration, gyroscope and magnetometer. Enable the devices kit and declare motion access. Availability does not imply authorization. |
+
+For local number formatting, pass a number and one of `decimal`, `percent` or `currency` to `locale.format`. For example, `[0.25, "percent"]` displays 25% in US English. Currency uses the current locale and never converts amounts.
 
 ### Start with just the essentials
 

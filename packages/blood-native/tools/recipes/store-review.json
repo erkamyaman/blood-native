@@ -1,0 +1,6 @@
+{
+  "module": "ExpoStoreReview",
+  "bindings": [
+    {"method": "isAvailableAsync", "as": "store_review_available", "returns": "bool"}
+  ]
+}

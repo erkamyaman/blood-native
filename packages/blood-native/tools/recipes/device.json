@@ -1,0 +1,7 @@
+{
+  "module": "ExpoDevice",
+  "bindings": [
+    {"method": "getDeviceTypeAsync", "as": "device_type", "returns": "i32"},
+    {"method": "getUptimeAsync", "as": "device_uptime", "returns": "f64"}
+  ]
+}
