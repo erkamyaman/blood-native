@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parent
 modules = {
+    'bluetooth': ('bluetooth', 'NSBluetoothAlwaysUsageDescription'),
+    'nfc': ('nfc', 'NFCReaderUsageDescription'),
     'camera': ('ExpoCamera', 'NSCameraUsageDescription'),
     'microphone': ('audio', 'NSMicrophoneUsageDescription'),
     'location': ('location', 'NSLocationWhenInUseUsageDescription'),
@@ -56,7 +58,7 @@ def read_profile(path):
         raise ValueError('Choose kits from ' + ', '.join(kits))
     if len(selected) != len(set(selected)):
         raise ValueError('Remove duplicate kits')
-    active = set(selected) | {permission_kits[name] for name in permissions}
+    active = set(selected) | {permission_kits[name] for name in permissions if name in permission_kits}
     if 'devices' in active:
         active.add('services')
     return permissions, version, str(build), shortcuts, active, widget
@@ -69,7 +71,9 @@ def plan(app):
 
 def build_kits(app, out, platform):
     profile = app / 'plasma.json'
-    active, widget = read_profile(profile)[4:] if profile.is_file() else (set(kits), False)
+    permissions, _, _, _, active, widget = read_profile(profile) if profile.is_file() else ({}, None, None, {}, set(kits), False)
+    radios = {'bluetooth':'BluetoothLE', 'nfc':'TagReader'}
+    (out / 'radios.txt').write_text(''.join(name+'\n' for key, name in radios.items() if key in permissions))
     (out / 'widget.txt').write_text('enabled' if widget else 'disabled')
     disabled = sorted(kits[k] for k in kits.keys() - active)
     (out / 'disabled.txt').write_text(''.join(name + '\n' for name in disabled))
@@ -82,11 +86,14 @@ def build_kits(app, out, platform):
     }
     prefix = 'dev.bloodnative.tour.'
     omitted = [prefix + c for name in disabled for c in classes.get(name, [name+'*'])]
+    omitted.extend(prefix + name + '*' for key, name in radios.items() if key not in permissions)
     keep = ['!' + name for name in omitted] + ['!' + prefix + 'MainActivity', prefix + '**']
     rules = ['-keep class ' + ','.join(keep) + ' { *; }',
              '-keep class ' + prefix + 'MainActivity { <methods>; }']
     (out / 'services.pro').write_text('\n'.join(rules)+'\n')
     flags = ['package dev.bloodnative.tour;', 'final class Kits {']
+    for key, name in radios.items():
+        flags.append(f'    static final boolean {name.upper()} = {str(key in permissions).lower()};')
     for name in kits.values():
         flags.append(f'    static final boolean {name.upper()} = {str(name not in disabled).lower()};')
     (out / 'Kits.java').write_text('\n'.join(flags + ['}', '']))
@@ -134,6 +141,19 @@ def package(platform, app, out):
     for feature in manifest.findall('uses-feature'):
         if feature.get(prefix+'name').split('.')[2] not in permissions:
             manifest.remove(feature)
+    if 'bluetooth' in permissions:
+        for name in ('BLUETOOTH', 'BLUETOOTH_ADMIN', 'ACCESS_FINE_LOCATION'):
+            if name == 'ACCESS_FINE_LOCATION' and 'location' in permissions:
+                continue
+            ET.SubElement(manifest, 'uses-permission', {prefix+'name':'android.permission.'+name, prefix+'maxSdkVersion':'30'})
+        scan = ET.SubElement(manifest, 'uses-permission', {prefix+'name':'android.permission.BLUETOOTH_SCAN'})
+        if 'location' not in permissions:
+            scan.set(prefix+'usesPermissionFlags', 'neverForLocation')
+        ET.SubElement(manifest, 'uses-permission', {prefix+'name':'android.permission.BLUETOOTH_CONNECT'})
+        ET.SubElement(manifest, 'uses-feature', {prefix+'name':'android.hardware.bluetooth_le', prefix+'required':'false'})
+    if 'nfc' in permissions:
+        ET.SubElement(manifest, 'uses-permission', {prefix+'name':'android.permission.NFC'})
+        ET.SubElement(manifest, 'uses-feature', {prefix+'name':'android.hardware.nfc', prefix+'required':'false'})
     tree.write(out / 'AndroidManifest.xml', encoding='utf-8')
 
 if __name__ == '__main__':

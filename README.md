@@ -125,6 +125,11 @@ To try Android video playback with Media3 ExoPlayer, run `PLASMA_MEDIA3=1 standa
 
 [Setup and device selection](standalone/README.md#try-tour) · [Create your own app](standalone/README.md#create-an-app) · [Profile a Plasma build](standalone/README.md#inspect-a-plasma-build)
 
+### Try nearby devices and content updates
+
+- [Nearby](standalone/nearby/README.md) scans for a Bluetooth LE service, reads a characteristic and reads NFC text. Plasma also supports writing NDEF text with an explicit app action. Physical radio testing is still pending.
+- [Bulletin](standalone/updates/README.md) previews text updates, saves approved changes and supports rollback. Start with the offline sample, then point it at your own HTTPS feed.
+
 ### Put a counter on the home screen
 
 Run `standalone/plasma run ios standalone/widget` or `standalone/plasma run android standalone/widget emulator-5580`. Tap **Add one**, then add **widgetcounter** from the phone’s widget gallery. Tap the widget to reopen the app.
@@ -153,7 +158,7 @@ We built the [same counter](standalone/tests/compact/src/main.blood) three ways 
 | Artifact | Standard, all kits | Compact, all kits | Compact, no kits |
 | --- | ---: | ---: | ---: |
 | Android APK | 623,376 | 312,080 | 230,090 |
-| Android unpacked files | 1,239,986 | 578,382 | 405,458 |
+| Android unpacked files | 1,240,778 | 578,534 | 405,614 |
 | iOS simulator app | 2,740,041 | 834,521 | 571,321 |
 | Unsigned iPhone app | 2,765,270 | 863,806 | 601,102 |
 

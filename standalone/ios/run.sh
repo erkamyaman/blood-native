@@ -39,6 +39,10 @@ for file in standalone/ios/*.swift; do
   if [ "$name" = Storage ]; then name=Services; fi
   if ! grep -Fxq "${name%.swift}" "$out/disabled.txt"; then swift_sources+=("$file"); fi
 done
+while read -r radio; do
+  swift_flags+=(-D "WITH_$radio")
+  swift_sources+=("standalone/ios/radios/$radio.swift")
+done < "$out/radios.txt"
 opt=-O2
 if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
   blood_flags=(--opt z --lto full)
@@ -87,6 +91,9 @@ if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
   xcrun strip -Sx "$app/Tour"
 fi
 if [ "$platform" = iphoneos ]; then
+  if grep -qx TagReader "$out/radios.txt"; then
+    plutil -insert 'com\.apple\.developer\.nfc\.readersession\.formats' -json '["TAG"]' "$out/identifier.plist"
+  fi
   xcrun vtool -show-build "$app/Tour" | grep -E 'platform IOS$'
   echo "Device build without provisioning or distribution signing: $app"
   exit 0

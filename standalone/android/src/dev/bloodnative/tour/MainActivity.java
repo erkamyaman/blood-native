@@ -22,7 +22,7 @@ public final class MainActivity extends Activity {
             Bundle metadata = getPackageManager().getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA).metaData;
             if (metadata == null || !metadata.containsKey("plasma.modules")) return;
             shortcuts = java.util.Arrays.asList(metadata.getString("plasma.shortcuts","").split(","));
-            disabled = new java.util.HashSet<>(java.util.Arrays.asList("audio","biometrics","ExpoCamera","location","notifications","sensors"));
+            disabled = new java.util.HashSet<>(java.util.Arrays.asList("audio","biometrics","ExpoCamera","location","notifications","sensors","bluetooth","nfc"));
             disabled.removeAll(java.util.Arrays.asList(metadata.getString("plasma.modules","").split(",")));
         } catch (PackageManager.NameNotFoundException error) {
             throw new IllegalStateException(error);
@@ -30,6 +30,8 @@ public final class MainActivity extends Activity {
     }
     private RenderSample profile;
     private Renderer renderer;
+    private BluetoothLE bluetooth;
+    private TagReader tags;
     private Services services;
     private Database database;
     private DeviceServices devices;
@@ -74,6 +76,8 @@ public final class MainActivity extends Activity {
             }
         };
         root.setBackgroundColor(0xff000000);
+        if (Kits.BLUETOOTHLE) bluetooth = new BluetoothLE(this,engine);
+        if (Kits.TAGREADER) tags = new TagReader(this,engine);
         if (Kits.SERVICES) services = new Services(this,engine);
         if (Kits.DATABASE) database = new Database(this,engine);
         if (Kits.DEVICESERVICES) devices = new DeviceServices(this,engine);
@@ -97,6 +101,8 @@ public final class MainActivity extends Activity {
         engine.onCancel = token -> {
             AlertDialog alert = alerts.remove(token);
             if (alert != null) alert.dismiss();
+            if (Kits.BLUETOOTHLE) bluetooth.cancel(token);
+            if (Kits.TAGREADER) tags.cancel(token);
             if (Kits.SERVICES) services.cancel(token);
             if (Kits.DEVICESERVICES) devices.cancel(token);
             if (Kits.PICKERS) pickers.cancel(token);
@@ -137,7 +143,13 @@ public final class MainActivity extends Activity {
         if (Kits.BIOMETRICS) biometrics.foreground(true);
     }
 
+    protected void onPause() {
+        if (Kits.TAGREADER && tags != null) tags.pause();
+        super.onPause();
+    }
+
     protected void onStop() {
+        if (Kits.BLUETOOTHLE && bluetooth != null) bluetooth.pause();
         stopped = true;
         renderer.foreground(false);
         if (Kits.AUDIO) audio.foreground(false);
@@ -242,6 +254,7 @@ public final class MainActivity extends Activity {
 
     public void onRequestPermissionsResult(int request,String[] names,int[] results) {
         super.onRequestPermissionsResult(request,names,results);
+        if (Kits.BLUETOOTHLE) bluetooth.permissionResult(request);
         if (Kits.DEVICESERVICES) devices.onRequestPermissionsResult(request,names,results);
         if (Kits.AUDIO) audio.permissionResult(request,results);
         if (request == 21 && camera.pending) {
@@ -260,6 +273,8 @@ public final class MainActivity extends Activity {
         }
         String text = args.optString(0,"");
         try {
+            if (Kits.BLUETOOTHLE && name.equals("bluetooth")) { bluetooth.call(token,method,args); return; }
+            if (Kits.TAGREADER && name.equals("nfc")) { tags.call(token,method,args); return; }
             switch(name+"."+method) {
                 case "widget.set": case "widget.clear":
                     int status = PlasmaWidget.update(this,method,args);

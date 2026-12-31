@@ -1,0 +1,174 @@
+namespace app
+
+priv const SOURCE: str = ""
+priv const SAMPLE: str = "{\"app\":\"bulletin\",\"schema\":1,\"version\":1,\"title\":\"Open studio\",\"text\":\"Doors open at 6 pm on Friday.\"}"
+
+@derive(Eq, std.Json)
+pub struct Card {
+    app: str
+    schema: i64
+    version: i64
+    title: str
+    text: str
+}
+
+@derive(Eq, std.Json)
+pub struct History {
+    active: Card = Card { app: "bulletin", schema: 1, version: 0, title: "Studio news", text: "No new announcements." }
+    previous: Card = Card { app: "bulletin", schema: 1, version: 0, title: "Studio news", text: "No new announcements." }
+    high: i64 = 0
+}
+
+@derive(Eq, std.Json)
+pub struct State {
+    saved: History = History {}
+    next: History = History {}
+    phase: str = "load"
+    notice: str = ""
+}
+
+@derive(Eq)
+pub enum Msg { Restore(u32,str), Check, Received(bool,str), Apply, Undo, Cancel, Written(bool) }
+
+priv fn valid(card: Card) -> bool {
+    card.app == "bulletin" && card.schema == 1 && card.version >= 0 && card.version <= 2100000000 &&
+        card.title.len() > 0 && card.title.len() <= 96 && card.text.len() > 0 && card.text.len() <= 1024
+}
+
+priv fn stage(mut s: State, body: str) {
+    s.phase = "idle"
+    s.notice = "Invalid bulletin"
+    if body.len() > 8192 { return }
+    let card = std.json.decode<Card>(body.clone()) catch { _ => { return } }
+    if !valid(card) { return }
+    if card.version <= s.saved.high { s.notice = "No newer bulletin"; return }
+    s.next = History { active: card.clone(), previous: s.saved.active.clone(), high: card.version }
+    s.phase = "preview"
+    s.notice = "Preview"
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .Restore(status, raw) => {
+            if s.phase != "load" { return }
+            s.phase = "idle"
+            if status == 404 { return }
+            s.notice = "Using built-in bulletin"
+            if status != 200 || raw.len() > 16384 { return }
+            let h = std.json.decode<History>(raw.clone()) catch { _ => { return } }
+            if valid(h.active) && valid(h.previous) && h.high >= h.active.version && h.high <= 2100000000 && h.previous.version <= h.active.version {
+                s.saved = h.clone()
+                s.notice = ""
+            }
+        }
+        .Check => {
+            if s.phase != "idle" { return }
+            if SOURCE == "" { stage(mut s, SAMPLE) }
+            else if SOURCE.starts_with("https://") { s.phase = "fetch"; s.notice = "Checking..." }
+            else { s.notice = "Use an HTTPS feed" }
+        }
+        .Received(ok, text) => {
+            if s.phase != "fetch" { return }
+            if ok { stage(mut s, text) }
+            else { s.phase = "idle"; s.notice = "Could not load bulletin" }
+        }
+        .Apply => { if s.phase == "preview" { s.phase = "write"; s.notice = "Saving..." } }
+        .Undo => {
+            if s.phase != "idle" || s.saved.previous.version >= s.saved.active.version { return }
+            s.next = History { active: s.saved.previous.clone(), previous: s.saved.previous.clone(), high: s.saved.high }
+            s.phase = "write"
+            s.notice = "Restoring..."
+        }
+        .Written(ok) => {
+            if s.phase != "write" { return }
+            if ok { s.saved = s.next.clone(); s.notice = "Saved" }
+            else { s.notice = "Could not save changes" }
+            s.phase = "idle"
+        }
+        .Cancel => {
+            if s.phase == "preview" || s.phase == "fetch" { s.phase = "idle"; s.notice = "" }
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    if s.phase == "load" {
+        v.call("load", "storage", "get", "[\"bulletin-v1\"]") { move r => .Restore(r.status, r.body.clone()) }
+    } else if s.phase == "fetch" {
+        v.fetch("feed", native.Request { url: SOURCE }) { move r => .Received(r.ok,r.body.clone()) }
+    } else if s.phase == "write" {
+        let data = std.json.encode(s.next)
+        v.call("write", "storage", "set", "[\"bulletin-v1\",${std.json.encode(data)}]") { move r => .Written(r.ok) }
+    }
+    let action = native.Style { background: native.rgb(0x993321), color: native.WHITE, padding_y: 14.0, width: 210.0 }
+    v.scroll("screen", native.Style { flex: 1.0, padding_x: 24.0, padding_top: v.env.top + 60.0, padding_bottom: v.env.bottom + 32.0, gap: 18.0, align: .Center }) { v =>
+        let card = if s.phase == "preview" { s.next.active.clone() } else { s.saved.active.clone() }
+        v.text("info", "${s.notice}  v${card.version}", native.Style { font_size: 14.0 })
+        v.text("title", card.title, native.Style { font_size: 28.0 })
+        v.text("body", card.text, native.Style { font_size: 16.0 })
+        if s.phase == "idle" {
+            v.button("check", if SOURCE == "" { "Preview sample" } else { "Check for updates" }, .Check, action)
+            if s.saved.previous.version < s.saved.active.version { v.button("undo", "Roll back", .Undo, action) }
+        }
+        if s.phase == "preview" { v.button("apply", "Apply", .Apply, action) }
+        if s.phase == "preview" || s.phase == "fetch" { v.button("cancel", "Cancel", .Cancel, action) }
+    }
+}
+
+test "preview cancel save restart and roll back" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("storage",404,"")
+    t.tap("screen/check")
+    if SOURCE != "" { t.reply("http",200,SAMPLE) }
+    t.tap("screen/cancel")
+    assert t.text("screen/title") == "Studio news"
+    t.tap("screen/check")
+    if SOURCE != "" { t.reply("http",200,SAMPLE) }
+    t.tap("screen/apply")
+    t.reply("storage",500,"")
+    assert t.text("screen/title") == "Studio news"
+    t.tap("screen/check")
+    if SOURCE != "" { t.reply("http",200,SAMPLE) }
+    t.tap("screen/apply")
+    t.reply("storage",200,"")
+    assert t.text("screen/title") == "Open studio"
+    let u = native.Test.open<State, Msg>(State {}, draw, on)
+    u.reply("storage",200,std.json.encode(t.app.state.saved))
+    assert u.text("screen/title") == "Open studio"
+    u.tap("screen/undo")
+    u.reply("storage",200,"")
+    assert u.text("screen/title") == "Studio news"
+    u.tap("screen/check")
+    if SOURCE != "" { u.reply("http",200,SAMPLE) }
+    assert !u.has("screen/apply")
+}
+
+test "malformed, incomplete and incompatible content cannot replace local data" {
+    let s = State {}
+    for body in ["oops", "{\"version\":5}", "{\"app\":\"other\",\"schema\":1,\"version\":2,\"title\":\"A\",\"text\":\"B\"}", "{\"app\":\"bulletin\",\"schema\":2,\"version\":2,\"title\":\"A\",\"text\":\"B\"}"] {
+        stage(mut s,body)
+        assert s.phase == "idle"
+        assert s.saved.active.version == 0
+    }
+}
+
+test "failed fetch and cancelled requests leave the current bulletin alone" {
+    let t = native.Test.open<State, Msg>(State { phase: "fetch" }, draw, on)
+    t.reply("http",503,"")
+    assert t.text("screen/title") == "Studio news"
+    assert !t.has("screen/apply")
+    let u = native.Test.open<State, Msg>(State { phase: "fetch" }, draw, on)
+    u.tap("screen/cancel")
+    assert !u.has("screen/apply")
+}
+
+test "configured feeds request a bulletin before any save" {
+    if SOURCE == "" { return }
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("storage",404,"")
+    t.tap("screen/check")
+    assert t.called("http","fetch").starts_with("[\"${SOURCE}\"")
+    t.reply("http",200,SAMPLE)
+    assert t.has("screen/apply")
+    assert t.called("storage","set") == ""
+}

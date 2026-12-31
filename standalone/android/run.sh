@@ -26,6 +26,13 @@ sources=("$out/Kits.java")
 for file in standalone/android/src/dev/bloodnative/tour/*.java; do
   if [[ "$file" != */QR.java ]]; then sources+=("$file"); fi
 done
+for radio in BluetoothLE TagReader; do
+  if grep -Fxq "$radio" "$out/radios.txt"; then
+    sources+=("standalone/android/radios/$radio.java")
+  else
+    sources+=("standalone/android/no-radios/$radio.java")
+  fi
+done
 if grep -Fxq Camera "$out/disabled.txt"; then
   sources+=(standalone/android/no-camera/QR.java)
 else

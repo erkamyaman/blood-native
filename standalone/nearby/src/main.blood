@@ -1,0 +1,68 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State { task: str = "", result: str = "Choose a nearby device" }
+
+@derive(Eq)
+pub enum Msg { Start(str), Done(str), Cancel }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .Start(name) => { s.task = name.clone(); s.result = "Waiting..." }
+        .Done(text) => { s.task = ""; s.result = text.clone() }
+        .Cancel => { s.task = ""; s.result = "Cancelled" }
+    }
+}
+
+priv fn problem(status: u32) -> str {
+    match status {
+        403 => "Permission denied"
+        404 => "No matching data"
+        408 => "Nothing found in time"
+        409 => "Already in use"
+        499 => "Cancelled"
+        _ => "Unavailable on this device"
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let button = native.Style { width: 230.0, padding_y: 14.0, background: native.rgb(0x993321), color: native.WHITE }
+    v.col("screen", native.Style { flex: 1.0, align: .Center, justify: .Center, gap: 18.0 }) { v =>
+        v.text("title", "Nearby", native.Style { font_size: 30.0 })
+        v.text("result", s.result, native.Style { font_size: 16.0 })
+        if s.task == "" {
+            v.button("scan", "Find battery service", .Start("scan"), button)
+            v.button("read", "Read battery bytes", .Start("read"), button)
+            v.button("nfc", "Read NFC text", .Start("nfc"), button)
+        } else {
+            v.button("cancel", "Cancel", .Cancel, button)
+            if s.task == "nfc" {
+                v.call("tag", "nfc", "read", "[]") { move r => .Done(if r.ok { r.body.clone() } else { problem(r.status) }) }
+            } else {
+                let args = if s.task == "scan" { "[\"0000180f-0000-1000-8000-00805f9b34fb\"]" } else { "[\"0000180f-0000-1000-8000-00805f9b34fb\",\"00002a19-0000-1000-8000-00805f9b34fb\"]" }
+                v.call("ble", "bluetooth", s.task, args) { move r => .Done(if r.ok { r.body.clone() } else { problem(r.status) }) }
+            }
+        }
+    }
+}
+
+test "cancel a read" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.tap("screen/nfc")
+    assert t.has("screen/cancel")
+    t.tap("screen/cancel")
+    assert t.text("screen/result") == "Cancelled"
+}
+
+test "an unavailable reader can be retried after a denied scan" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.tap("screen/scan")
+    t.reply("bluetooth",403,"")
+    assert t.text("screen/result") == "Permission denied"
+    t.tap("screen/nfc")
+    t.reply("nfc",503,"")
+    assert t.text("screen/result") == "Unavailable on this device"
+    t.tap("screen/nfc")
+    t.reply("nfc",200,"Coffee")
+    assert t.text("screen/result") == "Coffee"
+}

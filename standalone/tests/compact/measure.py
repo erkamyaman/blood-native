@@ -15,6 +15,11 @@ def measure(path, minimal=False):
                 assert f'lib/arm64-v8a/lib{library}.so' in names, library
             assert 'res/xml/plasma_widget.xml' not in names
             dex = package.read('classes.dex')
+            assert b'Landroid/bluetooth/le/ScanCallback;' not in dex
+            assert b'Landroid/nfc/NfcAdapter;' not in dex
+            if minimal:
+                for radio in ('BluetoothLE', 'TagReader'):
+                    assert f'Ldev/bloodnative/tour/{radio};'.encode() not in dex, radio
             assert ('assets/ZXing-LICENSE.txt' in names) != minimal
             assert (b'QRCodeReader;' in dex) != minimal
             for component in ('Services', 'Audio', 'Biometrics', 'ImageOps', 'Pickers', 'DeviceServices',

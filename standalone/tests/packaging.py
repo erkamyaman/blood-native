@@ -52,6 +52,25 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, root / 'package.py', 'build-kits', app, app, 'android'], check=True)
         return set((app / 'disabled.txt').read_text().splitlines())
 
+    info, manifest = generate({'kits':[], 'permissions':{'bluetooth':'Find a sensor.'}})
+    assert info['NSBluetoothAlwaysUsageDescription'] == 'Find a sensor.'
+    assert 'NFCReaderUsageDescription' not in info
+    assert permissions(manifest) == {'INTERNET','ACCESS_NETWORK_STATE','BLUETOOTH','BLUETOOTH_ADMIN',
+                                     'BLUETOOTH_SCAN','BLUETOOTH_CONNECT','ACCESS_FINE_LOCATION'}
+    declarations = {e.get(android+'name').split('.')[-1]:e for e in manifest.findall('uses-permission')}
+    assert declarations['ACCESS_FINE_LOCATION'].get(android+'maxSdkVersion') == '30'
+    assert declarations['BLUETOOTH_SCAN'].get(android+'usesPermissionFlags') == 'neverForLocation'
+    info, manifest = generate({'permissions':{'bluetooth':'Find.', 'location':'Locate.'}})
+    fine = [e for e in manifest.findall('uses-permission') if e.get(android+'name').endswith('FINE_LOCATION')]
+    assert len(fine) == 1 and fine[0].get(android+'maxSdkVersion') is None
+    info, manifest = generate({'permissions':{'nfc':'Read a tag.'}})
+    assert info['NFCReaderUsageDescription'] == 'Read a tag.'
+    assert 'NSBluetoothAlwaysUsageDescription' not in info
+    assert permissions(manifest) == {'INTERNET','ACCESS_NETWORK_STATE','NFC'}
+    radios = disabled({'kits':[], 'permissions':{'nfc':'Read.'}})
+    assert (app / 'radios.txt').read_text().splitlines() == ['TagReader']
+    assert radios == disabled({'kits':[]})
+    assert (app / 'radios.txt').read_text() == ''
     for invalid in (0, 1, "false", {}, [], None):
         generate({'widget': invalid}, False)
     info, manifest = generate({'kits': [], 'widget': True, 'version':'1.2.3', 'build':9})
@@ -117,3 +136,14 @@ with tempfile.TemporaryDirectory() as tmp:
     for artifact in (apk, app, Path(tmp) / 'missing.apk'):
         result = subprocess.run([root / 'plasma', 'size', artifact], capture_output=True)
         assert result.returncode == 2 and b'Traceback' not in result.stderr
+
+with tempfile.TemporaryDirectory() as tmp:
+    app = Path(tmp)
+    (app / 'plasma.name').write_text('bulletin\n')
+    command = [root / 'plasma', 'content', app, '--version', '2', '--title', 'Yeni', '--text', 'İyi günler']
+    result = subprocess.run(command, capture_output=True, check=True)
+    assert json.loads(result.stdout) == dict(app='bulletin', schema=1, version=2, title='Yeni', text='İyi günler')
+    for key, value in [('--version','0'),('--version','2100000001'),('--title',' '),('--title','ü'*49),('--text','x'*1025)]:
+        bad = command.copy()
+        bad[bad.index(key)+1] = value
+        assert subprocess.run(bad, capture_output=True).returncode == 2

@@ -63,6 +63,8 @@ The [locked note example](../standalone/unlock/README.md) checks local biometric
 
 The [home screen widget](../standalone/README.md#home-screen-widget) shows a shared title and value on Android and iOS. The app can update or clear the snapshot.
 
+[Nearby](../standalone/nearby/README.md) adds foreground Bluetooth LE discovery and characteristic reads plus NFC text reads and writes. The device build compiles. Radio operations need physical device checks.
+
 ## Beyond Tour
 
 These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.dev/versions/v58.0.0/) groups APIs differently from the installed package list. This table groups related work by what an app needs. It excludes legacy aliases and third-party React Native packages.
@@ -89,7 +91,7 @@ Test success, unavailable hardware, denied permission where relevant, cancellati
 | Expo Go, Dev Client, Dev Menu, Metro and CLI | Local rebuild and install with [run.sh](../standalone/ios/run.sh). No QR client or state-preserving reload. Change a label and rebuild. |
 | Build properties, native project generation, Workflows, Build and Simulators | Plasma builds a simulator app, an unprovisioned iPhone app and a debug Android APK. Signing for distribution, store builds and CI remain open. |
 | Submit and Metadata | No store upload workflow here. Validate a signed archive before adding distribution. |
-| Updates, manifests and fingerprints | Rebuild the binary when Blood changes. [Expo Update](https://docs.expo.dev/eas-update/how-it-works/) swaps compatible update assets. This host links the compiled Blood library into the executable. |
+| Updates, manifests and fingerprints | [Bulletin](../standalone/updates/README.md) previews and rolls back text updates. Rebuild the binary when Blood changes. [Expo Update](https://docs.expo.dev/eas-update/how-it-works/) swaps compatible update assets. This host links the compiled Blood library into the executable. |
 | Hosting, Server, Observe and Insights | No standalone deployment or production telemetry integration. Decide which services the app needs separately. |
 
 ## Recheck

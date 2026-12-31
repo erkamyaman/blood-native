@@ -113,6 +113,12 @@ final class TourController: UIViewController {
         #if !WITHOUT_Services
         modules.installSystem(.live(view))
         #endif
+        #if WITH_BluetoothLE
+        modules.installBluetooth()
+        #endif
+        #if WITH_TagReader
+        modules.installNFC()
+        #endif
         #if PLASMA_WIDGET
         modules.installWidget()
         #endif

@@ -52,7 +52,7 @@ final class Modules {
     private var beats: [Int: Timer] = [:]
     private var pending = Set<Int>()
     private let enabled = Bundle.main.object(forInfoDictionaryKey: "PlasmaModules") as? [String]
-    private static let restricted: Set<String> = ["audio", "biometrics", "ExpoCamera", "location", "notifications", "sensors"]
+    private static let restricted: Set<String> = ["audio", "biometrics", "ExpoCamera", "location", "notifications", "sensors", "bluetooth", "nfc"]
     private var linkToken: Int?
     private var stateToken: Int?
     private var observers: [NSObjectProtocol] = []
