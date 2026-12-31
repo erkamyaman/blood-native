@@ -1,0 +1,7 @@
+{
+  "module": "ExpoBadgeModule",
+  "bindings": [
+    {"method": "getBadgeCountAsync", "as": "badge_count", "returns": "i32"},
+    {"method": "setBadgeCountAsync", "as": "set_badge_count", "args": ["i32"], "returns": "bool"}
+  ]
+}

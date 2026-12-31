@@ -6,7 +6,7 @@ Turn the methods and events your app uses into Blood functions. The compiler che
 
 Run `npx blood-native add --list` to see the recipe names and npm packages. Try `npx blood-native add gyroscope --dry-run`, then remove the flag to install and generate the file. The CLI leaves edited bindings alone. Each recipe exposes specific native methods. Check the [contracts](../packages/blood-native/tools/recipes) for the exact calls and result types.
 
-| Recipe | What it reads |
+| Recipe | Supported operations |
 | --- | --- |
 | battery, network | Battery level and connectivity, with change events |
 | accelerometer, gyroscope, magnetometer, barometer | Availability and readings while subscribed |
@@ -17,8 +17,24 @@ Run `npx blood-native add --list` to see the recipe names and npm packages. Try 
 | location | Whether location services are enabled |
 | mail-composer, sms, store-review | Whether the system action is available |
 | speech | Whether speech is active |
+| camera | Check and request camera and microphone access |
+| calendar, contacts | Check and request calendar or contact access |
+| image-picker | Check and request camera and media library access. Pass false for read access or true for write only |
+| location-permissions | Check and request foreground or background access |
+| notification-permissions | Check notification access |
+| badge | Read and set the app badge count |
+| splash-screen | Hide the splash screen |
+| display-brightness | Set brightness from 0 to 1 |
+| orientation-lock | Apply an Expo orientation lock by its numeric value |
+| review-prompt | Ask the store to show its review prompt |
 
-A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 18 recipes together. It does not exercise every native package on a phone.
+A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 29 recipes together. It does not exercise every native package on a phone.
+
+## Handle permissions
+
+Configure [Expo permissions](https://docs.expo.dev/guides/permissions/) and rebuild the app before requesting access. Installing a binding does not set usage descriptions. Use `get_camera_permission` to check first. Call `request_camera_permission` only after a user chooses a camera feature. A successful call can return a denial. Read `granted` and `canAskAgain` before deciding whether to offer another request or direct the user to Settings. Ask for foreground location before background access.
+
+A completed review request does not guarantee that the store showed a prompt. Run actions once per user intent and handle missing modules and failed calls.
 
 ## Add battery support
 
@@ -69,7 +85,7 @@ Open the project in Expo Go, or use a development build with `expo-battery` inst
 
 ## Calendar events
 
-[`examples/calendar`](../examples/calendar) lists the events of one day with `expo-calendar`. The package is optional: add it only to an app that shows a calendar, because it declares calendar permissions. It has no `blood-native add` recipe, since the example needs a little JavaScript of its own for the day's first and last moment.
+[`examples/calendar`](../examples/calendar) lists the events of one day with `expo-calendar`. The package is optional: add it only to an app that shows a calendar, because it declares calendar permissions. The calendar recipe covers permissions. The example also uses JavaScript to calculate the start and end of the day.
 
 ## Write a contract
 
@@ -112,6 +128,6 @@ The generated `BatteryLevelResult` and `BatteryChangesResult` each have four cas
 | `.Failed(reason)` | The host reported another failure. Avoid displaying sensitive details. |
 | `.Invalid` | An otherwise successful response could not be decoded. |
 
-Supported types are `bool`, `i32`, `u32`, `f64`, `str` and named records deriving `Eq` and `std.Json`. Arguments use JSON encoding. The existing host sends strings as raw text and other values as JSON. A `str` return therefore accepts any successful body as text. Use a record when the distinction matters. Keep using `v.call` for other shapes and `cmds.call` for commands that need no answer.
+Supported types are `bool`, `i32`, `u32`, `f64`, `str` and named records deriving `Eq` and `std.Json`. For methods that return no value, use `"returns": "void"`. The success case is `.Ok` with no payload. Events still require a value type. Arguments use JSON encoding. The existing host sends strings as raw text and other values as JSON. A `str` return therefore accepts any successful body as text. Use a record when the distinction matters. Keep using `v.call` for other shapes and `cmds.call` for commands that need no answer.
 
 Removing a task ignores its late answers and removes an event listener. A native promise already running may finish. Grant permissions through the module’s own API, and handle denial in the app.

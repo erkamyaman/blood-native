@@ -477,3 +477,20 @@ test "random changes to a list end in the same views as a fresh start" {
     change_at_random(draw_guests)
     change_at_random(draw_mixed)
 }
+
+test "one million rows stay windowed through jumps, reversal and shrink" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<WindowState, WindowMsg>(WindowState { count: 1_000_000 }, Env { platform, height: 400.0 }, draw_padded, on_window)
+        for row in [0u64, 500_000, 999_992, 500_000, 0, 999_992] {
+            t.scroll_to("rows", 900.0 + row.to_f32() * 50.0)
+            for i in row..row + 8 {
+                assert t.text("rows/$i/text") == "$i"
+            }
+            if row > 10 { assert !t.has("rows/0") }
+            if row < 999_980 { assert !t.has("rows/999999") }
+            assert !t.has("rows/1000000")
+        }
+        t.tap("shrink")
+        assert t.has("rows/3") && !t.has("rows/4") && !t.has("rows/999999")
+    }
+}

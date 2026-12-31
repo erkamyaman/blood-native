@@ -1,0 +1,9 @@
+{
+  "module": "ExpoCamera",
+  "bindings": [
+    {"method": "getCameraPermissionsAsync", "as": "get_camera_permission", "returns": "CameraAccess"},
+    {"method": "requestCameraPermissionsAsync", "as": "request_camera_permission", "returns": "CameraAccess"},
+    {"method": "getMicrophonePermissionsAsync", "as": "get_microphone_permission", "returns": "CameraAccess"},
+    {"method": "requestMicrophonePermissionsAsync", "as": "request_microphone_permission", "returns": "CameraAccess"}
+  ]
+}

@@ -23,6 +23,8 @@ test('rejects malformed contracts and conflicting generated names', () => {
     { bindings: [{ ...binding, method: '${bad}' }] },
     { bindings: [{ ...binding, args: ['a,b'] }] },
     { bindings: [{ ...binding, returns: 'Text{}' }] },
+    { bindings: [{ event: 'change', as: 'changed', returns: 'void' }] },
+    { bindings: [{ ...binding, args: ['void'] }] },
     { bindings: [{ ...binding, as: 'mut' }] },
     { bindings: [{ ...binding, arg: ['str'] }] },
   ]) assert.throws(() => generateModule({ module: 'ExpoBattery', bindings: [binding], ...invalid }))

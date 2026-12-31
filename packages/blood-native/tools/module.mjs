@@ -37,7 +37,8 @@ function method(module, entry, names) {
   } else identifier(target, 'native')
   if (!Array.isArray(args)) throw new Error('"args" must be an array of Blood types')
   args.forEach(checkType)
-  checkType(type)
+  const action = type === 'void' && !listen
+  if (!action) checkType(type)
   const result = name.split('_').map((part) => part[0].toUpperCase() + part.slice(1)).join('') + 'Result'
   if (names.has(result)) throw new Error(`Duplicate binding type: ${result}`)
   names.add(result)
@@ -47,8 +48,10 @@ function method(module, entry, names) {
   const params = args.map((arg, i) => `, arg${i}: ${arg}`).join('')
   const encoded = args.map((_, i) => '${std.json.encode(arg' + i + ')}').join(',')
   const value = type === 'str' ? 'reply.body.clone()' : `std.json.decode<${type}>(reply.body) catch { _ => return send(.Invalid) }`
+  const success = action ? 'send(.Ok)' : `let value = ${value}
+        send(.Ok(move value))`
   return `@derive(Eq)
-pub enum ${result} { Ok(${type}), Missing, Failed(str), Invalid }
+pub enum ${result} { ${action ? 'Ok' : `Ok(${type})`}, Missing, Failed(str), Invalid }
 
 pub fn ${name}<${generic}>(mut v: native.View<${generic}>, key: str${params}, send: |move ${result}| -> ${generic}) {
     v.${listen ? 'listen' : 'call'}(key, "${module}", "${target}", "[${encoded}]") { move reply =>
@@ -56,8 +59,7 @@ pub fn ${name}<${generic}>(mut v: native.View<${generic}>, key: str${params}, se
             if reply.status == 404 { return send(.Missing) }
             return send(.Failed(reply.body.clone()))
         }
-        let value = ${value}
-        send(.Ok(move value))
+        ${success}
     }
 }`
 }

@@ -1,0 +1,6 @@
+{
+  "module": "ExpoStoreReview",
+  "bindings": [
+    {"method": "requestReview", "as": "request_store_review", "returns": "void"}
+  ]
+}

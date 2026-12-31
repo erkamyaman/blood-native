@@ -75,7 +75,7 @@ const commands = {
   async add() {
     const { addBinding, listBindings } = await import('../tools/add.mjs')
     if (rest.length === 1 && rest[0] === '--list') {
-      for (const { name, dependency } of listBindings()) say(name.padEnd(24) + dependency)
+      for (const { name, dependency } of listBindings()) say(name.padEnd(24) + ' ' + dependency)
       return
     }
     const { values, positionals } = parseArgs({

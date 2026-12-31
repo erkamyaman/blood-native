@@ -164,7 +164,7 @@ test('list and generate all typed Expo recipes together', async (t) => {
   const list = spawnSync(process.execPath, [cli, 'add', '--list'], { encoding: 'utf8' })
   assert.equal(list.status, 0, list.stderr)
   const recipes = list.stdout.trim().split('\n').map(line => line.trim().split(/\s+/))
-  assert.equal(new Set(recipes.map(([key]) => key)).size, 18)
+  assert.equal(new Set(recipes.map(([key]) => key)).size, 29)
   for (const [key, dependency] of recipes) {
     const result = add(key)
     assert.equal(result.status, 0, result.stderr)
@@ -186,6 +186,53 @@ test('list and generate all typed Expo recipes together', async (t) => {
   for (const [key] of recipes) {
     assert.ok(existsSync(join(dir, 'screens', key + '.blood')), 'Missing binding for ' + key)
   }
-  const check = spawnSync(process.env.BLOOD ?? 'blood', ['check', 'power'], { cwd: dir, encoding: 'utf8' })
-  assert.equal(check.status, 0, check.stderr || check.error?.message)
+  writeFileSync(join(dir, 'screens/access_tests.blood'), String.raw`namespace power
+
+struct AccessState { label: str = "" }
+
+@derive(Eq)
+enum AccessMsg { Camera(GetCameraPermissionResult), Splash(HideSplashResult) }
+
+priv fn receive_access(mut s: AccessState, move msg: AccessMsg, mut _: native.Cmds<AccessMsg>) {
+    s.label = match move msg {
+        .Camera(r) => match move r {
+            .Ok(info) => if info.granted { "allowed" } else if info.canAskAgain { "retry" } else { "settings" }
+            .Missing => "missing"
+            .Invalid => "invalid"
+            .Failed(reason) => move reason
+        }
+        .Splash(r) => match move r {
+            .Ok => "hidden"
+            .Missing => "missing"
+            .Invalid => "invalid"
+            .Failed(reason) => move reason
+        }
+    }
+}
+
+priv fn draw_access(s: AccessState, mut v: native.View<AccessMsg>) {
+    get_camera_permission(mut v, "check") { move r => .Camera(move r) }
+    hide_splash(mut v, "hide") { move r => .Splash(move r) }
+    v.text("label", s.label, native.Style {})
+}
+
+test "denied access and a completed action" {
+    let t = native.Test.open<AccessState, AccessMsg>(AccessState {}, draw_access, receive_access)
+    assert t.called("ExpoCamera", "getCameraPermissionsAsync") == "[]"
+    t.reply("ExpoCamera", 200, "{\"status\":\"denied\",\"granted\":false,\"canAskAgain\":false,\"expires\":\"never\"}")
+    assert t.text("label") == "settings"
+    t.reply("ExpoSplashScreen", 200, "null")
+    assert t.text("label") == "hidden"
+}
+
+test "invalid permission and failed action" {
+    let t = native.Test.open<AccessState, AccessMsg>(AccessState {}, draw_access, receive_access)
+    t.reply("ExpoCamera", 200, "{}")
+    assert t.text("label") == "invalid"
+    t.reply("ExpoSplashScreen", 500, "failed")
+    assert t.text("label") == "failed"
+}
+`)
+  const check = spawnSync(process.env.BLOOD ?? 'blood', ['test', 'power'], { cwd: dir, encoding: 'utf8' })
+  assert.equal(check.status, 0, check.stdout + check.stderr || check.error?.message)
 })

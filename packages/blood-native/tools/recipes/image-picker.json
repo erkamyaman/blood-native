@@ -1,0 +1,9 @@
+{
+  "module": "ExponentImagePicker",
+  "bindings": [
+    {"method": "getCameraPermissionsAsync", "as": "get_picker_camera_permission", "returns": "ImagePickerAccess"},
+    {"method": "requestCameraPermissionsAsync", "as": "request_picker_camera_permission", "returns": "ImagePickerAccess"},
+    {"method": "getMediaLibraryPermissionsAsync", "as": "get_picker_library_permission", "args": ["bool"], "returns": "ImagePickerAccess"},
+    {"method": "requestMediaLibraryPermissionsAsync", "as": "request_picker_library_permission", "args": ["bool"], "returns": "ImagePickerAccess"}
+  ]
+}

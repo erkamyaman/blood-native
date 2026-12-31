@@ -24,6 +24,17 @@ const recipes = new Map([
   ['gyroscope', ['expo-sensors', 'AngularVelocity { pub x: f64, pub y: f64, pub z: f64 }']],
   ['magnetometer', ['expo-sensors', 'MagneticField { pub x: f64, pub y: f64, pub z: f64 }']],
   ['barometer', ['expo-sensors', 'AirPressure { pub pressure: f64 }']],
+  ['camera', ['expo-camera', 'CameraAccess { pub status: str, pub granted: bool, pub canAskAgain: bool }']],
+  ['calendar', ['expo-calendar', 'CalendarAccess { pub status: str, pub granted: bool, pub canAskAgain: bool }']],
+  ['contacts', ['expo-contacts', 'ContactsAccess { pub status: str, pub granted: bool, pub canAskAgain: bool }']],
+  ['image-picker', ['expo-image-picker', 'ImagePickerAccess { pub status: str, pub granted: bool, pub canAskAgain: bool }']],
+  ['location-permissions', ['expo-location', 'LocationPermissionsAccess { pub status: str, pub granted: bool, pub canAskAgain: bool }']],
+  ['notification-permissions', ['expo-notifications', 'NotificationPermissionsAccess { pub status: str, pub granted: bool, pub canAskAgain: bool }']],
+  ['badge', ['expo-notifications']],
+  ['splash-screen', ['expo-splash-screen']],
+  ['review-prompt', ['expo-store-review']],
+  ['display-brightness', ['expo-brightness']],
+  ['orientation-lock', ['expo-screen-orientation']],
 ])
 
 export function listBindings() {

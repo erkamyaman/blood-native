@@ -1,0 +1,6 @@
+{
+  "module": "ExpoScreenOrientation",
+  "bindings": [
+    {"method": "lockAsync", "as": "lock_orientation", "args": ["i32"], "returns": "void"}
+  ]
+}

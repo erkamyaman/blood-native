@@ -1,0 +1,7 @@
+{
+  "module": "ExpoCalendar",
+  "bindings": [
+    {"method": "getCalendarPermissionsAsync", "as": "get_calendar_permission", "returns": "CalendarAccess"},
+    {"method": "requestCalendarPermissionsAsync", "as": "request_calendar_permission", "returns": "CalendarAccess"}
+  ]
+}

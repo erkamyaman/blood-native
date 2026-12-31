@@ -1,0 +1,6 @@
+{
+  "module": "ExpoSplashScreen",
+  "bindings": [
+    {"method": "hideAsync", "as": "hide_splash", "returns": "void"}
+  ]
+}

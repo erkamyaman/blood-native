@@ -1,0 +1,9 @@
+{
+  "module": "ExpoLocation",
+  "bindings": [
+    {"method": "getForegroundPermissionsAsync", "as": "get_foreground_location_permission", "returns": "LocationPermissionsAccess"},
+    {"method": "requestForegroundPermissionsAsync", "as": "request_foreground_location_permission", "returns": "LocationPermissionsAccess"},
+    {"method": "getBackgroundPermissionsAsync", "as": "get_background_location_permission", "returns": "LocationPermissionsAccess"},
+    {"method": "requestBackgroundPermissionsAsync", "as": "request_background_location_permission", "returns": "LocationPermissionsAccess"}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "module": "ExpoContacts",
+  "bindings": [
+    {"method": "getPermissionsAsync", "as": "get_contacts_permission", "returns": "ContactsAccess"},
+    {"method": "requestPermissionsAsync", "as": "request_contacts_permission", "returns": "ContactsAccess"}
+  ]
+}
