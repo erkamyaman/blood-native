@@ -57,7 +57,7 @@ class Window:
                     max(0, round(delay)), self.fire, token
                 )
         self.runtime.timer_requests.clear()
-        if self.pending is None:
+        if self.pending is None and (self.runtime.dirty or self.runtime.focus_requests):
             self.pending = self.root.after_idle(self.render)
 
     def tap(self, i):
@@ -200,6 +200,7 @@ class Window:
 
     def render(self):
         self.pending = None
+        self.runtime.dirty = False
         focused = self.root.focus_get() or self.root.focus_lastfor()
         key = next((i for i, w in self.widgets.items() if focused is w), None)
         cursor = focused.index("insert") if isinstance(focused, tk.Entry) else None
@@ -222,7 +223,12 @@ class Window:
         if self.field is not None and self.field != target:
             self.field_event(self.field, "topBlur")
         if target != key:
-            self.widgets.get(target, self.root).focus_set()
+            if target in self.widgets:
+                self.widgets[target].bind(
+                    "<Map>", lambda event: event.widget.focus_set()
+                )
+            else:
+                self.root.focus_set()
             return
         if key in self.widgets:
             widget = self.widgets[key]
@@ -249,6 +255,8 @@ def smoke(window, title):
         )
 
     if title.lower() == "form":
+        window.root.after(500, window.root.quit)
+        window.root.mainloop()
         for letter in "Ada":
             find(tk.Entry).insert("end", letter)
         find(tk.Label, "Welcome, Ada")
@@ -269,6 +277,7 @@ def smoke(window, title):
         field = find(tk.Entry)
         if not field.selection_present() or field.index("sel.last") != 2:
             raise RuntimeError("Resize lost text selection")
+        field.focus_force()
         field.event_generate("<Return>")
         find(tk.Label, "Welcome, Ada")
         if window.field is not None:

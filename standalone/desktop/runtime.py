@@ -61,6 +61,7 @@ class Runtime:
         self.names = {}
         self.typed = 0
         self.timer_requests = []
+        self.dirty = True
         self.focus_requests = []
         self.root = None
         self.measure = None
@@ -102,6 +103,8 @@ class Runtime:
         out = Output(self.buffer[: result - 1], self.names)
         while out.at < len(out.data):
             op = out.word() & 255
+            if op in (2, 3, 4, 5, 6, 7, 9, 19, 20):
+                self.dirty = True
             if op == 1:
                 base = out.word()
                 self.names.update(enumerate(out.string().split("\n"), base))
