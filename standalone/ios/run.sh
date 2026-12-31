@@ -68,6 +68,19 @@ else
   plutil -insert CFBundleSupportedPlatforms -json '["iPhoneOS"]' "$app/Info.plist"
   plutil -insert UIDeviceFamily -json '[1]' "$app/Info.plist"
 fi
+if grep -qx enabled "$out/widget.txt"; then
+  widget="$app/PlugIns/PlasmaWidget.appex"
+  mkdir -p "$widget"
+  python3 standalone/ios/widget/package.py "$out"
+  swift_sources+=(standalone/ios/widget/{Snapshot,Commands}.swift)
+  swift_flags+=(-D PLASMA_WIDGET)
+  widget_link=()
+  if [ "$platform" = iphonesimulator ]; then
+    widget_link=(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker "$out/widget.plist")
+  fi
+  xcrun --sdk "$platform" swiftc -Osize -whole-module-optimization -application-extension -parse-as-library -Xlinker -e -Xlinker _NSExtensionMain -target "$target" -sdk "$sdk" standalone/ios/widget/{Snapshot,Widget}.swift ${widget_link[@]+"${widget_link[@]}"} -o "$widget/PlasmaWidget"
+  if [ "$platform" = iphonesimulator ]; then codesign --force --sign - "$widget"; fi
+fi
 xcrun --sdk "$platform" swiftc ${swift_flags[@]+"${swift_flags[@]}"} -sdk "$sdk" -target "$target" -I standalone/layout -I packages/blood-native/ios -import-objc-header standalone/ios/Bridge.h "${swift_sources[@]}" "$out/adapter.o" "$out/libbloodapp.a" "$out/liblayout.a" ${link[@]+"${link[@]}"} -o "$app/Tour"
 if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
   cp "$app/Tour" "$out/Tour-unstripped"

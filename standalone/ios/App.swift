@@ -113,6 +113,9 @@ final class TourController: UIViewController {
         #if !WITHOUT_Services
         modules.installSystem(.live(view))
         #endif
+        #if PLASMA_WIDGET
+        modules.installWidget()
+        #endif
         _ = renderer
         engine.onChange = { [weak self] in
             guard let self else { return }

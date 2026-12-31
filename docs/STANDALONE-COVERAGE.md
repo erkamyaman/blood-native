@@ -61,6 +61,8 @@ The [locked note example](../standalone/unlock/README.md) checks local biometric
 
 [SQLite batches](../standalone/tests/sqlite/README.md) add atomic groups of statements. [Image transforms](../standalone/tests/imageops/README.md) operate on files copied by the system picker. [Composers](../standalone/tests/compose/README.md) open mail, SMS and calendar drafts or HTTPS links. A successful handoff only confirms presentation. The same module opens a plain text print panel. [UUIDs and text digests](../standalone/tests/crypto/README.md) use platform APIs.
 
+The [home screen widget](../standalone/README.md#home-screen-widget) shows a shared title and value on Android and iOS. The app can update or clear the snapshot.
+
 ## Beyond Tour
 
 These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.dev/versions/v58.0.0/) groups APIs differently from the installed package list. This table groups related work by what an app needs. It excludes legacy aliases and third-party React Native packages.
@@ -70,7 +72,7 @@ These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.de
 | SQLite streaming, backup and additional crypto APIs | SQLite backup APIs and CryptoKit | SQLite and platform crypto |
 | Background audio, multitrack recording, media library management, thumbnails | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore |
 | Background location, maps, continuous motion, pedometer, hinge | Core Location, MapKit, Core Motion. No iPhone hinge input. | LocationManager, map provider, SensorManager, Jetpack WindowManager |
-| Push notifications, background tasks, widgets, app intents | UserNotifications, APNs, BackgroundTasks, WidgetKit, App Intents | NotificationManager, push provider, WorkManager, App Widgets, intents |
+| Push notifications, background tasks, interactive widgets, app intents | UserNotifications, APNs, BackgroundTasks, WidgetKit, App Intents | NotificationManager, push provider, WorkManager, App Widgets, intents |
 | Account sign-in, detailed biometric capability queries, integrity, age range, tracking permission | AuthenticationServices, LocalAuthentication, App Attest and applicable platform APIs | Credential Manager, BiometricPrompt, Play Integrity and applicable platform APIs |
 | Contacts, calendar queries, PDF printing, browser sessions, store review | Contacts, EventKit, MessageUI, UIKit, SafariServices, StoreKit | Providers, intents, PrintManager, Custom Tabs, Play In-App Review |
 | App metadata, cellular carrier, brightness, orientation, screen capture, keep awake | Bundle, Core Telephony and scene APIs | PackageManager, telephony and window APIs |

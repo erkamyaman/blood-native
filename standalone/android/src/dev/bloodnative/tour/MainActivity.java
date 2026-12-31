@@ -261,6 +261,10 @@ public final class MainActivity extends Activity {
         String text = args.optString(0,"");
         try {
             switch(name+"."+method) {
+                case "widget.set": case "widget.clear":
+                    int status = PlasmaWidget.update(this,method,args);
+                    engine.reply(token,status == 200,status,"");
+                    return;
                 case "fonts.load": engine.reply(token,true,200,"false"); return;
                 case "liquid.load": engine.reply(token,true,200,"{}"); return;
                 case "intro.load":

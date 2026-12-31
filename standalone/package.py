@@ -31,8 +31,8 @@ prefix = '{' + android + '}'
 
 def read_profile(path):
     profile = json.loads(path.read_text(encoding='utf8'))
-    if not isinstance(profile, dict) or profile.keys() - {'permissions', 'version', 'build', 'shortcuts', 'kits'}:
-        raise ValueError('Expected an object with optional permissions, version, build, shortcuts and kits')
+    if not isinstance(profile, dict) or profile.keys() - {'permissions', 'version', 'build', 'shortcuts', 'kits', 'widget'}:
+        raise ValueError('Expected an object with optional permissions, version, build, shortcuts, kits and widget')
     permissions = profile.get('permissions', {})
     if not isinstance(permissions, dict) or permissions.keys() - modules.keys():
         raise ValueError('Allowed permissions are ' + ', '.join(modules))
@@ -48,6 +48,9 @@ def read_profile(path):
     shortcuts = profile.get('shortcuts', {})
     if not isinstance(shortcuts, dict) or any(not re.fullmatch('[a-z]', key) or not isinstance(label, str) or not label.strip() for key, label in shortcuts.items()):
         raise ValueError('Use lowercase shortcut letters with a title')
+    widget = profile.get('widget', False)
+    if not isinstance(widget, bool):
+        raise ValueError('Set widget to true or false')
     selected = profile.get('kits', list(kits))
     if not isinstance(selected, list) or any(not isinstance(k, str) or k not in kits for k in selected):
         raise ValueError('Choose kits from ' + ', '.join(kits))
@@ -56,7 +59,7 @@ def read_profile(path):
     active = set(selected) | {permission_kits[name] for name in permissions}
     if 'devices' in active:
         active.add('services')
-    return permissions, version, str(build), shortcuts, active
+    return permissions, version, str(build), shortcuts, active, widget
 
 
 def plan(app):
@@ -65,7 +68,9 @@ def plan(app):
 
 
 def build_kits(app, out, platform):
-    active = plan(app)
+    profile = app / 'plasma.json'
+    active, widget = read_profile(profile)[4:] if profile.is_file() else (set(kits), False)
+    (out / 'widget.txt').write_text('enabled' if widget else 'disabled')
     disabled = sorted(kits[k] for k in kits.keys() - active)
     (out / 'disabled.txt').write_text(''.join(name + '\n' for name in disabled))
     if platform == 'ios':
@@ -88,7 +93,7 @@ def build_kits(app, out, platform):
 
 
 def package(platform, app, out):
-    permissions, version, build, shortcuts, _ = read_profile(app / 'plasma.json')
+    permissions, version, build, shortcuts, _, widget = read_profile(app / 'plasma.json')
     enabled = sorted(modules[name][0] for name in permissions)
     if platform == 'ios':
         info = plistlib.loads((root / 'ios/Info.plist').read_bytes())
@@ -115,6 +120,11 @@ def package(platform, app, out):
         ET.SubElement(application, 'meta-data', {prefix+'name':'plasma.shortcuts', prefix+'value':','.join(shortcuts)})
     if 'notifications' not in permissions:
         application.remove(application.find('receiver'))
+    if widget:
+        receiver = ET.SubElement(application, 'receiver', {prefix+'name':'.PlasmaWidget', prefix+'exported':'false'})
+        events = ET.SubElement(receiver, 'intent-filter')
+        ET.SubElement(events, 'action', {prefix+'name':'android.appwidget.action.APPWIDGET_UPDATE'})
+        ET.SubElement(receiver, 'meta-data', {prefix+'name':'android.appwidget.provider', prefix+'resource':'@xml/plasma_widget'})
     required = {'CAMERA':'camera', 'RECORD_AUDIO':'microphone', 'USE_BIOMETRIC':'biometrics',
                 'ACCESS_COARSE_LOCATION':'location', 'ACCESS_FINE_LOCATION':'location', 'POST_NOTIFICATIONS':'notifications'}
     for entry in manifest.findall('uses-permission'):

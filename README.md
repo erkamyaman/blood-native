@@ -125,6 +125,12 @@ To try Android video playback with Media3 ExoPlayer, run `PLASMA_MEDIA3=1 standa
 
 [Setup and device selection](standalone/README.md#try-tour) · [Create your own app](standalone/README.md#create-an-app) · [Profile a Plasma build](standalone/README.md#inspect-a-plasma-build)
 
+### Put a counter on the home screen
+
+Run `standalone/plasma run ios standalone/widget` or `standalone/plasma run android standalone/widget emulator-5580`. Tap **Add one**, then add **widgetcounter** from the phone’s widget gallery. Tap the widget to reopen the app.
+
+In your own Plasma app, set `"widget": true` in `plasma.json`. Call `cmds.widget("Today", "2")` from your Blood message handler to publish a value and `cmds.clear_widget()` to remove it. [Example and signing instructions](standalone/README.md#home-screen-widget)
+
 ### Build a smaller Plasma app
 
 Start with the built-in controls and add native features as you need them. Run these commands from the repository root.
@@ -147,7 +153,7 @@ We built the [same counter](standalone/tests/compact/src/main.blood) three ways 
 | Artifact | Standard, all kits | Compact, all kits | Compact, no kits |
 | --- | ---: | ---: | ---: |
 | Android APK | 623,376 | 312,080 | 230,090 |
-| Android unpacked files | 1,239,638 | 578,066 | 405,134 |
+| Android unpacked files | 1,239,986 | 578,382 | 405,458 |
 | iOS simulator app | 2,740,041 | 834,521 | 571,321 |
 | Unsigned iPhone app | 2,765,270 | 863,806 | 601,102 |
 

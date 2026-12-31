@@ -1,0 +1,38 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State { count: i64 = 0 }
+
+@derive(Eq)
+pub enum Msg { Increment, Clear }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .Increment => {
+            s.count += 1
+            cmds.widget("Today", "${s.count}")
+        }
+        .Clear => {
+            s.count = 0
+            cmds.clear_widget()
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.col("screen", native.Style { flex: 1.0, align: .Center, justify: .Center, gap: 20.0 }) { v =>
+        v.text("title", "Today", native.Style { font_size: 24.0 })
+        v.text("count", "${s.count}", native.Style { font_size: 40.0 })
+        v.button("add", "Add one", .Increment, native.Style { width: 160.0, padding_y: 16.0, background: native.rgb(0x993321), color: native.WHITE })
+        v.button("clear", "Clear widget", .Clear, native.Style { width: 160.0, padding_y: 16.0, background: native.rgb(0x343434), color: native.WHITE })
+    }
+}
+
+test "publish and clear a widget" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.tap("screen/add")
+    assert t.called("widget", "set") == "[\"Today\",\"1\"]"
+    t.tap("screen/clear")
+    assert t.called("widget", "clear") == "[]"
+    assert t.text("screen/count") == "0"
+}

@@ -13,6 +13,7 @@ def measure(path, minimal=False):
             names = set(package.namelist())
             for library in ('bloodapp', 'bloodnative', 'layout'):
                 assert f'lib/arm64-v8a/lib{library}.so' in names, library
+            assert 'res/xml/plasma_widget.xml' not in names
             dex = package.read('classes.dex')
             assert ('assets/ZXing-LICENSE.txt' in names) != minimal
             assert (b'QRCodeReader;' in dex) != minimal
@@ -20,6 +21,7 @@ def measure(path, minimal=False):
                               'Database', 'Compose', 'Renderer$Film', 'Renderer$Vector', 'LiquidView', 'CameraView'):
                 assert (f'Ldev/bloodnative/tour/{component};'.encode() in dex) != minimal, component
             return size(path), sum(f.file_size for f in package.infolist())
+    assert not (path / 'PlugIns/PlasmaWidget.appex').exists()
     assert (b'blood.native.storage' in (path / 'Tour').read_bytes()) != minimal
     assert (path / 'Info.plist').is_file()
     return (size(path),)

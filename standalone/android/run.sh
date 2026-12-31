@@ -58,6 +58,16 @@ if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
   "$bin/llvm-strip" --strip-unneeded "$lib"/*.so
 fi
 resources=()
+if grep -qx enabled "$out/widget.txt"; then
+  "$tools/aapt2" compile --dir standalone/android/widget/res -o "$out/res.zip"
+  resources=(-R "$out/res.zip")
+  gen="$out/widget-gen"
+  if [ "${PLASMA_MEDIA3:-0}" = 1 ]; then gen="$out/media3/gen"; else resources+=(--java "$gen"); fi
+  mkdir -p "$gen"
+  sources+=(standalone/android/widget/PlasmaWidget.java "$gen/dev/bloodnative/tour/R.java")
+else
+  sources+=(standalone/android/no-widget/PlasmaWidget.java)
+fi
 manifest=standalone/android/AndroidManifest.xml
 if [ -f "$app_dir/plasma.json" ]; then
   python3 standalone/package.py android "$app_dir" "$out"

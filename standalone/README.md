@@ -19,6 +19,25 @@ plasma build android
 
 The doctor checks local tool paths and the Blood version. An iOS build targets an arm64 iPhone and writes `.build/standalone/device/Tour.app`. It needs provisioning and signing before installation. The simulator build writes `.build/standalone/Tour.app`. Android produces a debug-signed arm64 APK at `.build/android/Tour.apk`. These commands leave installed apps alone.
 
+## Home screen widget
+
+The [widget counter](widget/src/main.blood) publishes a title and value. Start the app, tap **Add one**, then add **widgetcounter** from the home screen widget gallery. Tap the widget to reopen the app. **Clear widget** removes the saved text and leaves an empty widget on the home screen.
+
+```sh
+plasma run ios standalone/widget
+plasma run android standalone/widget emulator-5580
+```
+
+Add `"widget": true` to your app’s `plasma.json` and rebuild. This works with `"kits": []`. The default build skips the widget. From your Blood message handler, use `cmds.widget("Today", "${s.count}")` to replace the snapshot. Use `cmds.clear_widget()` to clear it.
+
+All instances share one snapshot. Keep the title within 64 UTF-16 code units and the value within 256. Longer updates are rejected. The text can be visible to anyone looking at the device. Only publish public information. The snapshot survives quitting the app. Save the counter separately if it should also survive a restart.
+
+Android uses a resizable home screen widget. iOS supports small and medium WidgetKit widgets. iOS schedules refreshes, so the previous value may remain visible for a while.
+
+For an iPhone device build, provision both the app and its `.widget` extension with the same App Group, `group.<app bundle identifier>`. Sign the embedded `PlugIns/PlasmaWidget.appex` first and the containing app second, using the matching profiles and entitlements. The device build is unsigned. The simulator build includes the shared group automatically.
+
+Run `standalone/tests/widget.sh android`, `standalone/tests/widget.sh ios-sim` or `standalone/tests/widget.sh ios` to check the example and its packaged widget without installing it.
+
 ## Smaller builds
 
 Use the compact profile for a release candidate. Keep the standard build for development. Both profiles use the same native controls.

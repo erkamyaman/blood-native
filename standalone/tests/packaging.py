@@ -52,7 +52,30 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, root / 'package.py', 'build-kits', app, app, 'android'], check=True)
         return set((app / 'disabled.txt').read_text().splitlines())
 
+    for invalid in (0, 1, "false", {}, [], None):
+        generate({'widget': invalid}, False)
+    info, manifest = generate({'kits': [], 'widget': True, 'version':'1.2.3', 'build':9})
+    receiver = manifest.find('application/receiver')
+    assert receiver.get(android+'name') == '.PlasmaWidget'
+    assert receiver.get(android+'exported') == 'false'
+    assert receiver.find('meta-data').get(android+'resource') == '@xml/plasma_widget'
+    assert permissions(manifest) == {'INTERNET','ACCESS_NETWORK_STATE'}
+    bundle = app / 'Tour.app'
+    extension = bundle / 'PlugIns/PlasmaWidget.appex'
+    extension.mkdir(parents=True)
+    (bundle / 'Info.plist').write_bytes(plistlib.dumps(info))
+    subprocess.run([sys.executable, root / 'ios/widget/package.py', app], check=True)
+    widget = plistlib.loads((extension / 'Info.plist').read_bytes())
+    assert widget['CFBundleIdentifier'] == info['CFBundleIdentifier'] + '.widget'
+    assert widget['CFBundleVersion'] == '9' and widget['CFBundleShortVersionString'] == '1.2.3'
+    assert widget['NSExtension']['NSExtensionPointIdentifier'] == 'com.apple.widgetkit-extension'
+    for name in ('identifier.plist', 'widget.plist'):
+        entitlements = plistlib.loads((app / name).read_bytes())
+        assert entitlements['com.apple.security.application-groups'] == [widget['PlasmaWidgetGroup']]
+    assert not disabled({'widget':True})
+    assert (app / 'widget.txt').read_text() == 'enabled'
     assert not disabled({})
+    assert (app / 'widget.txt').read_text() == 'disabled'
     minimal = disabled({'kits': []})
     assert len(minimal) == 12
     assert disabled({'kits': ['services']}) == minimal - {'Services'}
