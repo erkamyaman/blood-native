@@ -53,6 +53,18 @@ pub fn View.on_drag<Msg>(mut v: View<Msg>, send: |Drag| -> Msg) {
     if v.probing(id, P_DRAG) { v.reply = .Some(send(v.probe.drag)) }
 }
 
+pub fn View.on_grip<Msg>(mut v: View<Msg>, send: |Drag| -> Msg) {
+    v.on_drag(send)
+    let i = v.parent().to_u64()
+    v.tree.nodes[i].flags |= F_GRIP
+    if v.gripped != v.tree.nodes[i].id { return }
+    let up = v.tree.nodes[i].parent
+    while up != NONE {
+        if v.tree.nodes[up.to_u64()].flags & F_SCROLL != 0 { v.set_bool(up, K_SCROLL_ENABLED, false) }
+        up = v.tree.nodes[up.to_u64()].parent
+    }
+}
+
 pub fn Grab.begin(mut g: Grab, id: Id, finger: f32, x: f32, y: f32, now: i64) {
     g = Grab { id, finger, live: true, x, y }
     g.note(x, y, now)

@@ -276,3 +276,76 @@ test "a page with something to drag goes back only from its edge" {
         for path in ["nav/first", "nav/last", "nav/cards/inner/over"] { assert t.prop(path, "fullScreenSwipeEnabled") == "" }
     }
 }
+
+@derive(Eq)
+enum HandleMsg { Grip(Drag), Side(Drag) }
+
+struct Handles { log: Vec<DragPhase> = [], y: f32 = 0.0, gone: bool = false }
+
+priv fn draw_handles(s: Handles, mut v: View<HandleMsg>) {
+    v.scroll("page", Style {}) { v =>
+        v.strip("strip", Style {}, ScrollOptions {}) { v =>
+            if !s.gone { v.col("grip", Style { move_y: s.y }) { v => v.on_grip { d => .Grip(d) } } }
+        }
+        v.col("side", Style {}) { v => v.on_drag { d => .Side(d) } }
+    }
+    v.scroll("other", Style {}) { v => v.space("row", Style {}) }
+}
+
+priv fn on_handles(mut s: Handles, move msg: HandleMsg, mut _: Cmds<HandleMsg>) {
+    match msg {
+        .Grip(d) | .Side(d) => {
+            s.log.push(d.phase)
+            s.y = d.y
+        }
+    }
+}
+
+priv fn handles() -> Test<Handles, HandleMsg> { Test.open<Handles, HandleMsg>(Handles {}, draw_handles, on_handles) }
+
+test "what scrolls around a grip stands still from the touch until the finger lifts" {
+    let t = handles()
+    assert t.prop("page", "scrollEnabled") == ""
+    t.press("page/strip/grip")
+    assert t.prop("page", "scrollEnabled") == "false"
+    assert t.prop("page/strip", "scrollEnabled") == "false"
+    assert t.prop("other", "scrollEnabled") == ""
+    t.move_by("page/strip/grip", 0.0, 60.0, 96.0)
+    assert t.app.state.y > 40.0
+    assert t.prop("page", "scrollEnabled") == "false"
+    t.release("page/strip/grip")
+    assert t.app.state.log[t.app.state.log.len() - 1] is .Lift
+    assert t.prop("page", "scrollEnabled") == ""
+    assert t.prop("page/strip", "scrollEnabled") == ""
+}
+
+test "a touch on a grip that doesn't move lets the page scroll again" {
+    let t = handles()
+    t.press("page/strip/grip")
+    t.release("page/strip/grip")
+    assert t.app.state.log.is_empty()
+    assert t.prop("page", "scrollEnabled") == ""
+}
+
+test "another drag leaves the page free to scroll" {
+    let t = handles()
+    t.press("page/side")
+    t.move_by("page/side", 40.0, 0.0, 64.0)
+    assert t.app.state.log[0] is .Start
+    assert t.prop("page", "scrollEnabled") == ""
+    t.release("page/side")
+}
+
+test "the page scrolls again when the phone takes the finger or the grip goes away" {
+    let t = handles()
+    t.press("page/strip/grip")
+    t.move_by("page/strip/grip", 0.0, 40.0, 64.0)
+    t.cancel("page/strip/grip")
+    assert t.app.state.log[t.app.state.log.len() - 1] is .Cancel
+    assert t.prop("page", "scrollEnabled") == ""
+    t.press("page/strip/grip")
+    assert t.prop("page", "scrollEnabled") == "false"
+    t.app.state.gone = true
+    t.frame()
+    assert t.prop("page", "scrollEnabled") == ""
+}

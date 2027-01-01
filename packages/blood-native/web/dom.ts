@@ -335,6 +335,9 @@ export class DomFabric {
         const element = make('div', props.horizontal ? 'strip' : 'scroll')
         element.addEventListener('scroll', () => this.scrolled(family, element), { passive: true })
         element.addEventListener('scrollend', () => this.snap(family.shown!.props, element))
+        element.addEventListener('touchmove', (event) => {
+          if (family.shown!.props.scrollEnabled === false && event.cancelable) event.preventDefault()
+        }, { passive: false })
         return element
       }
       case 'TextInput': {

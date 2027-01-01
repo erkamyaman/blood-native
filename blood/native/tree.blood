@@ -22,6 +22,7 @@ pub const F_ENABLED: u32 = 65536
 pub const F_ACTION: u32 = 131072
 
 pub const F_FEED: u32 = 262144
+pub const F_GRIP: u32 = 524288
 pub const F_TOUCHED: u32 = F_PRESS | F_SCROLL | F_FIELD | F_SWITCH | F_FOREIGN
 
 pub struct Attr {
