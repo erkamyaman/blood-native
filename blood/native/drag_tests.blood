@@ -278,7 +278,7 @@ test "a page with something to drag goes back only from its edge" {
 }
 
 @derive(Eq)
-enum HandleMsg { Grip(Drag), Side(Drag) }
+enum HandleMsg { Grip(Drag), Side(Drag), Reload }
 
 struct Handles { log: Vec<DragPhase> = [], y: f32 = 0.0, gone: bool = false }
 
@@ -298,6 +298,7 @@ priv fn on_handles(mut s: Handles, move msg: HandleMsg, mut _: Cmds<HandleMsg>) 
             s.log.push(d.phase)
             s.y = d.y
         }
+        .Reload => {}
     }
 }
 
@@ -334,6 +335,26 @@ test "another drag leaves the page free to scroll" {
     assert t.app.state.log[0] is .Start
     assert t.prop("page", "scrollEnabled") == ""
     t.release("page/side")
+}
+
+priv fn draw_pulled(busy: bool, mut v: View<HandleMsg>) {
+    v.refresh("pull", busy, WHITE, .Reload) { v =>
+        v.scroll("page", Style {}) { v => v.col("grip", Style {}) { v => v.on_grip { d => .Grip(d) } } }
+    }
+}
+
+test "a grip on Android holds the pull to refresh, but not a refresh that runs" {
+    let t = Test.open_in<bool, HandleMsg>(false, Env { platform: .Android }, draw_pulled, { _, move _, _ => {} })
+    assert t.prop("pull", "enabled") == "true"
+    t.press("pull/page/grip")
+    assert t.prop("pull", "enabled") == "false"
+    assert t.prop("pull/page", "scrollEnabled") == "false"
+    t.release("pull/page/grip")
+    assert t.prop("pull", "enabled") == "true"
+    t.app.state = true
+    t.frame()
+    t.press("pull/page/grip")
+    assert t.prop("pull", "enabled") == "true"
 }
 
 test "the page scrolls again when the phone takes the finger or the grip goes away" {
