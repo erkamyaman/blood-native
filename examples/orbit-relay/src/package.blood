@@ -1,0 +1,4 @@
+Package {
+ name: "orbit"
+ ffi: Ffi { symbols: ["atlas_select","atlas_spin","atlas_pitch","atlas_render"] }
+}

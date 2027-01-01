@@ -67,6 +67,14 @@ The sheet, the text field, the switches and the alert are the phone's own.<br>
 
 <p align="center"><sub>Three pages of <a href="examples/tour">Tour</a>, the example that shows one feature per page, on an iPhone simulator.</sub></p>
 
+### Orbit Relay on Apple Watch and iPhone
+
+<a href="docs/assets/orbit-relay.mp4"><img src="docs/assets/orbit-relay.jpg" width="360" alt="Play Orbit Relay showing Saturn on an iPhone and Apple Watch"></a>
+
+[Watch the video (13.5 seconds)](docs/assets/orbit-relay.mp4) · [Build the example](examples/orbit-relay)
+
+Choose a planet on either screen and the other follows. Blood shades the planets in both apps. This standalone SwiftUI example uses a local connection between two simulators. Hardware sync is untested.
+
 [Start](#start) · [An app](#an-app) · [Hot reload](#hot-reload) · [What you get](#what-you-get) · [Where it runs](#where-it-runs) · [Speed](#speed) · [How it works](#how-it-works) · [Limits](#limits) · [Guide](docs/GUIDE.md)
 
 ## Start

@@ -1,0 +1,3 @@
+## Credits
+
+Planet maps, Earth clouds and Saturn ring textures by Solar System Scope, https://www.solarsystemscope.com/textures/ under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. The app projects, lights and blends these textures at runtime. Some maps are artistic reconstructions. Planet facts adapted from NASA Science, https://science.nasa.gov/solar-system/planets/.
