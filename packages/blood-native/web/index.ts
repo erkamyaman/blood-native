@@ -12,7 +12,14 @@ const root = document.getElementById('app')!
 const read = (name: string): number => Number(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0
 const version = document.documentElement.dataset.version
 const pictures: string[] = JSON.parse(document.getElementById('pictures')!.textContent!)
-const shape = { top: read('--inset-top'), bottom: read('--inset-bottom') }
+const shape = {
+  get top() {
+    return read('--inset-top')
+  },
+  get bottom() {
+    return read('--inset-bottom')
+  },
+}
 
 const pictureVersion = document.documentElement.dataset.pictureVersion
 const fabric = new DomFabric(root, shape, pictureVersion === undefined ? undefined : { files: pictures, version: Number(pictureVersion) })
@@ -101,7 +108,11 @@ Object.assign(globalThis, {
 start()
 
 if (document.documentElement.dataset.live !== undefined) {
-  if (new URLSearchParams(location.search).has('inspect')) inspect(history, profile, () => generation, textSize)
+  if (new URLSearchParams(location.search).has('inspect')) {
+    // The timeline needs the room beside the phone.
+    delete document.documentElement.dataset.tablet
+    inspect(history, profile, () => generation, textSize)
+  }
   const events = new EventSource('events')
   events.onmessage = () => void start()
   events.addEventListener('pictures', (event) => {

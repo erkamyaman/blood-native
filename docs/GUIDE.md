@@ -587,6 +587,8 @@ Call `v.preview_scheme(.Light)` or `v.preview_scheme(.Dark)` in `draw` to set th
 
 The browser preview draws the whole phone smaller when the window is too low for it. `v.env.width` and `v.env.height` stay the same.
 
+To see the app on a landscape tablet, add `"tabletPreview": true` under `"blood-native"` in `package.json` and start the preview again. A window of at least 1200 × 700 then shows a screen of 1024 × 768, also after `blood-native export`. A smaller window, and the preview with `?inspect`, keep the phone. This only changes the size and the safe area: it doesn't emulate an iPad.
+
 To check larger phone text in the browser, open the preview with `?inspect` and pick a size under Text size. See [DEVTOOLS.md](DEVTOOLS.md).
 
 If a request works on a phone but the browser preview says `Failed to fetch`, check the browser console for a CORS error. The browser can read a response from another origin only if the server allows it. If you control the server, configure it to allow the preview's origin with `Access-Control-Allow-Origin`. You can also try the request on a phone or in a simulator.

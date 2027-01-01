@@ -79,7 +79,7 @@ function page(project, mode, pictures = webAssetFiles(project)) {
   const title = typeof name === 'string' ? name : (describe(project).name ?? 'app')
   const icon = tabIcon(project)
   return readFileSync(join(own, 'web/page.html'), 'utf8')
-    .replace('%MODE%', ` ${mode}`)
+    .replace('%MODE%', ` ${mode}${project.options.tabletPreview ? ' data-tablet' : ''}`)
     .replace('%ICON%', icon ? `\n<link rel="icon" href="${icon.file}">` : '')
     .replace('%MODULES%', ownModules(project) ? '<script type="module" src="index.js"></script>\n' : '')
     .replace('%PICTURES%', () => JSON.stringify(pictures).replace(/</g, '\\u003c'))

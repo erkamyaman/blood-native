@@ -14,6 +14,10 @@
 #copy #take { background: #c4122f; color: #fff; }
 @media (width > 500px) { #yours { bottom: auto; top: 50%; left: calc(50% + 250px); translate: 0 -50%; } }
 @media (500px < width <= 860px) { #yours { top: 18px; left: auto; right: 18px; translate: none; } }
+@media (width >= 1200px) and (height >= 700px) {
+  :root[data-tablet] { --below: 80px; }
+  :root[data-tablet] #yours { top: auto; bottom: 18px; left: 50%; translate: -50% 0; }
+}
 </style>
 <button id="yours">Make it yours</button>
 <dialog id="copy" aria-labelledby="copy-title">

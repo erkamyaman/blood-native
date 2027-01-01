@@ -78,6 +78,9 @@ export function openProject(root) {
   if (!/^\d+\.\d+\.\d+$/.test(options.blood)) {
     throw new Error(`"blood" must be a version such as ${TESTED_BLOOD}, and is ${JSON.stringify(options.blood)}.`)
   }
+  if (![undefined, true, false].includes(options.tabletPreview)) {
+    throw new Error(`"tabletPreview" must be true or false, and is ${JSON.stringify(options.tabletPreview)}.`)
+  }
   const app = join(root, options.app)
   if (!existsSync(join(app, 'package.blood'))) throw new Error(`No package.blood in ${relative(process.cwd(), app) || '.'}.`)
   return { root, app, options, work: join(root, '.blood-native') }
