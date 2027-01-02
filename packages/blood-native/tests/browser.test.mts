@@ -257,3 +257,37 @@ test('browser paste only reads on request and reports denied access', async (t) 
   assert.deepEqual(await call('read'), [false, 0, 'denied'])
   assert.deepEqual(await call('copy', '["note"]'), [false, 0, 'blocked'])
 })
+
+test('browser linking.openURL validates arguments and blocks unsafe schemes', async (t) => {
+  const scope = globalThis as unknown as Record<string, unknown>
+  const previousOpen = scope.open
+  const opened: unknown[][] = []
+  scope.open = (...args: unknown[]) => {
+    opened.push(args)
+    return null
+  }
+  t.after(() => { scope.open = previousOpen })
+  const call = (args: unknown) => new Promise((resolve) =>
+    services.call('linking', 'openURL', JSON.stringify(args), (...reply) => resolve(reply)))
+  for (const invalid of [
+    [],
+    [123],
+    ['https://example.com', '_self'],
+    { length: 1, 0: 'https://example.com' },
+    ['javascript:alert(1)'],
+    [' java\tscript:alert(1)'],
+    ['JAVASCRIPT:alert(1)'],
+    ['vbscript:msgbox(1)'],
+    ['data:text/html,<script>alert(1)</script>'],
+    ['file:///etc/passwd'],
+    ['/relative/path'],
+    ['//evil.example/x'],
+  ]) {
+    assert.deepEqual(await call(invalid), [false, 400, ''])
+  }
+  assert.equal(opened.length, 0)
+  for (const allowed of ['https://example.com/a', 'http://example.com', 'mailto:hi@example.com', 'tel:+15551234567']) {
+    assert.deepEqual(await call([allowed]), [true, 200, ''])
+  }
+  assert.deepEqual(opened.map((entry) => entry[0]), ['https://example.com/a', 'http://example.com', 'mailto:hi@example.com', 'tel:+15551234567'])
+})

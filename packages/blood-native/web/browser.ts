@@ -49,8 +49,18 @@ const builtIn: Record<string, Method> = {
   'haptics.play'() {
     navigator.vibrate?.(10)
   },
-  'linking.openURL'([url], answer) {
-    open(url, '_blank', 'noopener')
+  'linking.openURL'(args, answer) {
+    if (!Array.isArray(args) || args.length !== 1 || typeof args[0] !== 'string') return answer(false, 400, '')
+    let parsed: URL
+    try {
+      parsed = new URL(args[0])
+    } catch {
+      return answer(false, 400, '')
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:' && parsed.protocol !== 'mailto:' && parsed.protocol !== 'tel:') {
+      return answer(false, 400, '')
+    }
+    open(args[0], '_blank', 'noopener')
     answer(true, 200, '')
   },
   'share.text'([message], answer) {

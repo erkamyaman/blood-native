@@ -239,7 +239,22 @@ test('link checks report availability without opening anything and settings requ
   assert.equal(settings.mock.callCount(), 0)
   assert.deepEqual(await call('openSettings', []), [true, 200, ''])
   assert.equal(settings.mock.callCount(), 1)
+  for (const invalid of [
+    [],
+    [123],
+    ['https://example.com', false],
+    { length: 1, 0: 'https://example.com' },
+    ['javascript:alert(1)'],
+    [' java\tscript:alert(1)'],
+    ['vbscript:msgbox(1)'],
+    ['data:text/html,<script>alert(1)</script>'],
+  ]) {
+    assert.deepEqual(await call('openURL', invalid), [false, 400, ''])
+  }
   assert.equal(launch.mock.callCount(), 0)
+  assert.deepEqual(await call('openURL', ['https://example.com']), [true, 200, ''])
+  assert.deepEqual(await call('openURL', ['myapp://home']), [true, 200, ''])
+  assert.equal(launch.mock.callCount(), 2)
 })
 
 test('Expo Updates needs a matching explicit activation after each successful fetch', async t => {
