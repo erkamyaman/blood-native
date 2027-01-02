@@ -180,6 +180,13 @@ test('a source bundle needs the Blood package descriptor', async (t) => {
 
 test('a password in the address of the repository is not shown', () => {
   assert.equal(withoutPassword('https://ada:secret@github.com/Ada/hop.git'), 'https://github.com/Ada/hop.git')
+  assert.equal(withoutPassword('https://ada:p@ss@github.com/Ada/hop.git'), 'https://github.com/Ada/hop.git')
+  assert.equal(withoutPassword('git+https://ada:p@ss@github.com/Ada/hop.git'), 'git+https://github.com/Ada/hop.git')
+  assert.equal(withoutPassword("fatal: unable to access 'https://ada:p@ss@github.com/Ada/hop.git/'"), "fatal: unable to access 'https://github.com/Ada/hop.git/'")
+  assert.equal(withoutPassword('https://ada:p@ss@github.com/@ada/hop'), 'https://github.com/@ada/hop')
+  assert.equal(withoutPassword('https://example.com/@ada/hop'), 'https://example.com/@ada/hop')
+  assert.equal(withoutPassword('https://example.com/?email=ada@example.com'), 'https://example.com/?email=ada@example.com')
+  assert.equal(withoutPassword('https://example.com/#ada@example.com'), 'https://example.com/#ada@example.com')
   assert.equal(withoutPassword("fatal: unable to access 'https://secret@github.com/Ada/hop.git/'"), "fatal: unable to access 'https://github.com/Ada/hop.git/'")
   assert.equal(withoutPassword('git@github.com:Ada/hop.git'), 'git@github.com:Ada/hop.git')
 })
