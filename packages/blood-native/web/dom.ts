@@ -444,6 +444,12 @@ export class DomFabric {
       input.autocapitalize = props.autoCapitalize ?? ''
       input.setAttribute('autocorrect', props.autoCorrect === false ? 'off' : 'on')
       input.spellcheck = props.autoCorrect !== false
+      if (next.boxShadow) {
+        next['--field-shadow'] = next.boxShadow
+        delete next.boxShadow
+      }
+      if (next.color) next['--autofill-ink'] = next.color
+      if (next.backgroundColor) next['--autofill-background'] = next.backgroundColor
       if (props.placeholderTextColor !== undefined) next['--hint'] = color(props.placeholderTextColor)
       if (props.selectionColor !== undefined) next.caretColor = color(props.selectionColor)
     } else if (family.view === 'Switch') {

@@ -344,7 +344,7 @@ In the browser preview, a change to a Korean, Japanese or Chinese word waits whi
 - `tint` is the color of the cursor and of selected text.
 - `keep_focus` leaves the keyboard open after the return key, to add one thing after another.
 - `clear_button` shows a cross at the end while someone types. Pressing it empties the field and sends the empty text. Only iOS has it, and only for a field with one line.
-- `purpose` says what the field is for, so the phone can offer a saved password or the code from a text message. It is `.Username`, `.Password`, `.NewPassword`, `.Email` or `.OneTimeCode`.
+- `purpose` says what the field is for, so the phone can offer a saved password or the code from a text message. It is `.Username`, `.Password`, `.NewPassword`, `.Email` or `.OneTimeCode`. In the browser preview, autofilled fields use the field’s text and background colors.
 
 A page to sign in:
 
