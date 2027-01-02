@@ -1,0 +1,579 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0379B57C50BAD5FB90A8FD6A /* OrbitAtlas.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 2BF569A5D42DBFC726DACCF0 /* OrbitAtlas.app */; };
+		09CB17409BC1ED08E27FE36E /* saturn.jpg in Resources */ = {isa = PBXBuildFile; fileRef = DC0BF058D34FDCABCC43C7F8 /* saturn.jpg */; };
+		174F21EEF950F01E558008B1 /* earth_daymap.jpg in Resources */ = {isa = PBXBuildFile; fileRef = C932DDC87259CC184ADDBBFD /* earth_daymap.jpg */; };
+		193DE59B1113DA9C8F9A62F8 /* neptune.jpg in Resources */ = {isa = PBXBuildFile; fileRef = C2BEE654713A53961EF5387E /* neptune.jpg */; };
+		1AF68A399ACBF99197EC66AB /* Orbit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC62E97224CAE3A490B861E3 /* Orbit.swift */; };
+		3188F7E6ADAD304D80D8BF17 /* blood.rgba in Resources */ = {isa = PBXBuildFile; fileRef = 488ADB7CBD43622BBF073016 /* blood.rgba */; };
+		3DDFFD2C255678695F729A11 /* venus_atmosphere.jpg in Resources */ = {isa = PBXBuildFile; fileRef = B6DFAE7BF2999FDFF630A1DA /* venus_atmosphere.jpg */; };
+		3FC39B2D85804D1AAEBE23C0 /* Phone.swift in Sources */ = {isa = PBXBuildFile; fileRef = E927CDC69D3F80D6E82E248D /* Phone.swift */; };
+		473C1E8894174163BD5B4707 /* mars.jpg in Resources */ = {isa = PBXBuildFile; fileRef = C28C52747933094386283396 /* mars.jpg */; };
+		530904140B174E3ED9FDE5FE /* saturn.jpg in Resources */ = {isa = PBXBuildFile; fileRef = DC0BF058D34FDCABCC43C7F8 /* saturn.jpg */; };
+		5C39D20F589BD322409EF998 /* mercury.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 9B0D7B8CDFB1ADDB5DC75E66 /* mercury.jpg */; };
+		61F0056FE63599DB5EA0DE9D /* jupiter.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 40E400308B874B78AEE924CD /* jupiter.jpg */; };
+		63CB6C43CAF6198EC9104A65 /* saturn_ring_alpha.png in Resources */ = {isa = PBXBuildFile; fileRef = 4CA88BAEF88E4A02AF078658 /* saturn_ring_alpha.png */; };
+		6578A3EC50CF9DA086E23879 /* mars.jpg in Resources */ = {isa = PBXBuildFile; fileRef = C28C52747933094386283396 /* mars.jpg */; };
+		6FF6E5D68E7833AE9490DBDC /* Phone.swift in Sources */ = {isa = PBXBuildFile; fileRef = E927CDC69D3F80D6E82E248D /* Phone.swift */; };
+		9026888F8BABD168EF222B31 /* earth_daymap.jpg in Resources */ = {isa = PBXBuildFile; fileRef = C932DDC87259CC184ADDBBFD /* earth_daymap.jpg */; };
+		983C9F7E3BE7A95D35127240 /* Credits.txt in Resources */ = {isa = PBXBuildFile; fileRef = B476D9CA4963742B082F11BF /* Credits.txt */; };
+		A1746A1EABA05A98FEAF442F /* earth_clouds.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 241223D5024EEE5D0A516F26 /* earth_clouds.jpg */; };
+		AF3D52CC8F4BE9152EACCEEE /* uranus.jpg in Resources */ = {isa = PBXBuildFile; fileRef = D19BB682FC1A1AA39D197D20 /* uranus.jpg */; };
+		BCA545518A82101E2B8C2C1B /* uranus.jpg in Resources */ = {isa = PBXBuildFile; fileRef = D19BB682FC1A1AA39D197D20 /* uranus.jpg */; };
+		C88EA447003473262D43D028 /* neptune.jpg in Resources */ = {isa = PBXBuildFile; fileRef = C2BEE654713A53961EF5387E /* neptune.jpg */; };
+		CA96F1B703DDC6FBADC4B77F /* earth_clouds.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 241223D5024EEE5D0A516F26 /* earth_clouds.jpg */; };
+		CC4D581CADEE043F7B0D8A91 /* blood.rgba in Resources */ = {isa = PBXBuildFile; fileRef = 488ADB7CBD43622BBF073016 /* blood.rgba */; };
+		D147BC3CBCED3CC86AA946BB /* Orbit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC62E97224CAE3A490B861E3 /* Orbit.swift */; };
+		D34E7B8BB6A58B11BDEDF3EA /* mercury.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 9B0D7B8CDFB1ADDB5DC75E66 /* mercury.jpg */; };
+		E45E1C7CF5A6D5797D1EB6E4 /* Credits.txt in Resources */ = {isa = PBXBuildFile; fileRef = B476D9CA4963742B082F11BF /* Credits.txt */; };
+		EA62904BE77DF87CF935314C /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D3DE2EF195D2F6111C3D4421 /* Foundation.framework */; };
+		EAAB73F7C0124955242DC7D3 /* saturn_ring_alpha.png in Resources */ = {isa = PBXBuildFile; fileRef = 4CA88BAEF88E4A02AF078658 /* saturn_ring_alpha.png */; };
+		F9DC0B82B46DEF0AE5C054E7 /* venus_atmosphere.jpg in Resources */ = {isa = PBXBuildFile; fileRef = B6DFAE7BF2999FDFF630A1DA /* venus_atmosphere.jpg */; };
+		FE1E485A2CAA692F3635AB9E /* jupiter.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 40E400308B874B78AEE924CD /* jupiter.jpg */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4147CB461DC5FF525D4D4076 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 65D53055CE750C01F1EC5749 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0A0AB402A16A16FC769FE29D;
+			remoteInfo = OrbitAtlas;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		9D269D6DDA6B599B29666E27 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				0379B57C50BAD5FB90A8FD6A /* OrbitAtlas.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		241223D5024EEE5D0A516F26 /* earth_clouds.jpg */ = {isa = PBXFileReference; includeInIndex = 1; name = earth_clouds.jpg; path = Media/earth_clouds.jpg; sourceTree = "<group>"; };
+		2BF569A5D42DBFC726DACCF0 /* OrbitAtlas.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OrbitAtlas.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3D2F2F0D0E66048345CCD632 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS11.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		40E400308B874B78AEE924CD /* jupiter.jpg */ = {isa = PBXFileReference; includeInIndex = 1; name = jupiter.jpg; path = Media/jupiter.jpg; sourceTree = "<group>"; };
+		46B998E15420A49DDEEE8645 /* package.blood */ = {isa = PBXFileReference; includeInIndex = 1; name = package.blood; path = src/package.blood; sourceTree = "<group>"; };
+		488ADB7CBD43622BBF073016 /* blood.rgba */ = {isa = PBXFileReference; includeInIndex = 1; name = blood.rgba; path = Media/blood.rgba; sourceTree = "<group>"; };
+		4CA88BAEF88E4A02AF078658 /* saturn_ring_alpha.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = saturn_ring_alpha.png; path = Media/saturn_ring_alpha.png; sourceTree = "<group>"; };
+		765ED597D60785016C756DA5 /* AtlasPhone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AtlasPhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A6BEDBA0C5EB825F921CD61 /* Game.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = Game.h; sourceTree = "<group>"; };
+		9B0D7B8CDFB1ADDB5DC75E66 /* mercury.jpg */ = {isa = PBXFileReference; includeInIndex = 1; name = mercury.jpg; path = Media/mercury.jpg; sourceTree = "<group>"; };
+		AC62E97224CAE3A490B861E3 /* Orbit.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Orbit.swift; sourceTree = "<group>"; };
+		B476D9CA4963742B082F11BF /* Credits.txt */ = {isa = PBXFileReference; includeInIndex = 1; name = Credits.txt; path = Media/Credits.txt; sourceTree = "<group>"; };
+		B6DFAE7BF2999FDFF630A1DA /* venus_atmosphere.jpg */ = {isa = PBXFileReference; includeInIndex = 1; name = venus_atmosphere.jpg; path = Media/venus_atmosphere.jpg; sourceTree = "<group>"; };
+		C28C52747933094386283396 /* mars.jpg */ = {isa = PBXFileReference; includeInIndex = 1; name = mars.jpg; path = Media/mars.jpg; sourceTree = "<group>"; };
+		C2BEE654713A53961EF5387E /* neptune.jpg */ = {isa = PBXFileReference; includeInIndex = 1; name = neptune.jpg; path = Media/neptune.jpg; sourceTree = "<group>"; };
+		C932DDC87259CC184ADDBBFD /* earth_daymap.jpg */ = {isa = PBXFileReference; includeInIndex = 1; name = earth_daymap.jpg; path = Media/earth_daymap.jpg; sourceTree = "<group>"; };
+		D19BB682FC1A1AA39D197D20 /* uranus.jpg */ = {isa = PBXFileReference; includeInIndex = 1; name = uranus.jpg; path = Media/uranus.jpg; sourceTree = "<group>"; };
+		D3DE2EF195D2F6111C3D4421 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		DC0BF058D34FDCABCC43C7F8 /* saturn.jpg */ = {isa = PBXFileReference; includeInIndex = 1; name = saturn.jpg; path = Media/saturn.jpg; sourceTree = "<group>"; };
+		E927CDC69D3F80D6E82E248D /* Phone.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Phone.swift; sourceTree = "<group>"; };
+		F1717B289EB574D0CEF35D1A /* game.blood */ = {isa = PBXFileReference; includeInIndex = 1; name = game.blood; path = src/game.blood; sourceTree = "<group>"; };
+		FEFF0355613D7A99C8C0FDE7 /* build.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = build.sh; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0A384E07BE60991A05C75F85 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EA62904BE77DF87CF935314C /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		367822609864C0A95F109E24 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		281E4D0893B2B08AFDFA8661 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2BF569A5D42DBFC726DACCF0 /* OrbitAtlas.app */,
+				765ED597D60785016C756DA5 /* AtlasPhone.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		416223E5CD0036233931F496 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				8FE6AFC56A950B5A43E72E68 /* watchOS */,
+				9DAD6D75ADC5FABBF109A743 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		8FE6AFC56A950B5A43E72E68 /* watchOS */ = {
+			isa = PBXGroup;
+			children = (
+				3D2F2F0D0E66048345CCD632 /* Foundation.framework */,
+			);
+			name = watchOS;
+			sourceTree = "<group>";
+		};
+		9DAD6D75ADC5FABBF109A743 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				D3DE2EF195D2F6111C3D4421 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		E079BA71B51B2745ECF129BF = {
+			isa = PBXGroup;
+			children = (
+				281E4D0893B2B08AFDFA8661 /* Products */,
+				416223E5CD0036233931F496 /* Frameworks */,
+				AC62E97224CAE3A490B861E3 /* Orbit.swift */,
+				46B998E15420A49DDEEE8645 /* package.blood */,
+				F1717B289EB574D0CEF35D1A /* game.blood */,
+				FEFF0355613D7A99C8C0FDE7 /* build.sh */,
+				D19BB682FC1A1AA39D197D20 /* uranus.jpg */,
+				C932DDC87259CC184ADDBBFD /* earth_daymap.jpg */,
+				C28C52747933094386283396 /* mars.jpg */,
+				40E400308B874B78AEE924CD /* jupiter.jpg */,
+				4CA88BAEF88E4A02AF078658 /* saturn_ring_alpha.png */,
+				241223D5024EEE5D0A516F26 /* earth_clouds.jpg */,
+				C2BEE654713A53961EF5387E /* neptune.jpg */,
+				B6DFAE7BF2999FDFF630A1DA /* venus_atmosphere.jpg */,
+				9B0D7B8CDFB1ADDB5DC75E66 /* mercury.jpg */,
+				DC0BF058D34FDCABCC43C7F8 /* saturn.jpg */,
+				B476D9CA4963742B082F11BF /* Credits.txt */,
+				488ADB7CBD43622BBF073016 /* blood.rgba */,
+				7A6BEDBA0C5EB825F921CD61 /* Game.h */,
+				E927CDC69D3F80D6E82E248D /* Phone.swift */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0A0AB402A16A16FC769FE29D /* OrbitAtlas */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 79A72BDFE95C6999CFC5E0CA /* Build configuration list for PBXNativeTarget "OrbitAtlas" */;
+			buildPhases = (
+				17B726F51C43C3C387B7C78F /* Sources */,
+				367822609864C0A95F109E24 /* Frameworks */,
+				7296891501BBB4E12189E4CE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OrbitAtlas;
+			productName = OrbitAtlas;
+			productReference = 2BF569A5D42DBFC726DACCF0 /* OrbitAtlas.app */;
+			productType = "com.apple.product-type.application";
+		};
+		2A65166ADD3771F043FE0531 /* AtlasPhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 42F808F22E1745A8B88689EB /* Build configuration list for PBXNativeTarget "AtlasPhone" */;
+			buildPhases = (
+				5BC2C0B1CAC03F52D43EF5A8 /* Sources */,
+				0A384E07BE60991A05C75F85 /* Frameworks */,
+				3F82DD4A5AE2A2C31060F815 /* Resources */,
+				9D269D6DDA6B599B29666E27 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3DDD0F866009CC0287997582 /* PBXTargetDependency */,
+			);
+			name = AtlasPhone;
+			productName = AtlasPhone;
+			productReference = 765ED597D60785016C756DA5 /* AtlasPhone.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		65D53055CE750C01F1EC5749 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 71CE9CED2130E22CB365AED7 /* Build configuration list for PBXProject "OrbitAtlas" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = E079BA71B51B2745ECF129BF;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 281E4D0893B2B08AFDFA8661 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0A0AB402A16A16FC769FE29D /* OrbitAtlas */,
+				2A65166ADD3771F043FE0531 /* AtlasPhone */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3F82DD4A5AE2A2C31060F815 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AF3D52CC8F4BE9152EACCEEE /* uranus.jpg in Resources */,
+				9026888F8BABD168EF222B31 /* earth_daymap.jpg in Resources */,
+				6578A3EC50CF9DA086E23879 /* mars.jpg in Resources */,
+				FE1E485A2CAA692F3635AB9E /* jupiter.jpg in Resources */,
+				EAAB73F7C0124955242DC7D3 /* saturn_ring_alpha.png in Resources */,
+				CA96F1B703DDC6FBADC4B77F /* earth_clouds.jpg in Resources */,
+				193DE59B1113DA9C8F9A62F8 /* neptune.jpg in Resources */,
+				3DDFFD2C255678695F729A11 /* venus_atmosphere.jpg in Resources */,
+				5C39D20F589BD322409EF998 /* mercury.jpg in Resources */,
+				530904140B174E3ED9FDE5FE /* saturn.jpg in Resources */,
+				E45E1C7CF5A6D5797D1EB6E4 /* Credits.txt in Resources */,
+				CC4D581CADEE043F7B0D8A91 /* blood.rgba in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7296891501BBB4E12189E4CE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BCA545518A82101E2B8C2C1B /* uranus.jpg in Resources */,
+				174F21EEF950F01E558008B1 /* earth_daymap.jpg in Resources */,
+				473C1E8894174163BD5B4707 /* mars.jpg in Resources */,
+				61F0056FE63599DB5EA0DE9D /* jupiter.jpg in Resources */,
+				63CB6C43CAF6198EC9104A65 /* saturn_ring_alpha.png in Resources */,
+				A1746A1EABA05A98FEAF442F /* earth_clouds.jpg in Resources */,
+				C88EA447003473262D43D028 /* neptune.jpg in Resources */,
+				F9DC0B82B46DEF0AE5C054E7 /* venus_atmosphere.jpg in Resources */,
+				D34E7B8BB6A58B11BDEDF3EA /* mercury.jpg in Resources */,
+				09CB17409BC1ED08E27FE36E /* saturn.jpg in Resources */,
+				983C9F7E3BE7A95D35127240 /* Credits.txt in Resources */,
+				3188F7E6ADAD304D80D8BF17 /* blood.rgba in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		17B726F51C43C3C387B7C78F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1AF68A399ACBF99197EC66AB /* Orbit.swift in Sources */,
+				3FC39B2D85804D1AAEBE23C0 /* Phone.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5BC2C0B1CAC03F52D43EF5A8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6FF6E5D68E7833AE9490DBDC /* Phone.swift in Sources */,
+				D147BC3CBCED3CC86AA946BB /* Orbit.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3DDD0F866009CC0287997582 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = OrbitAtlas;
+			target = 0A0AB402A16A16FC769FE29D /* OrbitAtlas */;
+			targetProxy = 4147CB461DC5FF525D4D4076 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		3137AA267B84938FA77D84D8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		41E06DE8DDCE6E93E0851213 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Orbit Relay";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/Lib/$(RELAY_CORE).a",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.erkamyaman.OrbitRelay;
+				RELAY_CORE = ios;
+				"RELAY_CORE[sdk=iphoneos*]" = "ios-device";
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = Game.h;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		579C3D8B77953631916A71FB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		5D5E60799B03391C4F2C7ADD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				"ARCHS[sdk=watchsimulator*]" = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Orbit Relay";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.erkamyaman.OrbitRelay;
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/Lib/$(RELAY_CORE).a",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.erkamyaman.OrbitRelay.watchkitapp;
+				RELAY_CORE = watchos;
+				"RELAY_CORE[sdk=watchos*]" = "watchos-device";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = Game.h;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		70440DCCCAFAEE4786439D82 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				"ARCHS[sdk=watchsimulator*]" = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Orbit Relay";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.erkamyaman.OrbitRelay;
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/Lib/$(RELAY_CORE).a",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.erkamyaman.OrbitRelay.watchkitapp;
+				RELAY_CORE = watchos;
+				"RELAY_CORE[sdk=watchos*]" = "watchos-device";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = Game.h;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		79E2EC14FCFC9B2C0B6BF529 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Orbit Relay";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/Lib/$(RELAY_CORE).a",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.erkamyaman.OrbitRelay;
+				RELAY_CORE = ios;
+				"RELAY_CORE[sdk=iphoneos*]" = "ios-device";
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = Game.h;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		42F808F22E1745A8B88689EB /* Build configuration list for PBXNativeTarget "AtlasPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				79E2EC14FCFC9B2C0B6BF529 /* Release */,
+				41E06DE8DDCE6E93E0851213 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		71CE9CED2130E22CB365AED7 /* Build configuration list for PBXProject "OrbitAtlas" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3137AA267B84938FA77D84D8 /* Debug */,
+				579C3D8B77953631916A71FB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		79A72BDFE95C6999CFC5E0CA /* Build configuration list for PBXNativeTarget "OrbitAtlas" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				70440DCCCAFAEE4786439D82 /* Release */,
+				5D5E60799B03391C4F2C7ADD /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 65D53055CE750C01F1EC5749 /* Project object */;
+}
