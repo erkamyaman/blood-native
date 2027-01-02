@@ -33,6 +33,7 @@ export const BOX = 'box:'
 const owner = new WeakMap<Element, Node>()
 const BAR = 44
 const LARGE = 52
+const belowStatusBar = (points: number): string => `calc(var(--inset-top) * 1px + ${points}px)`
 const PRESS_KEYS = ['Enter', ' ']
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -477,21 +478,21 @@ export class DomFabric {
     const bar = config && !config.props.hidden
     const large = bar && config.props.largeTitle
     if (sheet) {
-      put(element, 'top', half ? '50%' : `${this.shape.top + 8}px`)
+      put(element, 'top', half ? '50%' : belowStatusBar(8))
       put(element, 'borderRadius', '28px 28px 0 0')
       put(element, 'overflow', 'hidden')
     } else {
-      put(element, 'paddingTop', bar && !large ? `${this.shape.top + BAR}px` : '')
+      put(element, 'paddingTop', bar && !large ? belowStatusBar(BAR) : '')
     }
     this.arrange(element, node.children.map((child) => this.show(child)))
     const scroll = large ? (element.querySelector('.bn-scroll') as HTMLElement | null) : null
-    if (scroll) scroll.style.setProperty('--under', `${this.shape.top + BAR + LARGE}px`)
+    if (scroll) scroll.style.setProperty('--under', belowStatusBar(BAR + LARGE))
   }
 
   private header(node: Node, element: HTMLElement): void {
     const { props } = node
     element.className = `bn-header${props.largeTitle ? ' bn-large' : ''}`
-    element.style.cssText = `height:${this.shape.top + BAR}px;padding-top:${this.shape.top}px;display:${props.hidden ? 'none' : 'flex'}`
+    element.style.cssText = `height:${belowStatusBar(BAR)};padding-top:${belowStatusBar(0)};display:${props.hidden ? 'none' : 'flex'}`
     element.style.colorScheme = props.userInterfaceStyle === 'light' || props.userInterfaceStyle === 'dark' ? props.userInterfaceStyle : ''
     if (props.backgroundColor !== undefined && (props.backgroundColor !== 0 || !props.largeTitle)) element.style.background = color(props.backgroundColor)
     const title = document.createElement('div')
