@@ -211,6 +211,8 @@ final class Renderer {
         return true;
     }
 
+    private static boolean held(Node n) { return Boolean.FALSE.equals(n.props.get("scrollEnabled")); }
+
     private FrameLayout scrollView(Context context,Node n) {
         DragStart drag = new DragStart(n);
         if (n.kind.equals("ScrollView")) return new ScrollView(context) {
@@ -218,11 +220,13 @@ final class Renderer {
                 if (!measureContent(child)) super.measureChildWithMargins(child,w,usedW,h,usedH);
             }
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+                if (held(n)) return false;
                 boolean handled = super.onInterceptTouchEvent(e);
                 if (handled || e.getActionMasked() == MotionEvent.ACTION_DOWN) drag.track(e,e.getY(),true);
                 return handled;
             }
             @Override public boolean onTouchEvent(MotionEvent e) {
+                if (held(n)) return false;
                 drag.track(e,e.getY(),false);
                 return super.onTouchEvent(e);
             }
@@ -232,11 +236,13 @@ final class Renderer {
                 if (!measureContent(child)) super.measureChildWithMargins(child,w,usedW,h,usedH);
             }
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+                if (held(n)) return false;
                 boolean handled = super.onInterceptTouchEvent(e);
                 if (handled || e.getActionMasked() == MotionEvent.ACTION_DOWN) drag.track(e,e.getX(),true);
                 return handled;
             }
             @Override public boolean onTouchEvent(MotionEvent e) {
+                if (held(n)) return false;
                 drag.track(e,e.getX(),false);
                 return super.onTouchEvent(e);
             }

@@ -68,7 +68,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
 - **A screen is open because it is drawn.** Give every pushed screen `v.on_back(..)`, and let `on` change the state that draws it.
 - **A tab is open because the state says so.** `v.tabs` holds `v.tab(key, native.Tab { title, symbol, icon }, s.place is .Home, .Show(.Home))`. A tap sends the message, and `on` changes the state. `symbol` is an SF Symbol for iOS, `icon` a picture in `assets/` for Android, so give both.
 - **A view of another library** is `v.native(key, name, props, style) { v => .. }`. Props are JSON, colors go through `v.prop_color`, and `v.on_event("onPress") { move e => .. }` gets the data as JSON in `e.body`.
-- **A drag** is `v.on_drag { d => .Drag(d) }` on the view. Keep `d.across(from)` in the state as a `native.Hand`, and `v.spring_held(key, s.hand, to, native.SNAPPY)` keeps the view under the finger. `d.phase is .Lift` ends it. Not inside something that scrolls.
+- **A drag** is `v.on_drag { d => .Drag(d) }` on the view. Keep `d.across(from)` in the state as a `native.Hand`, and `v.spring_held(key, s.hand, to, native.SNAPPY)` keeps the view under the finger. `d.phase is .Lift` ends it. Inside something that scrolls, use `v.on_grip` on a handle instead.
 - **Links and leaving:** draw `v.on_link`, `v.on_leave` and `v.on_return` outside of the screens, and save in the message of `v.on_leave`.
 - **Safe edges are yours on a page without a bar:** add `v.env.top` and `v.env.bottom` to the padding.
 

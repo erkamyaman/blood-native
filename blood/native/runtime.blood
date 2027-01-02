@@ -459,7 +459,16 @@ priv fn Runtime.touch_start<S: std.Storable, Msg: std.Clone + std.Storable>(mut 
 priv fn Runtime.drag_start<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, touched: u32, e: Native) {
     let at = touched
     while at != NONE && r.view.tree.nodes[at.to_u64()].flags & F_DRAG == 0 { at = r.view.tree.nodes[at.to_u64()].parent }
-    if at != NONE { r.grab.begin(r.view.tree.nodes[at.to_u64()].id, e.n[1], e.n[2], e.n[3], r.now) }
+    if at == NONE { return }
+    let id = r.view.tree.nodes[at.to_u64()].id
+    r.grab.begin(id, e.n[1], e.n[2], e.n[3], r.now)
+    if r.view.tree.nodes[at.to_u64()].flags & F_GRIP != 0 { r.grip(id) }
+}
+
+priv fn Runtime.grip<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, id: Id) {
+    if r.view.gripped == id { return }
+    r.view.gripped = id
+    r.dirty = true
 }
 
 priv fn Runtime.drag_move<S: std.Storable, Msg: std.Clone + std.Storable>(
@@ -500,6 +509,7 @@ priv fn Runtime.drag_end<S: std.Storable, Msg: std.Clone + std.Storable>(
         r.drag(.Lift, x, y, draw, on)
     }
     r.grab = Grab {}
+    r.grip(Id {})
     r.parting = .None
 }
 
@@ -514,6 +524,7 @@ priv fn Runtime.drag_cancel<S: std.Storable, Msg: std.Clone + std.Storable>(
         r.drag(.Cancel, x, y, draw, on)
     }
     r.grab = Grab {}
+    r.grip(Id {})
     r.parting = .None
 }
 
@@ -546,6 +557,7 @@ pub fn Runtime.dragging<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runti
 
 pub fn Runtime.let_go<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()) {
     r.grab = Grab {}
+    r.grip(Id {})
     let parting = std.mem.replace(mut r.parting, .None)
     if move parting is .Some(msg) { r.dispatch(move msg, on) }
 }
@@ -1067,6 +1079,7 @@ priv fn Runtime.lend<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runt
     r.spare.now = r.now
     r.spare.offset = r.offset
     r.spare.pressed = r.view.pressed
+    r.spare.gripped = r.view.gripped
     r.spare.focus = r.view.focus
     r.spare.turn = r.view.turn
     r.spare.needs = 0

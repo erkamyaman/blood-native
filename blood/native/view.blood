@@ -118,6 +118,7 @@ pub struct View<Msg> {
     probe: Probe = Probe {}
     reply: Option<Msg> = .None
     pressed: Id = Id {}
+    gripped: Id = Id {}
     focus: Id = Id {}
     scrolls: Vec<Scroll> = []
     springs: Vec<Spring> = []

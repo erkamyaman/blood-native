@@ -108,6 +108,17 @@ public final class RenderTests extends Instrumentation {
         finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK,result);
     }
 
+    private static void swipe(View view,boolean horizontal) {
+        long start=android.os.SystemClock.uptimeMillis();
+        int[] actions={MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP};
+        for (int i=0;i<actions.length;i++) {
+            float pos=185-i*40;
+            MotionEvent e=MotionEvent.obtain(start,start+i*18,actions[i],horizontal?pos:80,horizontal?80:pos,0);
+            view.dispatchTouchEvent(e);
+            e.recycle();
+        }
+    }
+
     private void require(boolean condition,String label) {
         if (!condition) throw new AssertionError(label);
     }
@@ -341,17 +352,18 @@ public final class RenderTests extends Instrumentation {
             view.scrollTo(60,60);
             require(engine.drags==0,"programmatic scroll");
             for (int count=1;count<=2;count++) {
-                long start=android.os.SystemClock.uptimeMillis();
-                int i=0;
-                for (int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP}) {
-                    float pos=185-i*40;
-                    MotionEvent e=MotionEvent.obtain(start,start+i*18,action,horizontal?pos:80,horizontal?80:pos,0);
-                    view.dispatchTouchEvent(e);
-                    e.recycle();
-                    i++;
-                }
+                swipe(view,horizontal);
                 require(engine.drags==count,"one event per drag");
             }
+            int rest=horizontal?view.getScrollX():view.getScrollY();
+            engine.drags=0;
+            scroll.props.put("scrollEnabled",false);
+            swipe(view,horizontal);
+            require(engine.drags==0 && (horizontal?view.getScrollX():view.getScrollY())==rest,"scrolled while a grip holds it");
+            scroll.props.remove("scrollEnabled");
+            view.scrollTo(0,0);
+            swipe(view,horizontal);
+            require(engine.drags==1,"scrolls again after a grip");
         }
         engine.roots.clear();
         engine.roots.add(new Node(10,"ExpoVideo"));

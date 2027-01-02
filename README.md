@@ -400,7 +400,7 @@ In this repository, `npm test` runs all tests and `npm run check` checks the typ
 - **It is an early alpha,** made on 24 December 2026. Names can change. Blood itself is pre-alpha and says so.
 - **Plasma is experimental.** Its layout runs left to right. Test on a physical device before shipping. The iPhone build needs signing and provisioning.
 - **Android machine code requires arm64.** Expo can fall back to JavaScript. Plasma requires arm64 and has no JavaScript fallback.
-- **A drag doesn't work inside something that scrolls.** The scroll view takes the finger after a few points.
+- **A list scrolls instead when you drag its rows up or down.** Give the row a handle with [`v.on_grip`](docs/GUIDE.md#drags).
 - **Updates over the air** were tried by swapping the bundle by hand, not with EAS Update.
 
 ## Security and privacy
