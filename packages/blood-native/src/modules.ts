@@ -17,6 +17,8 @@ export const text = (error: unknown): string => String((error as Error)?.message
 
 export function hasMember(target: object, key: string): boolean {
   if (!key || key === '__proto__' || key === 'constructor' || key === 'prototype') return false
+  if (Object.hasOwn(Object.prototype, key) && (target as any)[key] === (Object.prototype as any)[key]) return false
+  if (Object.hasOwn(Function.prototype, key) && (target as any)[key] === (Function.prototype as any)[key]) return false
   let current: object | null = target
   while (current && current !== Object.prototype && current !== Function.prototype) {
     if (Object.hasOwn(current, key)) return true

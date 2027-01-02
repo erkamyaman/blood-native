@@ -237,6 +237,22 @@ test('inherited object properties and non-array args are rejected on modules and
   await foreign.call('player.loop', '[true]', () => assert.fail('unexpected dispatch'))
   assert.equal(player.plays, 1)
   assert.equal(player.loop, true)
+
+  const hostObject = new Proxy({ roll: () => 4, toString: Object.prototype.toString }, {
+    getOwnPropertyDescriptor(target, prop) {
+      const value = Reflect.get(target, prop)
+      return value === undefined ? undefined : { value, configurable: true, enumerable: true, writable: false }
+    },
+  })
+  services.add('hostDice', hostObject)
+  const callHost = (method: string) => new Promise<unknown[]>((resolve) =>
+    services.call('hostDice', method, '[]', (...reply) => resolve(reply)))
+  assert.deepEqual(await callHost('toString'), [false, 404, 'hostDice.toString is not in this app'])
+  assert.deepEqual(await callHost('roll'), [true, 200, '4'])
+  services.add('customToString', { toString: () => 'custom' })
+  const callCustom = () => new Promise<unknown[]>((resolve) =>
+    services.call('customToString', 'toString', '[]', (...reply) => resolve(reply)))
+  assert.deepEqual(await callCustom(), [true, 200, 'custom'])
 })
 
 test('clipboard probes leave text alone and paste only reads on request', async (t) => {
