@@ -15,6 +15,18 @@ export interface Place {
 
 export const text = (error: unknown): string => String((error as Error)?.message ?? error)
 
+export function hasMember(target: object, key: string): boolean {
+  if (!key || key === '__proto__' || key === 'constructor' || key === 'prototype') return false
+  if (Object.hasOwn(Object.prototype, key) && (target as any)[key] === (Object.prototype as any)[key]) return false
+  if (Object.hasOwn(Function.prototype, key) && (target as any)[key] === (Function.prototype as any)[key]) return false
+  let current: object | null = target
+  while (current && current !== Object.prototype && current !== Function.prototype) {
+    if (Object.hasOwn(current, key)) return true
+    current = Object.getPrototypeOf(current)
+  }
+  return false
+}
+
 const said = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value ?? null))
 
 export class Modules {
@@ -33,7 +45,7 @@ export class Modules {
       const fast = own ? undefined : this.place.builtIn(module, method)
       if (fast) return fast(args, answer)
       const target = own ?? this.place.find(module)
-      const run = target?.[method]
+      const run = target && hasMember(target, method) ? target[method] : undefined
       if (typeof run !== 'function') return this.missing(module, method, !!target, answer)
       Promise.resolve(run.apply(target, args)).then(
         (value) => answer(true, 200, said(value)),
