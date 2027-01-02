@@ -61,7 +61,12 @@ final class Relay: NSObject, ObservableObject, WCSessionDelegate {
     func session(_ session:WCSession,didReceiveMessage m:[String:Any]) {receive(m)}
     func session(_ session:WCSession,didReceiveApplicationContext m:[String:Any]) {receive(m)}
     func session(_ s:WCSession,activationDidCompleteWith state:WCSessionActivationState,error:Error?) {
-        if state == .activated {receive(s.receivedApplicationContext); sessionReachabilityDidChange(s)}
+        guard state == .activated else {return}
+        receive(s.receivedApplicationContext)
+        DispatchQueue.main.async {
+            self.live = s.isReachable
+            if self.stamp > 0 {self.push()}
+        }
     }
     func sessionReachabilityDidChange(_ s:WCSession){
         DispatchQueue.main.async {
