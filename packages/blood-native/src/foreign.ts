@@ -1,4 +1,5 @@
 import type { Device, FoundView } from './device'
+import { hasMember } from './modules'
 
 export class Foreign {
   private readonly found: FoundView | null
@@ -42,13 +43,17 @@ export class Foreign {
   async call(name: string, json: string, dispatch: (args: unknown[]) => void): Promise<void> {
     if (!this.found) return
     const { functions } = this.found
-    const [prop, method] = name.split('.')
-    const object = this.objects.get(prop)
+    const parts = name.split('.')
+    const [prop, method] = parts
+    const object = parts.length === 2 ? this.objects.get(prop) : undefined
     try {
       const args = JSON.parse(json)
-      if (object && method in object) {
+      if (!Array.isArray(args)) throw new Error('arguments must be an array')
+      if (object && hasMember(object, method)) {
         if (typeof object[method] === 'function') await object[method](...args)
         else object[method] = args[0]
+      } else if (object && (method === '__proto__' || method === 'constructor' || method === 'prototype' || Object.hasOwn(Object.prototype, method))) {
+        throw new Error('there is no such function')
       } else if (!functions) {
         dispatch(args)
       } else if (Object.hasOwn(functions, name)) {

@@ -186,6 +186,59 @@ test('inherited object properties are not resolved as native modules or view fun
   assert.deepEqual(warnings, ['Blood Native: toString of DemoView failed: there is no such function'])
 })
 
+test('inherited object properties and non-array args are rejected on modules and shared objects', async (t) => {
+  const services = new Services()
+  services.add('dice', { roll: () => 4 })
+  const call = (method: string, args = '[]') => new Promise<unknown[]>((resolve) =>
+    services.call('dice', method, args, (...reply) => resolve(reply)))
+  for (const method of ['constructor', 'toString', 'hasOwnProperty']) {
+    assert.deepEqual(await call(method), [false, 404, `dice.${method} is not in this app`])
+  }
+  assert.deepEqual(await call('roll'), [true, 200, '4'])
+
+  class Player {
+    loop = false
+    plays = 0
+    play() { this.plays++ }
+  }
+  const player = new Player()
+  const warnings: string[] = []
+  const warn = console.warn
+  console.warn = (...args: unknown[]) => void warnings.push(args.map(String).join(' '))
+  t.after(() => { console.warn = warn })
+  const foreign = new Foreign('DemoView', 1, {
+    android: false,
+    measured() {},
+    write() {},
+    watch() {},
+    unwatch() {},
+    asset: () => null,
+    view: () => ({ view: 'DemoView', functions: {} }),
+    object: () => player,
+    onBack: () => ({ remove() {} }),
+    call() {},
+    listen() {},
+  })
+  foreign.prop('player', 1, '["ExpoVideo","VideoPlayer",[]]', true)
+  await foreign.call('player.toString', '[]', () => assert.fail('unexpected dispatch'))
+  await foreign.call('player.constructor', '[]', () => assert.fail('unexpected dispatch'))
+  await foreign.call('player.__proto__', '[{"polluted":true}]', () => assert.fail('unexpected dispatch'))
+  await foreign.call('player.loop', '{"0":true}', () => assert.fail('unexpected dispatch'))
+  assert.equal(Object.getPrototypeOf(player), Player.prototype)
+  assert.equal('polluted' in player, false)
+  assert.equal(player.loop, false)
+  assert.deepEqual(warnings, [
+    'Blood Native: player.toString of DemoView failed: there is no such function',
+    'Blood Native: player.constructor of DemoView failed: there is no such function',
+    'Blood Native: player.__proto__ of DemoView failed: there is no such function',
+    'Blood Native: player.loop of DemoView failed: arguments must be an array',
+  ])
+  await foreign.call('player.play', '[]', () => assert.fail('unexpected dispatch'))
+  await foreign.call('player.loop', '[true]', () => assert.fail('unexpected dispatch'))
+  assert.equal(player.plays, 1)
+  assert.equal(player.loop, true)
+})
+
 test('clipboard probes leave text alone and paste only reads on request', async (t) => {
   const services = new Services()
   const call = (method: string, args: unknown[] = []) => new Promise((resolve) =>
