@@ -54,6 +54,7 @@ test('a header applies its userInterfaceStyle as colorScheme on the web', (t) =>
   let header = dom.createNode(2, 'RNSScreenStackHeaderConfig', 1, { title: 'Explore', largeTitle: true, backgroundColor: 0, userInterfaceStyle: 'dark' }, {})
   dom.completeRoot(1, [header])
   assert.equal(root.firstElementChild.style.colorScheme, 'dark')
+  assert.match(root.firstElementChild.style.cssText, /^height:calc\(var\(--inset-top\) \* 1px \+ 44px\);padding-top:calc\(var\(--inset-top\) /)
   assert.equal(root.firstElementChild.style.background, undefined)
   header = dom.cloneNodeWithNewProps(header, { userInterfaceStyle: 'light' })
   dom.completeRoot(1, [header])

@@ -293,6 +293,23 @@ test('an exported page names the sources it was made from', async () => {
   assert.ok(!readFileSync(join(out, 'index.html'), 'utf8').includes('data-live'))
 })
 
+test('tabletPreview marks the exported page and refuses anything but true or false', async () => {
+  const { root } = appWithoutConfig()
+  const file = join(root, 'package.json')
+  const manifest = JSON.parse(readFileSync(file, 'utf8'))
+  const choose = (tabletPreview?: unknown) => {
+    writeFileSync(file, JSON.stringify({ ...manifest, 'blood-native': { ...manifest['blood-native'], tabletPreview } }))
+    return openProject(root)
+  }
+  const marked = async (value?: boolean) => {
+    const out = folder()
+    await exportWeb(choose(value), out)
+    return /<html [^>]* data-tablet>/.test(readFileSync(join(out, 'index.html'), 'utf8'))
+  }
+  assert.deepEqual([await marked(true), await marked(false), await marked()], [true, false, false])
+  for (const value of ['true', 1, null]) assert.throws(() => choose(value), /"tabletPreview" must be true or false/)
+})
+
 const appWithoutConfig = () => {
   const root = folder()
   cpSync(join(repository, 'template'), root, { recursive: true, filter: (path) => !/\.blood(-native)?$|app\.json$/.test(path) || /src[/\\].*\.blood$/.test(path) })
