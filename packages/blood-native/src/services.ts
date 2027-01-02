@@ -166,8 +166,11 @@ const builtIn: Record<string, Record<string, Method>> = {
         (error) => answer(false, 0, text(error)),
       )
     },
-    openURL([url], answer) {
-      Linking.openURL(url).then(
+    openURL(args, answer) {
+      if (!Array.isArray(args) || args.length !== 1 || typeof args[0] !== 'string') return answer(false, 400, '')
+      const scheme = args[0].replace(/[\u0000-\u0020]+/g, '').match(/^([a-z][a-z0-9+.\-]*):/i)?.[1]?.toLowerCase()
+      if (scheme === 'javascript' || scheme === 'vbscript' || scheme === 'data') return answer(false, 400, '')
+      Linking.openURL(args[0]).then(
         () => answer(true, 200, ''),
         (error) => answer(false, 0, text(error)),
       )
