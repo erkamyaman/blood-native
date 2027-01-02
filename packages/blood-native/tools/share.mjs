@@ -12,7 +12,7 @@ const MARK = '.blood-native-share'
 
 const quoted = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
-export const withoutPassword = (text) => text.replace(/(\w+:\/\/)[^/@\s]*@/g, '$1')
+export const withoutPassword = (text) => text.replace(/([a-z0-9_][a-z0-9+._-]*:\/\/)[^/\s]*@/gi, '$1')
 
 function git(folder, args) {
   try {
